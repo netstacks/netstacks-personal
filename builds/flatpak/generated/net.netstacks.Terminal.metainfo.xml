@@ -56,5 +56,8 @@
     <release version="0.3.10" date="2026-12-14">
       <url type="details">https://github.com/netstacks/netstacks-personal/releases/tag/v0.3.10</url>
     </release>
+    <release version="0.3.11" date="2026-12-14">
+      <url type="details">https://github.com/netstacks/netstacks-personal/releases/tag/v0.3.11</url>
+    </release>
   </releases>
 </component>

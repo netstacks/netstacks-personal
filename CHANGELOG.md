@@ -22,6 +22,8 @@ become the entry for the next tagged version.
 
 ## [0.3.10] - 2026-12-14
 
+## [0.3.11] - 2026-12-14
+
 ### Added
 - API client: API Resources and their saved requests (Quick Calls) now live in an
   **API** section of the Workspaces sidebar instead of two Settings tabs. Click a

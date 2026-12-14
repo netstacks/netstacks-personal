@@ -1,7 +1,7 @@
 {
   "name": "netstacks-frontend",
   "private": true,
-  "version": "0.3.10",
+  "version": "0.3.11",
   "description": "Tauri frontend for NetStacks Terminal — AI-powered SSH terminal for network engineers.",
   "license": "AGPL-3.0-only",
   "repository": {
