@@ -60,7 +60,32 @@ export interface SnmpTryCommunityRequest extends SnmpJumpRef {
 export interface SnmpValueEntry {
   oid: string;
   value: unknown;
-  valueType: string;
+  value_type: string;
+}
+
+const isByteArray = (v: unknown): v is number[] =>
+  Array.isArray(v) && v.every((b) => typeof b === 'number');
+
+/** OCTET STRING bytes: printable ASCII as text, otherwise colon-separated hex. */
+function formatSnmpBytes(bytes: number[]): string {
+  const printable = bytes.every((b) => b >= 0x20 && b <= 0x7e);
+  return printable
+    ? String.fromCharCode(...bytes)
+    : bytes.map((b) => b.toString(16).padStart(2, '0')).join(':');
+}
+
+/**
+ * Render an agent SNMP value for display. The agent serializes its SnmpValue
+ * enum as `{type, value}` (serde tag/content); unit variants such as
+ * `{type: 'Null'}` have no `value` key and render as their type name.
+ */
+export function formatSnmpValue(value: unknown): string {
+  if (isByteArray(value)) return formatSnmpBytes(value);
+  if (typeof value !== 'object' || value === null) return String(value);
+  const v = value as { type?: unknown; value?: unknown };
+  if (!('value' in v)) return String(v.type ?? '');
+  if (isByteArray(v.value)) return formatSnmpBytes(v.value);
+  return String(v.value ?? value);
 }
 
 /** SNMP GET response */

@@ -39,6 +39,8 @@ import {
   deviceStepSummary,
   normalizeAnalysisResponse,
   analysisFromExecution,
+  stepCountLabel,
+  humanizeMopSaveError,
 } from './mopHelpers';
 import { sendChatMessage, describeAiError, type AiContext } from '../../api/ai';
 import { parseAiCommandArray, parseAiStringArray, parseAiObject, extractAiJsonObject, stripAiCodeFences } from '../../lib/aiJson';
@@ -776,9 +778,10 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
       }
       setDirty(false);
       onTitleChange?.(saved.name);
+      window.dispatchEvent(new Event('changes-changed'));
       return saved;
     } catch (err) {
-      setSaveError(getErrorMessage(err, 'Failed to save MOP plan'));
+      setSaveError(humanizeMopSaveError(getErrorMessage(err, 'Failed to save MOP plan')));
       return null;
     } finally {
       setSaving(false);
@@ -2414,7 +2417,7 @@ ${commands.join('\n')}`,
           )}
           <span className="mop-workspace-subtitle">
             {plan ? `Created ${new Date(plan.created_at).toLocaleDateString()}` : 'Not saved yet'}
-            {stepCount > 0 && ` \u00b7 ${stepCount} steps`}
+            {stepCount > 0 && ` \u00b7 ${stepCountLabel(stepCount)}`}
             {dirty && ' \u00b7 Unsaved changes'}
           </span>
         </div>

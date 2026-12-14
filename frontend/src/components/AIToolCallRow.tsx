@@ -1,3 +1,4 @@
+import Tooltip from './Tooltip'
 import './AIToolCallRow.css'
 
 interface AIToolCallRowProps {
@@ -25,10 +26,8 @@ export default function AIToolCallRow({ command, sessionName, output, failed }: 
     : result
   return (
     <details className={`ai-tool-call${failed ? ' failed' : ''}${result ? '' : ' empty'}`} open={failed}>
-      <summary
-        className="ai-tool-call-summary"
-        title={!result ? undefined : failed ? 'Tool call failed — click to hide the error' : 'Click to show the result'}
-      >
+      <summary className="ai-tool-call-summary">
+        <Tooltip label={!result ? undefined : failed ? 'Tool call failed — click to hide the error' : 'Click to show the result'}>
         <span className="ai-row-icon" aria-label={failed ? 'Failed' : 'Done'}>
           {failed ? (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" width="12" height="12">
@@ -41,6 +40,7 @@ export default function AIToolCallRow({ command, sessionName, output, failed }: 
             </svg>
           )}
         </span>
+        </Tooltip>
         {command && <code className="ai-tool-call-command">{command}</code>}
         {sessionName && <span className="ai-tool-call-session">{sessionName}</span>}
         {result && (

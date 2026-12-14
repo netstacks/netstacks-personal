@@ -157,6 +157,14 @@ export function parseMopPackageJson(
 
   const obj = parsed as Record<string, unknown>;
 
+  // The agent requires these; fill safe defaults rather than rejecting.
+  if (typeof obj.exported_at !== 'string' || !obj.exported_at) {
+    obj.exported_at = new Date().toISOString();
+  }
+  if (typeof obj.source !== 'string' || !obj.source) {
+    obj.source = 'import';
+  }
+
   // Validate format
   if (obj.format !== 'netstacks-mop') {
     throw new Error(
@@ -192,6 +200,13 @@ export function parseMopPackageJson(
     const step = mop.steps[i] as Record<string, unknown>;
     if (typeof step.command !== 'string' || !step.command.trim()) {
       throw new Error(`Step ${i + 1} has an empty or missing command`);
+    }
+    // Same numbering as exportMopPackage (order ?? index + 1); the agent requires both.
+    if (typeof step.order !== 'number') {
+      step.order = i + 1;
+    }
+    if (typeof step.step_type !== 'string') {
+      step.step_type = 'change';
     }
     if (typeof step.step_type === 'string') {
       if (step.step_type === 'api_action') {

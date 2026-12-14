@@ -52,7 +52,8 @@ export default function WorkspaceOutputPanel({ filePath }: WorkspaceOutputPanelP
     setStreamStderr([])
 
     try {
-      const baseUrl = getClient().http.defaults.baseURL || ''
+      const client = getClient()
+      const baseUrl = client.http.defaults.baseURL || `${client.baseUrl}/api`
       const token = getSidecarAuthToken() || ''
       const url = `${baseUrl}/local/run-python`
 

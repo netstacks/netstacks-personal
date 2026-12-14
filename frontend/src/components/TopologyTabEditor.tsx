@@ -1927,12 +1927,40 @@ export default function TopologyTabEditor({
 
     // Persist to backend if not temporary
     if (!isTemporary && topologyId) {
+      const failed: typeof devices = [];
+      let firstError: unknown = null;
       for (const device of devices) {
         try {
           await deleteDevice(topologyId, device.id);
         } catch (err) {
           console.error(`[TopologyTabEditor] Failed to delete device ${device.id}:`, err);
+          failed.push(device);
+          firstError ??= err;
         }
+      }
+      if (failed.length > 0) {
+        // The backend still has these: put them (and the links between
+        // devices that are present again) back on the canvas.
+        const failedIds = new Set(failed.map(d => d.id));
+        setTopology(prev => {
+          if (!prev) return prev;
+          const present = new Set([...prev.devices.map(d => d.id), ...failedIds]);
+          const have = new Set(prev.connections.map(c => c.id));
+          return {
+            ...prev,
+            devices: [...prev.devices, ...failed.filter(d => !prev.devices.some(p => p.id === d.id))],
+            connections: [
+              ...prev.connections,
+              ...connections.filter(c =>
+                !have.has(c.id) && present.has(c.sourceDeviceId) && present.has(c.targetDeviceId)
+                && (failedIds.has(c.sourceDeviceId) || failedIds.has(c.targetDeviceId))),
+            ],
+          };
+        });
+        showToast(
+          `${failed.length} of ${devices.length} device${devices.length === 1 ? '' : 's'} could not be deleted and were restored: ${getErrorMessage(firstError, 'delete failed')}`,
+          'error',
+        );
       }
     }
 

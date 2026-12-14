@@ -264,7 +264,9 @@ export interface SnapshotDiff {
   lines_added: string[];
   lines_removed: string[];
   has_changes: boolean;
-  summary?: { changed: number; added: number; removed: number };
+  device_id: string;
+  summary?: string;
+  changes: unknown[];
 }
 
 /**

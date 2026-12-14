@@ -159,6 +159,7 @@ const AIFloatingChat = ({
     pendingCommands,
     approveCommands,
     rejectCommands,
+    decideCommands,
   } = useAIAgent({
     provider: selectedProvider || undefined,
     model: selectedModel,
@@ -375,7 +376,7 @@ const AIFloatingChat = ({
           {transcript.map(item => item.kind === 'activity'
             ? <AIActivityGroup key={item.id} msgs={item.msgs} live={item === liveActivity} />
             : renderMessage(item.msg))}
-          <AIApprovalCard pending={pendingCommands} onApprove={approveCommands} onReject={rejectCommands} />
+          <AIApprovalCard pending={pendingCommands} onApprove={approveCommands} onReject={rejectCommands} onDecide={decideCommands} />
           {isLoading && !liveActivity && (
             <div className="ai-floating-chat-message assistant">
               <div className="ai-floating-chat-loading">

@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('DocsPanel category focus', () => {
   it('expands initialCategory even when empty and load finishes after mount', async () => {
-    render(<DocsPanel onOpenDocument={() => {}} onNewDocument={() => {}} initialCategory="templates" />)
+    render(<DocsPanel onOpenDocument={() => {}} initialCategory="templates" />)
     // Outputs auto-expands (has a document); Templates is empty but was requested.
     expect(await screen.findByText('show-version.txt')).toBeInTheDocument()
     expect(screen.getByText('No templates')).toBeInTheDocument()
@@ -47,7 +47,7 @@ describe('DocsPanel category focus', () => {
   })
 
   it('expands the category named by netstacks:docs-select-category', async () => {
-    render(<DocsPanel onOpenDocument={() => {}} onNewDocument={() => {}} />)
+    render(<DocsPanel onOpenDocument={() => {}} />)
     expect(await screen.findByText('show-version.txt')).toBeInTheDocument()
     expect(screen.queryByText('No notes')).not.toBeInTheDocument()
 

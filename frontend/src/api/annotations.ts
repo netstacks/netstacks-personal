@@ -52,9 +52,10 @@ const BASE_ANNOTATION_KEYS: ReadonlySet<string> = new Set<keyof BaseAnnotation>(
  * Strip base fields from an annotation, leaving only the type-specific
  * payload that belongs in `element_data`.
  *
- * The backend PUT replaces the whole `element_data` blob, so every update
- * must send the FULL merged payload (position + size + points + styling),
- * never a partial. Callers pass the already-merged annotation here.
+ * The backend PUT shallow-merges the patch over the stored `element_data`
+ * (NS-FEAT-1): keys present win, absent keys are kept, and an explicit
+ * `null` removes a key. To drop an optional field, send `null` for it
+ * (see `topologyAnnotationHistory`).
  */
 export function toElementData(annotation: Partial<Annotation>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -116,10 +117,10 @@ export async function updateAnnotation(
   annotationId: string,
   updates: {
     /**
-     * FULL merged type-specific payload for the annotation (the backend
-     * replaces the blob wholesale). Use `toElementData(mergedAnnotation)`.
+     * Type-specific patch, shallow-merged by the backend. A `null` value
+     * removes that key. Use `toElementData(mergedAnnotation)` for the full payload.
      */
-    elementData?: Partial<Omit<Annotation, keyof BaseAnnotation>>;
+    elementData?: Partial<Omit<Annotation, keyof BaseAnnotation>> | Record<string, unknown>;
     zIndex?: number;
   }
 ): Promise<void> {

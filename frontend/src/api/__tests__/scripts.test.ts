@@ -12,7 +12,7 @@ vi.mock('../client', () => ({
   getCurrentMode: () => mode,
 }));
 
-import { listScripts, getScript, updateScript, approveScript, generateScript } from '../scripts';
+import { listScripts, getScript, updateScript, approveScript, generateScript, sseDataValue, scriptStreamHttpError } from '../scripts';
 import { AiNotConfiguredError, describeAiError } from '../ai';
 
 /** A row exactly as the Controller serialises it (routes/scripts.rs ScriptResponse). */
@@ -96,5 +96,34 @@ describe('AI not configured wording', () => {
     expect((err as Error).message).toMatch(/administrator.*Controller/);
     expect((err as Error).message).not.toMatch(/Settings > AI/);
     expect(describeAiError(new AiNotConfiguredError('raw'), 'f')).toMatch(/administrator.*LLM Providers/);
+  });
+});
+
+describe('script stream helpers', () => {
+  it('sseDataValue strips exactly one leading space after data:', () => {
+    expect(sseDataValue('data: hello')).toBe('hello');
+    expect(sseDataValue('data:hello')).toBe('hello');
+    expect(sseDataValue('data:  two spaces')).toBe(' two spaces');
+    expect(sseDataValue('data:')).toBe('');
+    expect(sseDataValue('data: ')).toBe('');
+    expect(sseDataValue('event: stdout')).toBeNull();
+  });
+
+  it('scriptStreamHttpError surfaces the JSON error message, not the raw body', () => {
+    const err = scriptStreamHttpError('{"error":"Script failed to start","code":"SOMETHING"}', 500);
+    expect(err.message).toBe('Script failed to start');
+  });
+
+  it('scriptStreamHttpError maps APPROVAL_REQUIRED to a friendly message', () => {
+    const body = JSON.stringify({ error: 'Approve the script first', code: 'APPROVAL_REQUIRED' });
+    expect(scriptStreamHttpError(body, 403).message).toBe('Approve the script first');
+    const bare = JSON.stringify({ code: 'APPROVAL_REQUIRED' });
+    expect(scriptStreamHttpError(bare, 403).message).toMatch(/authored by the AI.*Approve/);
+  });
+
+  it('scriptStreamHttpError falls back to plain text, then status', () => {
+    expect(scriptStreamHttpError('plain failure', 500).message).toBe('plain failure');
+    expect(scriptStreamHttpError('', 502).message).toBe('Script execution failed (502)');
+    expect(scriptStreamHttpError('42', 500).message).toBe('42');
   });
 });

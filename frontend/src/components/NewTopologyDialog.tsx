@@ -15,6 +15,8 @@ interface NewTopologyDialogProps {
   /** Sync or async — the dialog tracks pending state if it returns a Promise. */
   onStartDiscovery: (name: string, sessions: { id: string; name: string; host?: string; profileId?: string; cliFlavor?: string; credentialId?: string; snmpCredentialId?: string }[]) => void | Promise<void>;
   connectedSessionIds: string[];
+  /** Create an empty topology to build by hand. Resolve false to keep the dialog open (failure). */
+  onCreateBlank?: (name: string) => void | boolean | Promise<void | boolean>;
 }
 
 export default function NewTopologyDialog({
@@ -22,6 +24,7 @@ export default function NewTopologyDialog({
   onClose,
   onStartDiscovery,
   connectedSessionIds,
+  onCreateBlank,
 }: NewTopologyDialogProps) {
   const [name, setName] = useState('');
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -68,6 +71,18 @@ export default function NewTopologyDialog({
   }, [isOpen]);
 
   const { submitting, run } = useSubmitting();
+
+  const handleCreateBlank = () => {
+    if (!onCreateBlank) return;
+    if (!name.trim()) {
+      setError('Please enter a name');
+      return;
+    }
+    run(async () => {
+      const ok = await Promise.resolve(onCreateBlank(name.trim()));
+      if (ok !== false) onClose();
+    });
+  };
 
   const handleStartDiscovery = () => {
     if (!name.trim()) {
@@ -236,13 +251,29 @@ export default function NewTopologyDialog({
           </div>
         </div>
 
+        {totalCount === 0 && (
+          <div className="empty-state">
+            Discovery needs at least one connected device. You can still create a blank topology and add devices by hand.
+          </div>
+        )}
+
         {error && <div className="error-message">{error}</div>}
       </div>
 
       <DialogFooter
-        primary={{ label: submitting ? 'Starting…' : 'Discover Topology', onClick: handleStartDiscovery, disabled: submitting || !name.trim() || selectedIds.length === 0 }}
+        primary={{ label: submitting ? 'Starting…' : 'Discover Topology', onClick: handleStartDiscovery, disabled: submitting || !name.trim() || selectedIds.length === 0, title: selectedIds.length === 0 ? 'Select at least one connected device to discover' : undefined }}
         onCancel={onClose}
         cancelDisabled={submitting}
+        leading={onCreateBlank && (
+          <button
+            type="button"
+            className="ns-btn ns-btn--secondary"
+            onClick={handleCreateBlank}
+            disabled={submitting || !name.trim()}
+          >
+            Create blank topology
+          </button>
+        )}
       />
     </ModalFrame>
   );

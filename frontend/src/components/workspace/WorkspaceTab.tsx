@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useWorkspace } from '../../hooks/useWorkspace'
 import { useAssistantName } from '../../stores/assistantName'
@@ -13,10 +13,13 @@ import type { Session } from '../../api/sessions'
 import './WorkspaceTab.css'
 import Tooltip from '../Tooltip'
 import ModalFrame from '../ModalFrame'
+import { setTabDirty } from '../../stores/dirtyTabsStore'
 
 interface WorkspaceTabProps {
   config: WorkspaceConfig
   isActive: boolean
+  /** App tab id; used to publish unsaved-edit state to dirtyTabsStore. */
+  tabId?: string
 }
 
 type PythonRunMode = 'native' | 'netstacks' | null
@@ -30,10 +33,18 @@ const RUNNABLE_EXTS: Record<string, (path: string) => string> = {
   ts: (p) => `npx tsx "${p}"`,
 }
 
-export default function WorkspaceTab({ config, isActive }: WorkspaceTabProps) {
+export default function WorkspaceTab({ config, isActive, tabId }: WorkspaceTabProps) {
   const assistantName = useAssistantName()
   const workspace = useWorkspace({ config })
   const { state, fileOps, gitOps } = workspace
+
+  // NS-APP-28: let App's close paths (Ctrl+W, tab x, Close All/Others) see
+  // unsaved file edits inside this workspace.
+  const hasModifiedFiles = state.innerTabs.some(t => t.isModified)
+  useEffect(() => {
+    if (tabId) setTabDirty(tabId, hasModifiedFiles)
+  }, [tabId, hasModifiedFiles])
+  useEffect(() => () => { if (tabId) setTabDirty(tabId, false) }, [tabId])
   const git = useGitStatus({
     gitOps,
     pollIntervalMs: state.mode === 'remote' ? 10000 : 5000,
@@ -260,6 +271,7 @@ export default function WorkspaceTab({ config, isActive }: WorkspaceTabProps) {
                 gitOps={gitOps}
                 onSetActiveTab={workspace.setActiveInnerTab}
                 onCloseTab={workspace.closeInnerTab}
+                onCloseTabs={workspace.closeInnerTabs}
                 onMarkModified={workspace.markInnerTabModified}
                 onRunFile={handleRunFile}
                 onCollapse={() => setEditorCollapsed(true)}
@@ -305,10 +317,16 @@ export default function WorkspaceTab({ config, isActive }: WorkspaceTabProps) {
                 </div>
               ) : (
                 <>
-                  <div className="workspace-zone-collapsed-bar" onClick={() => workspace.toggleTerminalPanel()}>
+                  <button
+                    type="button"
+                    className="workspace-zone-collapsed-bar"
+                    aria-expanded={false}
+                    aria-label={`Expand ${assistantName}`}
+                    onClick={() => workspace.toggleTerminalPanel()}
+                  >
                     <span>{assistantName}</span>
-                    <span className="workspace-zone-collapsed-expand">▲</span>
-                  </div>
+                    <span className="workspace-zone-collapsed-expand" aria-hidden>▲</span>
+                  </button>
                   <div id="workspace-ai-panel-target" style={{ display: 'none' }} />
                 </>
               )}

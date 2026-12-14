@@ -42,7 +42,12 @@ export async function createApiResource(req: CreateApiResourceRequest): Promise<
   }
 }
 
-export async function updateApiResource(id: string, req: UpdateApiResourceRequest): Promise<void> {
+/** Update payload; `null` for `auth_flow` clears the stored flow (NS-API-33). */
+export type ApiResourceUpdatePayload = Omit<UpdateApiResourceRequest, 'auth_flow'> & {
+  auth_flow?: AuthFlowStep[] | null
+}
+
+export async function updateApiResource(id: string, req: ApiResourceUpdatePayload): Promise<void> {
   await getClient().http.put(`/api-resources/${id}`, req)
 }
 

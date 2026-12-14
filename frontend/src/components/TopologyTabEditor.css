@@ -69,7 +69,6 @@
   border-radius: var(--radius-panel);
   color: inherit;
   font-size: 12px;
-  cursor: pointer;
 }
 
 .ai-highlight-chip-clear:hover,

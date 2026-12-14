@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDirtyGuard } from '../hooks/useDirtyGuard'
 import {
   createApiResource,
   updateApiResource,
@@ -6,6 +7,7 @@ import {
   testAuthFlowStep,
   testAuthFlowStepInline,
   type AuthStepTestResult,
+  type ApiResourceUpdatePayload,
 } from '../api/quickActions'
 import type {
   ApiResource,
@@ -22,6 +24,7 @@ import './ApiResourceDialog.css'
 
 // Icons
 import { getErrorMessage } from '../api/errors'
+import { isHttpUrl } from '../lib/httpUrl'
 import DialogFooter from './DialogFooter'
 import Tooltip from './Tooltip'
 import ModalFrame from './ModalFrame'
@@ -183,9 +186,39 @@ export default function ApiResourceDialog({
   const [stepResults, setStepResults] = useState<Record<number, AuthStepTestResult>>({})
   const [stepTesting, setStepTesting] = useState<number | null>(null)
 
+  // A long form: don't discard it on a stray Escape / backdrop click / Cancel.
+  // Secrets are never prefilled, so any typed secret counts as a change.
+  const current = {
+    name, baseUrl, testPath, authType, authToken, authUsername, authPassword, authHeaderName,
+    authFlow, defaultHeaders, customHeaders, verifySsl, timeoutSecs,
+  }
+  const initial = {
+    name: resource?.name || '',
+    baseUrl: resource?.base_url || '',
+    testPath: resource?.test_path || '',
+    authType: resource?.auth_type || 'none',
+    authToken: '',
+    authUsername: '',
+    authPassword: '',
+    authHeaderName: resource?.auth_header_name || '',
+    authFlow: resource?.auth_flow || [],
+    defaultHeaders: resource?.default_headers || {},
+    customHeaders: Object.fromEntries((resource?.custom_headers || []).map(h => [h.name, h.value])),
+    verifySsl: resource?.verify_ssl ?? true,
+    timeoutSecs: resource?.timeout_secs ?? 30,
+  }
+  const { confirmDiscard } = useDirtyGuard(current, { initial, resetKey: resource?.id ?? 'new' })
+  const guardedClose = async () => {
+    if (await confirmDiscard()) onClose()
+  }
+
   const handleSave = async () => {
     if (!name.trim() || !baseUrl.trim()) {
       setError('Name and Base URL are required')
+      return
+    }
+    if (!isHttpUrl(baseUrl)) {
+      setError('Base URL must be a valid http:// or https:// URL')
       return
     }
 
@@ -211,7 +244,14 @@ export default function ApiResourceDialog({
       if (authHeaderPrefix) payload.auth_header_prefix = authHeaderPrefix
       if (authType === 'multi_step' && authFlow.length > 0) payload.auth_flow = authFlow
       if (isEdit) {
-        await updateApiResource(resource!.id, payload)
+        // Blanked fields must be sent as explicit null, or the backend keeps the old value.
+        const update: ApiResourceUpdatePayload = {
+          ...payload,
+          auth_header_name: authHeaderName || null,
+          auth_header_prefix: authHeaderPrefix || null,
+          auth_flow: authType === 'multi_step' && authFlow.length > 0 ? authFlow : null,
+        }
+        await updateApiResource(resource!.id, update)
       } else {
         createdResource = await createApiResource(payload)
       }
@@ -230,6 +270,10 @@ export default function ApiResourceDialog({
   const handleTest = async () => {
     if (!name.trim() || !baseUrl.trim()) {
       setError('Name and Base URL are required to test')
+      return
+    }
+    if (!isHttpUrl(baseUrl)) {
+      setError('Base URL must be a valid http:// or https:// URL')
       return
     }
     setTesting(true)
@@ -376,7 +420,7 @@ export default function ApiResourceDialog({
 
 
   return (
-    <ModalFrame id="api-resource" onDismiss={onClose} className="api-resource-dialog" label="API Resource">
+    <ModalFrame id="api-resource" onDismiss={() => void guardedClose()} clickOutside={false} className="api-resource-dialog" label="API Resource">
       <div className="api-resource-dialog-header">
         <h2>{isEdit ? 'Edit API Resource' : 'Add API Resource'}</h2>
         <AskAiHelp
@@ -384,7 +428,7 @@ export default function ApiResourceDialog({
           prompt={`Help me fill out this API Resource form. So far: name "${name || '(empty)'}", base URL "${baseUrl || '(empty)'}", test path "${testPath || '(empty)'}", authentication ${authType}. `
             + "Explain Base URL, Test Path and which authentication type fits (none / bearer token / basic / api-key header / custom header / multi-step login) for the API I'm integrating, and what to enter in each field. Never ask me to paste the secret into the chat."}
         />
-        <Tooltip label="Close"><button className="ns-btn ns-btn--ghost ns-icon-btn" onClick={onClose} aria-label="Close">{Icons.x}</button></Tooltip>
+        <Tooltip label="Close"><button className="ns-btn ns-btn--ghost ns-icon-btn" onClick={() => void guardedClose()} aria-label="Close">{Icons.x}</button></Tooltip>
       </div>
 
       <div className="api-resource-dialog-content">
@@ -403,6 +447,7 @@ export default function ApiResourceDialog({
               aiPlaceholder="Friendly name for this API resource"
               aiContext={{ baseUrl }}
               placeholder="e.g., SolarWinds Production"
+              data-autofocus
             />
           </div>
 
@@ -650,7 +695,7 @@ export default function ApiResourceDialog({
 
       <DialogFooter
         primary={{ label: saving ? 'Saving...' : isEdit ? 'Update' : 'Create', onClick: handleSave, disabled: saving }}
-        onCancel={onClose}
+        onCancel={() => void guardedClose()}
         leading={
           <button className="ns-btn" onClick={handleTest} disabled={testing}>
             {testing ? 'Testing...' : 'Test Connection'}

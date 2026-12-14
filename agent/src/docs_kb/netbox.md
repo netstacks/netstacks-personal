@@ -4,7 +4,7 @@
 
 NetBox is a first-class integration backed by an API Resource. Two steps:
 
-1. **Create the API Resource** (Settings → API Resources, or inline from the NetBox
+1. **Create the API Resource** (Workspaces → API, or inline from the NetBox
    dialog):
    - Base URL = your NetBox URL, e.g. `https://netbox.example.com`
    - Auth type = `bearer_token`; token = your NetBox API token (stored in the vault)

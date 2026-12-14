@@ -73,22 +73,32 @@ export interface KeyboardActionInfo {
 /** `mac: Cmd+X` / `windows: Ctrl+X` — the shape almost every default takes. */
 const both = (chord: string): PlatformKeybinding => ({ mac: `Cmd+${chord}`, windows: `Ctrl+${chord}` })
 
+/**
+ * Same Cmd chord on mac, a different chord elsewhere. Used where the plain
+ * Ctrl chord is a terminal control character (Ctrl+W kill-word, Ctrl+T
+ * transpose, ...): xterm owns those when the terminal has focus, so the
+ * Windows/Linux default has to be a Ctrl+Shift chord to work there at all.
+ */
+const macWin = (mac: string, windows: string): PlatformKeybinding => ({ mac: `Cmd+${mac}`, windows })
+
 // Default keybindings configuration
 export const DEFAULT_KEYBINDINGS: Record<KeyboardAction, PlatformKeybinding> = {
-  newTerminal: both('T'),
-  newSession: both('N'),
+  newTerminal: macWin('T', 'Ctrl+Shift+O'),
+  newSession: macWin('N', 'Ctrl+Shift+Y'),
   newDocument: both('Shift+N'),
-  closeTab: both('W'),
+  closeTab: macWin('W', 'Ctrl+Shift+X'),
   closeAllTabs: both('Shift+W'),
   reopenClosedTab: both('Shift+T'),
   quickConnect: both('Shift+Q'),
   commandPalette: both('Shift+P'),
-  findInTerminal: both('F'),
+  // Ctrl+F is readline forward-char; Ctrl+Shift+F is the Linux terminal convention.
+  findInTerminal: macWin('F', 'Ctrl+Shift+F'),
   saveTerminalOutput: both('Shift+S'),
-  aiChat: both('I'),
-  toggleAiChatPanel: both('J'),
+  aiChat: macWin('I', 'Ctrl+Shift+I'),
+  toggleAiChatPanel: macWin('J', 'Ctrl+Alt+J'),
   aiGenerateScript: both('Shift+G'),
-  toggleSidebar: both('B'),
+  // Ctrl+Shift+B is the workspace editor's Run chord; panels toggle on Ctrl+Alt.
+  toggleSidebar: macWin('B', 'Ctrl+Alt+B'),
   nextTab: both('Shift+]'),
   previousTab: both('Shift+['),
   toggleMultiSend: both('Shift+M'),
@@ -114,7 +124,7 @@ export const DEFAULT_KEYBINDINGS: Record<KeyboardAction, PlatformKeybinding> = {
   terminalCopy: both('Shift+C'),
   terminalPaste: both('V'),
   terminalPastePassthrough: both('Shift+V'),
-  groupSelectedTabs: both('G'),
+  groupSelectedTabs: macWin('G', 'Ctrl+Shift+Space'),
   // Cmd+Shift+G belongs to aiGenerateScript.
   saveTabsAsGroup: both('Shift+D'),
 }
@@ -417,9 +427,22 @@ export function shouldDeferToTarget(target: EventTarget | null, binding: string)
   const modifierCount = [parsed.ctrl, parsed.shift, parsed.alt, parsed.meta].filter(Boolean).length
   // xterm's key events originate from its helper textarea — apply only the
   // terminal rule there, so Cmd+W/T on macOS still reach the app.
-  if (el.closest('.xterm')) return parsed.ctrl && !parsed.meta && modifierCount === 1
+  // Only letters are terminal control characters (Ctrl+W = ^W ...); Ctrl+, / = / - / 0 /
+  // Enter mean nothing to a shell, so the app handles them with terminal focus.
+  if (el.closest('.xterm')) return parsed.ctrl && !parsed.meta && modifierCount === 1 && /^[a-z]$/.test(parsed.key)
   return isTextEntryTarget(el) && modifierCount === 1
 }
+
+/**
+ * Actions that fire even while a Monaco editor has focus. Deliberately short:
+ * anything Monaco binds itself (save, find, inline AI, fold, the workspace run
+ * chord) stays with the editor. New Terminal wins over Monaco's go-to-symbol
+ * on Linux/Windows (both Ctrl+Shift+O): this is a terminal app first.
+ */
+const APP_WIDE_ACTIONS: ReadonlySet<KeyboardAction> = new Set<KeyboardAction>([
+  'closeTab', 'closeAllTabs', 'reopenClosedTab', 'newTerminal', 'newDocument', 'newSession',
+  'quickConnect', 'commandPalette', 'settings', 'toggleAiChatPanel', 'toggleSidebar', 'scratchpadOpen',
+])
 
 // ── Shared store ───────────────────────────────────────────────────────
 
@@ -683,13 +706,17 @@ export function useKeyboard(): UseKeyboardReturn {
       // also handled) before Monaco saw the key, breaking the inline
       // AI overlord widget. Letting focused Monaco instances win means
       // the per-editor addAction registrations actually fire.
+      // App-level navigation (close tab, palette, settings…) is the
+      // exception: Monaco has no use for those chords, and without them a
+      // focused editor traps the keyboard.
       const target = e.target as HTMLElement | null
-      if (target?.closest?.('.monaco-editor')) return
+      const inMonaco = !!target?.closest?.('.monaco-editor')
 
       for (const [actionId, handler] of Object.entries(handlersRef.current)) {
         if (!handler) continue
         const platformBinding = getPlatformBinding(bindings[actionId as KeyboardAction])
         if (!matchesBinding(e, platformBinding)) continue
+        if (inMonaco && !APP_WIDE_ACTIONS.has(actionId as KeyboardAction)) return
         // xterm (readline Ctrl+W/T/…) and text inputs own single-modifier
         // chords — never steal them from the focused element.
         if (shouldDeferToTarget(e.target, platformBinding)) return

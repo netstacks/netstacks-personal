@@ -17,6 +17,8 @@ import MonacoOverlordWidget from './MonacoOverlordWidget';
 
 import { getErrorMessage } from '../api/errors'
 import Tooltip from './Tooltip';
+import { confirmDialog } from './ConfirmDialog';
+import { showToast } from './Toast';
 interface DocumentTabEditorProps {
   document: Document;
   tabId?: string; // Tab ID for matching save events
@@ -124,7 +126,10 @@ function DocumentTabEditor({ document, tabId, onSave, onModified }: DocumentTabE
   const saveBinding = useBinding('saveDocument')
   const overlord = useMonacoOverlord();
   const editorFont = useEditorFontSettings();
-  const [isEditing, setIsEditing] = useState(false);
+  // A brand-new, empty document has nothing to view: open it ready to type.
+  const [isEditing, setIsEditing] = useState(
+    () => !document.content && ['text', 'markdown'].includes(document.content_type)
+  );
   const [editContent, setEditContent] = useState(document.content);
   const [isSaving, setIsSaving] = useState(false);
   const [originalContent, setOriginalContent] = useState(document.content);
@@ -180,15 +185,22 @@ function DocumentTabEditor({ document, tabId, onSave, onModified }: DocumentTabE
   const lineCount = useMemo(() => countLines(editContent), [editContent]);
 
   // Handle edit mode toggle
-  const handleEditToggle = useCallback(() => {
+  const handleEditToggle = useCallback(async () => {
     if (isEditing) {
-      // Cancel editing - restore original content
+      // Leaving edit mode restores the saved content, so confirm first when
+      // that would throw away unsaved edits (NS-FEAT-31).
+      if (isModified && !(await confirmDialog({
+        title: 'Discard changes?',
+        body: 'Returning to view discards your unsaved edits to this document.',
+        confirmLabel: 'Discard changes',
+        destructive: true,
+      }))) return;
       setEditContent(originalContent);
       setIsEditing(false);
     } else {
       setIsEditing(true);
     }
-  }, [isEditing, originalContent]);
+  }, [isEditing, isModified, originalContent]);
 
   // Handle save
   const handleSave = useCallback(async () => {
@@ -201,6 +213,7 @@ function DocumentTabEditor({ document, tabId, onSave, onModified }: DocumentTabE
       setIsEditing(false);
     } catch (err) {
       console.error('Failed to save document:', err);
+      showToast(`Failed to save document: ${getErrorMessage(err, 'unknown error')}`, 'error');
       // Keep editing mode open on error
     } finally {
       setIsSaving(false);
@@ -302,6 +315,9 @@ ${editContent}`;
             onChange={(v) => setEditContent(v || '')}
             onMount={(editor, monaco) => {
               overlord.register(editor);
+              // Entering edit mode should put the caret in the editor — but a
+              // hidden (inactive-tab) editor must not pull focus to itself.
+              if (editor.getDomNode()?.offsetParent) editor.focus();
               // The global Cmd+S handler yields to a focused Monaco editor, so
               // bind the chord in Monaco itself (keycode-based; Caps Lock safe).
               editor.addAction({
@@ -458,7 +474,7 @@ ${editContent}`;
 
           {/* Edit/View toggle */}
           {isEditable && (
-            <Tooltip label={isEditing ? 'Cancel Edit' : 'Edit Document'}><button
+            <Tooltip label={isEditing ? (isModified ? 'Discard changes and return to view' : 'Return to view') : 'Edit Document'}><button
               className={`ns-btn ns-btn--ghost ${isEditing ? 'active' : ''}`}
               onClick={handleEditToggle}
               disabled={isSaving}

@@ -103,8 +103,22 @@ export async function sftpDownload(
     if ((err as Error).name === 'AbortError' || (err as Error).name === 'CanceledError') {
       throw err;
     }
-    const axiosErr = err as { response?: { data?: { error?: string } } };
-    throw new Error(axiosErr.response?.data?.error || 'Failed to download file');
+    // responseType 'blob' leaves the agent's JSON error body as a Blob.
+    const axiosErr = err as { response?: { data?: unknown } };
+    const body = axiosErr.response?.data;
+    let message: string | undefined;
+    if (typeof Blob !== 'undefined' && body instanceof Blob) {
+      try {
+        const parsed = JSON.parse(await readBlobText(body)) as { error?: unknown };
+        if (typeof parsed.error === 'string') message = parsed.error;
+      } catch {
+        // not JSON; fall through to the generic message
+      }
+    } else if (body && typeof body === 'object') {
+      const e = (body as { error?: unknown }).error;
+      if (typeof e === 'string') message = e;
+    }
+    throw new Error(message || 'Failed to download file');
   }
 }
 
@@ -232,4 +246,15 @@ export function formatTimestamp(ts: number | null): string {
   if (ts === null) return '-';
   const date = new Date(ts * 1000);
   return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+}
+
+/** Blob.text() with a FileReader fallback (older WebViews, jsdom). */
+function readBlobText(blob: Blob): Promise<string> {
+  if (typeof blob.text === 'function') return blob.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
 }

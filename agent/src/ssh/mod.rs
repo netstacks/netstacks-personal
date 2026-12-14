@@ -923,7 +923,14 @@ pub async fn connect_and_authenticate_with_options(
             config.host, config.port, connect_timeout_secs,
         ))
     })?
-    .map_err(|e| SshError::ConnectionFailed(format!("{}:{} - {}", config.host, config.port, e)))?;
+    .map_err(|e| {
+        // Unwrap an inner ConnectionFailed so the prefix is not repeated.
+        let detail = match e {
+            SshError::ConnectionFailed(m) => m,
+            other => other.to_string(),
+        };
+        SshError::ConnectionFailed(format!("{}:{} - {}", config.host, config.port, detail))
+    })?;
 
     // Authenticate using the shared helper (preserves keyboard-interactive
     // → password fallback and RSA SHA-512 → SHA-256 fallback).

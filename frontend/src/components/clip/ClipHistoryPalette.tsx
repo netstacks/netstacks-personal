@@ -14,6 +14,8 @@ import { formatRelativeTime } from '../../lib/enrichmentHelpers'
 import { useOverlayDismiss } from '../../hooks/useOverlayDismiss'
 import { useMovableRect } from '../../hooks/useMovableRect'
 import { showToast } from '../Toast'
+import { confirmDialog } from '../ConfirmDialog'
+import { formatShortcut, isMac } from '../../hooks/useKeyboard'
 import type { Clip } from '../../types/clip'
 import { SOURCE_LABEL, indexClip, matchesQuery, type IndexedClip } from './clipHistoryHelpers'
 import './ClipHistoryPalette.css'
@@ -94,6 +96,7 @@ const ClipRow = memo(function ClipRow({ item, index, selected, canPaste, onSelec
 export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPreview }: ClipHistoryPaletteProps) {
   const clips = useClipStore((s) => s.clips)
   const loaded = useClipStore((s) => s.loaded)
+  const loadError = useClipStore((s) => s.loadError)
   const refresh = useClipStore((s) => s.refresh)
   const setPinned = useClipStore((s) => s.setPinned)
   const remove = useClipStore((s) => s.remove)
@@ -103,6 +106,8 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [selected, setSelected] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  // True while the highlighted row came from the mouse hovering, not the keyboard.
+  const hoverSelectedRef = useRef(false)
 
   const { backdropProps, contentProps } = useOverlayDismiss({ onDismiss: onClose })
   const { style, onHeaderMouseDown, onResizeMouseDown } = useMovableRect({
@@ -155,12 +160,25 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
     onClose()
   }
 
+  const confirmClear = async () => {
+    const n = clips.filter((c) => !c.pinned).length
+    const ok = await confirmDialog({
+      title: 'Clear unpinned clips?',
+      body: `Delete ${n} unpinned ${n === 1 ? 'clip' : 'clips'} from clipboard history. Pinned clips are kept.`,
+      confirmLabel: 'Clear',
+      destructive: true,
+    })
+    if (ok) void clearUnpinned()
+  }
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
+      hoverSelectedRef.current = false
       setSelected(Math.min(rows.length - 1, selectedIndex + 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
+      hoverSelectedRef.current = false
       setSelected(Math.max(0, selectedIndex - 1))
     } else if (e.key === 'Enter' && current) {
       e.preventDefault()
@@ -168,6 +186,12 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
       else doPaste(current)
     } else if (e.key === 'Delete' && current && query === '') {
       e.preventDefault()
+      // Del acts on the keyboard selection only; a row that is merely under
+      // the pointer is highlighted too, and deleting it would be a surprise.
+      if (hoverSelectedRef.current) {
+        showToast('Use the arrow keys to select a clip, then press Del', 'info')
+        return
+      }
       void remove(current.id)
     }
   }
@@ -185,7 +209,7 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
             className="command-palette-input"
             placeholder="Search clipboard history — text, device, session, source…"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setSelected(0) }}
+            onChange={(e) => { hoverSelectedRef.current = false; setQuery(e.target.value); setSelected(0) }}
             onKeyDown={onKeyDown}
           />
           <Tooltip label="Show pinned clips only"><button
@@ -198,7 +222,13 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
         </div>
 
         <div className="command-palette-list clip-history-list" ref={listRef}>
-          {rows.length === 0 && (
+          {rows.length === 0 && !loaded && loadError && (
+            <div className="command-palette-empty" role="alert">
+              Could not load clipboard history: {loadError}{' '}
+              <button type="button" className="ns-btn ns-btn--small" onClick={() => void refresh()}>Retry</button>
+            </div>
+          )}
+          {rows.length === 0 && !(!loaded && loadError) && (
             <div className="command-palette-empty">
               {clips.length === 0
                 ? 'No clips yet. Anything you copy inside NetStacks shows up here.'
@@ -212,7 +242,7 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
               index={i}
               selected={i === selectedIndex}
               canPaste={canPaste}
-              onSelect={setSelected}
+              onSelect={(i) => { hoverSelectedRef.current = true; setSelected(i) }}
               onPaste={doPaste}
               onPreview={doPreview}
               onCopy={(clip) => void doCopy(clip)}
@@ -224,13 +254,13 @@ export default function ClipHistoryPalette({ onClose, canPaste, onPaste, onPrevi
 
         <div className="clip-history-foot">
           <span>
-            <kbd>↵</kbd> {canPaste ? 'paste into terminal' : 'copy'} · <kbd>Ctrl+↵</kbd> copy · <kbd>Del</kbd> remove
+            <kbd>↵</kbd> {canPaste ? 'paste into terminal' : 'copy'} · <kbd>{formatShortcut(isMac() ? 'Cmd+Enter' : 'Ctrl+Enter')}</kbd> copy · <kbd>Del</kbd> remove
           </span>
           <Tooltip label="Delete every unpinned clip"><button
             type="button"
             className="ns-btn ns-btn--small"
             disabled={!clips.some((c) => !c.pinned)}
-            onClick={() => void clearUnpinned()}
+            onClick={() => void confirmClear()}
           >
             Clear unpinned
           </button></Tooltip>

@@ -332,9 +332,17 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   // socket never fires onclose, so a shared flag would stay set and swallow
   // the next socket's real close.
   const intentionalCloseSocketsRef = useRef(new WeakSet<WebSocket>())
+  // The remote side ended the session cleanly (agent sent `Close`: the user typed
+  // `exit`, a local shell quit). Holds that socket so its onclose shows a neutral
+  // "Session ended" state instead of the red drop + auto-reconnect countdown.
+  const sessionEndedSocketRef = useRef<WebSocket | null>(null)
   // Live terminal.onData subscription for the current socket; disposed on
   // every reconnect so keystrokes never reach a dead socket's listener.
   const dataDisposableRef = useRef<{ dispose: () => void } | null>(null)
+  // Disconnected terminals reconnect on Enter only: any other key (often a
+  // stray keystroke, or typing after Cancel / "Don't auto-reconnect") is dropped.
+  // Enter is an explicit action, so it works even with auto-reconnect disabled.
+  const isReconnectKey = (data: string) => data === '\r'
   // Reconnect function ref for imperative handle
   const reconnectFnRef = useRef<(() => void) | null>(null)
   // Restored terminals stay disconnected until the user connects; nothing
@@ -1242,7 +1250,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
         // Auto-reconnect on keypress if disconnected (a restored terminal
         // waits for an explicit Connect instead)
         if (!isConnectedRef.current) {
-          if (!awaitingConnectRef.current) reconnectFnRef.current?.()
+          if (!awaitingConnectRef.current && isReconnectKey(data)) reconnectFnRef.current?.()
           return
         }
         // Gate AI Overlord: mark command sent on Enter, clear on typing
@@ -1364,6 +1372,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     // triggers a reconnect and kills the live session).
     dataDisposableRef.current?.dispose()
     dataDisposableRef.current = null
+    sessionEndedSocketRef.current = null
 
     // Defer status change to avoid React state update during render
     queueMicrotask(() => {
@@ -1538,7 +1547,10 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
             // The PTY/SSH session ended on the agent side. Close our end so
             // the normal onclose path runs (status → disconnected, overlay,
             // auto-reconnect) instead of leaving a green zombie terminal.
-            terminal.writeln('\r\n\x1b[31mConnection closed\x1b[0m')
+            // A `Close` is the remote ending the session on purpose (e.g. the user
+            // typed `exit`), not a drop: no auto-reconnect, no red error.
+            sessionEndedSocketRef.current = ws
+            terminal.writeln('\r\n\x1b[2mSession ended \u2014 press Enter to reconnect\x1b[0m')
             ws.close()
             onCloseRef.current?.()
             break
@@ -1597,6 +1609,9 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
       isConnectedRef.current = false
       onStatusChangeRef.current?.('disconnected')
 
+      // Clean remote end ("Close" message): wait for Enter, never auto-reconnect.
+      if (sessionEndedSocketRef.current === ws) return
+
       // Only show reconnect overlay if we've had a successful connection before
       // This prevents the overlay from flashing during initial connection attempts
       if (hasEverConnectedRef.current && wasConnected) {
@@ -1610,7 +1625,8 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     // Handle terminal input
     const dataDisposable = terminal.onData((data) => {
       if (ws.readyState !== WebSocket.OPEN) {
-        reconnectFnRef.current?.()
+        // Only Enter reconnects; never churn a socket that is still connecting.
+        if (ws.readyState !== WebSocket.CONNECTING && isReconnectKey(data)) reconnectFnRef.current?.()
         return
       }
 
@@ -1815,6 +1831,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   // Handle cancel button
   const handleCancel = useCallback(() => {
     clearCountdownInterval()
+    terminalRef.current?.writeln('\r\n\x1b[2mNot reconnecting \u2014 press Enter to reconnect\x1b[0m')
     setShowReconnectOverlay(false)
     setCountdown(reconnectDelay)
   }, [clearCountdownInterval, reconnectDelay])
@@ -1823,6 +1840,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   const handleDisableAutoReconnect = useCallback(() => {
     setUserDisabledAutoReconnect(true)
     clearCountdownInterval()
+    terminalRef.current?.writeln('\r\n\x1b[2mAuto-reconnect off \u2014 press Enter to reconnect\x1b[0m')
   }, [clearCountdownInterval])
 
   // ── Search ──────────────────────────────────────────────────────
@@ -2476,6 +2494,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     const pasteFromClipboard = async (raw = false) => {
       const text = await readClipboardText()
       if (text) pasteText(text, raw)
+      else showToast('OS clipboard is empty or unreadable', 'warning')
     }
     pasteFromClipboardRef.current = () => { void pasteFromClipboard() }
 

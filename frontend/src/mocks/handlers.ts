@@ -404,7 +404,7 @@ export const handlers = [
     const input = await request.json() as UserPluginInput
     const plugin: LspPluginListItem = {
       id: input.id, displayName: input.displayName, language: input.language, fileExtensions: input.fileExtensions,
-      defaultEnabled: true, unavailableInEnterprise: true, source: 'user-added', installation: { kind: 'system-path', defaultCommand: input.command },
+      defaultEnabled: true, unavailableInEnterprise: true, source: 'user-added', installation: { kind: 'system-path', default_command: input.command },
       runtime: { command: input.command, args: input.args }, installStatus: 'installed',
     }
     lspPlugins.push(plugin)

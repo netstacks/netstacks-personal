@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ACTION_LINKS, actionForCommand, defaultAccelerator, toAccelerator } from '../keybindingLinks'
+import { ACTION_LINKS, actionForCommand, toAccelerator } from '../keybindingLinks'
 import { MENU_ID_TO_COMMAND } from '../menuIds'
 import { MENU_MODEL } from '../menuModel'
 import { DEFAULT_KEYBINDINGS, type KeyboardAction } from '../../hooks/useKeyboard'
@@ -47,7 +47,7 @@ describe('action ↔ command ↔ native menu links', () => {
       if (menuId === 'new-window') continue // Rust-only item, not a registry action
       const actionId = linkedMenuIds.get(menuId)
       expect(actionId, `native menu item "${menuId}" (${accel}) has no rebindable registry action`).toBeDefined()
-      expect(accel, `${menuId} accelerator drifted from DEFAULT_KEYBINDINGS.${actionId}`).toBe(defaultAccelerator(actionId!))
+      expect(accel, `${menuId} accelerator drifted from DEFAULT_KEYBINDINGS.${actionId}`).toBe(toAccelerator(DEFAULT_KEYBINDINGS[actionId!].mac)) // the native menu is built on macOS only
     }
     // No two native accelerators on one chord (the OS only fires the first).
     const chords = [...native.values()]

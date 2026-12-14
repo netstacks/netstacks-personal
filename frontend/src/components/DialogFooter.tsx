@@ -24,6 +24,8 @@ interface DialogFooterProps {
   inline?: boolean
   /** Small buttons, for editors inside list rows. */
   small?: boolean
+  /** Put initial focus on Cancel (destructive confirmations) and never let Enter trigger the primary action. */
+  safeDefault?: boolean
 }
 
 /** Elements where Enter already means something (newline, activate, pick). */
@@ -35,12 +37,14 @@ const ENTER_OWNERS = 'textarea, select, button, a[href], [contenteditable="true"
  * Enter in the dialog's fields triggers the primary action. Escape is the
  * dialog's own dismiss handling (useOverlayDismiss).
  */
-export default function DialogFooter({ primary, onCancel, cancelLabel = 'Cancel', cancelDisabled, leading, inline, small }: DialogFooterProps) {
+export default function DialogFooter({ primary, onCancel, cancelLabel = 'Cancel', cancelDisabled, leading, inline, small, safeDefault }: DialogFooterProps) {
   const size = small ? ' ns-btn--small' : ''
   const footerRef = useRef<HTMLDivElement>(null)
   const primaryRef = useRef(primary)
+  const safeDefaultRef = useRef(safeDefault)
   useEffect(() => {
     primaryRef.current = primary
+    safeDefaultRef.current = safeDefault
   })
 
   // Listens on document so React handlers run first: a field that handles
@@ -49,7 +53,7 @@ export default function DialogFooter({ primary, onCancel, cancelLabel = 'Cancel'
     const dialog = footerRef.current?.parentElement
     if (!dialog) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return
+      if (safeDefaultRef.current || e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return
       const target = e.target as HTMLElement
       if (!dialog.contains(target) || target.closest(ENTER_OWNERS) || primaryRef.current.disabled) return
       e.preventDefault()
@@ -60,7 +64,7 @@ export default function DialogFooter({ primary, onCancel, cancelLabel = 'Cancel'
   }, [])
 
   const cancel = (
-    <button key="cancel" type="button" className={`ns-btn${size}`} onClick={onCancel} disabled={cancelDisabled}>
+    <button key="cancel" type="button" className={`ns-btn${size}`} onClick={onCancel} disabled={cancelDisabled} data-autofocus={safeDefault ? '' : undefined}>
       {cancelLabel}
     </button>
   )

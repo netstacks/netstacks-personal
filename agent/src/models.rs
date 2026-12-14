@@ -2375,8 +2375,10 @@ pub struct UpdateTopologyDeviceType {
 }
 
 /// Request to update topology device details (enrichment)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UpdateTopologyDeviceDetails {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2826,7 +2828,9 @@ pub struct UpdateApiResourceRequest {
     pub auth_header_name: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub auth_header_prefix: Option<Option<String>>,
-    pub auth_flow: Option<Vec<AuthFlowStep>>,
+    /// Explicit JSON null clears the flow
+    #[serde(default, deserialize_with = "double_option")]
+    pub auth_flow: Option<Option<Vec<AuthFlowStep>>>,
     pub default_headers: Option<serde_json::Value>,
     pub custom_headers: Option<serde_json::Value>,
     pub verify_ssl: Option<bool>,
@@ -3046,11 +3050,15 @@ fn default_max_tokens() -> i32 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateAgentDefinitionRequest {
     pub name: Option<String>,
-    pub description: Option<String>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub description: Option<Option<String>>,
     pub system_prompt: Option<String>,
-    pub provider: Option<String>,
-    pub model: Option<String>,
-    pub temperature: Option<f64>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub provider: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub model: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub temperature: Option<Option<f64>>,
     pub max_iterations: Option<i32>,
     pub max_tokens: Option<i32>,
     pub enabled: Option<bool>,

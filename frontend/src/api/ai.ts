@@ -501,10 +501,10 @@ export interface AiContext {
   device?: DeviceContext;
   connection?: ConnectionContext;
   terminal?: TerminalContext;
-  cliFlavor?: CliFlavor;
-  documents?: DocumentContext;
+  cliFlavor?: CliFlavor; // Local agent ignores this; callers still set it
+  documents?: DocumentContext; // Local agent ignores this; callers still set it
   sessionContext?: SessionContextEntry[]; // Phase 14: Historical context for this device
-  link?: LinkContext; // LinkDetailTab AI enrichment uses this
+  link?: LinkContext; // LinkDetailTab AI enrichment uses this; local agent ignores it
 }
 
 // Chat request payload

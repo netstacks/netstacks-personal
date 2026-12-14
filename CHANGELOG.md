@@ -16,6 +16,10 @@ git log, not here.
 This section accumulates changes since the last published release. It will
 become the entry for the next tagged version.
 
+## [0.3.8] - 2026-12-14
+
+## [0.3.9] - 2026-12-14
+
 ### Added
 - API client: API Resources and their saved requests (Quick Calls) now live in an
   **API** section of the Workspaces sidebar instead of two Settings tabs. Click a
@@ -49,6 +53,35 @@ become the entry for the next tagged version.
   Settings → Clipboard gains an "Enable advanced paste" master switch.
 
 ### Fixed
+- Linux: the app no longer asks for an administrator password on first launch, and now works on distributions without `update-ca-certificates` (Fedora, Arch, NixOS). The local agent's certificate is trusted inside NetStacks only, as the Flatpak already did.
+- Terminals take the keyboard as soon as their tab opens or is switched to; no click needed.
+- Ctrl+1–9 switches tabs from a focused terminal, and Close Tab, the command palette and Settings work from a focused editor.
+- New documents open ready to type. Documents can be renamed, the "+" button no longer leaves a stray Untitled document, and deleting a document closes its tab.
+- Quick Connect: Enter saves and connects, the saved session shows in the sidebar straight away, and Recent now includes saved sessions and reopens hosts with one click.
+- Mapped Keys refuses a plain key that would fire while typing; recording a shortcut no longer runs it.
+- Dialogs return focus to where you were when they close, Escape closes the settings dialogs that ignored it, and delete/discard confirmations start on Cancel.
+- New Topology can create a blank topology; the Changes and script lists refresh after saving; "Reopen Closed Tab" works after "Close Other Tabs".
+- Clearer errors: SSH connection failures, SFTP paths, out-of-range ports, invalid highlight patterns and API resource URLs.
+- Command palette entries for a settings section now switch to it when Settings is already open; chat history is reachable from an empty chat.
+- No more background AI requests after every command when no AI provider is configured.
+- Workspace editor: unsaved edits now survive switching between file tabs, and closing a modified file or the workspace tab asks first.
+- Documents: "View" asks before discarding unsaved edits, and a failed save now shows the error.
+- Session Guard and dangerous-command dialogs open with Cancel focused on every platform; Enter no longer sends the command.
+- Broadcast Command runs the command-safety check and asks "Send to N sessions?" before sending; the dialog can no longer be dismissed mid-run.
+- SFTP: Cancel now aborts the transfer, uploading over an existing file asks first, and download errors show the device's message.
+- Vault unlock only says "Invalid password" for a wrong password; connection problems are shown as such with Retry. Vault settings enforce the 12-character minimum.
+- Terminal: a session ended from the device side (`exit`) no longer auto-reconnects; press Enter to reconnect. Other keys no longer trigger a reconnect.
+- Closing several tabs at once asks first when any of them has a connected session.
+- Linux/Windows shortcuts that did nothing while the terminal had focus now have working defaults: New Terminal Ctrl+Shift+O, New Session Ctrl+Shift+Y, Close Tab Ctrl+Shift+X, AI Chat Ctrl+Shift+I, Toggle AI Panel Ctrl+Alt+J, Toggle Sidebar Ctrl+Alt+B, Group Tabs Ctrl+Shift+Space, Find in Terminal Ctrl+Shift+F. Ctrl+1–9 now switches tabs from the terminal too. Custom bindings and macOS are unchanged.
+- Keyboard settings: resetting a shortcut can no longer create a duplicate, Reset All asks first, and Enter saves a recorded chord.
+- Topology: renaming a device now sticks; devices added with a site, role or status keep them; bulk delete reports and restores devices that failed to delete; undoing an annotation edit persists.
+- Clipboard history: pinned clips no longer drop off the list, a failed load can be retried, failed pin/delete is rolled back, and "Clear unpinned" asks first.
+- API client: blanking an API resource's auth header or auth flow now clears it; "Save as" errors show inside the dialog; the Sent tab shows each history entry's own method; closing the resource dialog with unsaved changes asks first.
+- AI: approve or reject individual commands in a multi-command approval; chat-history load errors are shown with Retry; blanking an agent definition's model, provider, description or temperature clears it.
+- Scripts: streamed output no longer has a leading space on every line, and stream errors show the message instead of raw JSON.
+- Workspace "Run with NetStacks" for Python now reaches the local agent; language-server features connect in remote-agent windows.
+- Recordings with no captured output can be played and exported; MOP package import fills in missing optional fields instead of failing; SNMP null and byte-string values display readably.
+- Many actions that failed silently (settings saves, deletes, Open SFTP, bulk connect) now show the error, and several one-click deletes ask for confirmation.
 - OpenRouter: a Base URL typed as https://openrouter.ai (without /api/v1) is normalised to the API root, and an HTML page returned where JSON was expected now names the likely cause.
 - OpenRouter and other OpenAI-compatible gateways: an error returned with HTTP 200 is now shown as the provider's message in the chat instead of a decode error or a silent empty reply.
 - Inline NetBot popup and floating chat no longer echo the internal session/selection envelope in the user bubble.

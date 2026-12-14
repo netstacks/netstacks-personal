@@ -8,6 +8,7 @@
  */
 import { useRef, useState } from 'react'
 import { useModalKeyboard } from '../hooks/useModalKeyboard'
+import { confirmDialog } from './ConfirmDialog'
 import { useSettings, type AiProviderType } from '../hooks/useSettings'
 import { storeAiApiKey, setAiConfig, testAiConnection, listProviderModels, getAiProviderOverrides, setAiProviderOverrides } from '../api/ai'
 import { MODEL_PLACEHOLDER } from '../lib/aiModelDefaults'
@@ -59,10 +60,24 @@ export default function OnboardingWizard({ isOpen, onClose, onOpenIntegrations }
   const [aiBusy, setAiBusy] = useState(false)
   const [aiResult, setAiResult] = useState<{ ok: boolean; msg: string } | null>(null)
 
+  // Escape = skip (sets setupComplete so it won't nag, but is reopenable). Once
+  // the user has typed a key or endpoint, ask first so it isn't lost silently.
+  const hasTyped = apiKey.trim() !== '' || baseUrl.trim() !== ''
+  const onEscape = () => {
+    if (!hasTyped) { onClose(); return }
+    void confirmDialog({
+      title: 'Skip setup?',
+      body: 'You have entered details that have not been saved. Skipping discards them.',
+      confirmLabel: 'Skip and discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+    }).then((ok) => { if (ok) onClose() })
+  }
+
   useModalKeyboard({
     isOpen,
     containerRef,
-    onEscape: onClose, // Escape = skip; sets setupComplete so it won't nag, but is reopenable.
+    onEscape,
   })
 
   if (!isOpen) return null
@@ -233,7 +248,7 @@ export default function OnboardingWizard({ isOpen, onClose, onOpenIntegrations }
               />
             </div>
             <p>NetBox is your source of truth for device inventory. Connecting it imports your
-              devices as ready-to-connect sessions. It's set up as an <strong>API Resource</strong>
+              devices as ready-to-connect sessions. It's set up as an <strong>API Resource</strong>{' '}
               (NetBox URL + API token) wrapped by a NetBox <strong>integration</strong>.</p>
             <button className="ns-btn" onClick={onOpenIntegrations}>Open NetBox setup →</button>
             <p className="ow-muted">No NetBox? Skip this — you can add devices manually or import sessions later.</p>

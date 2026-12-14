@@ -45,6 +45,8 @@ export default function VaultUnlockGate({ children }: VaultUnlockGateProps) {
   // Reveal "Forgot password?" only after a couple of failed unlock attempts,
   // so the destructive reset stays out of the way during normal use.
   const [unlockFailures, setUnlockFailures] = useState(0);
+  // Connectivity/backend errors (not a wrong password): offer Retry.
+  const [retryable, setRetryable] = useState(false);
   const [enterpriseUrl, setEnterpriseUrl] = useState('');
   const [enterpriseSwitching, setEnterpriseSwitching] = useState(false);
   const [enterpriseSwitchError, setEnterpriseSwitchError] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export default function VaultUnlockGate({ children }: VaultUnlockGateProps) {
     console.error('Failed to check vault status:', err);
     // Show error and allow retry instead of assuming unlock
     setError('Cannot connect to backend. Please ensure the app is running correctly.');
+    setRetryable(true);
     setState('unlock');
   }, []);
 
@@ -202,6 +205,7 @@ export default function VaultUnlockGate({ children }: VaultUnlockGateProps) {
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setRetryable(false);
 
     if (!password) {
       setError('Please enter your master password');
@@ -224,9 +228,18 @@ export default function VaultUnlockGate({ children }: VaultUnlockGateProps) {
       } catch {
         // Ignore re-check errors
       }
-      setUnlockFailures(n => n + 1);
-      setError('Invalid password');
-      setPassword('');
+      // Only an explicit invalid-credential answer (agent: 401 INVALID_PASSWORD)
+      // is a wrong password; anything else is a connectivity/agent problem and
+      // must not count toward revealing the destructive "Forgot password?".
+      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      if (code === 'INVALID_PASSWORD') {
+        setUnlockFailures(n => n + 1);
+        setError('Invalid password');
+        setPassword('');
+      } else {
+        setRetryable(true);
+        setError(getErrorMessage(err, 'Could not reach the vault. Please try again.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -329,6 +342,15 @@ export default function VaultUnlockGate({ children }: VaultUnlockGateProps) {
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
                 <span>{error}</span>
+                {retryable && (
+                  <button
+                    type="button"
+                    className="ns-btn ns-btn--small"
+                    onClick={() => { setError(null); setRetryable(false); setState('loading'); void checkVaultStatus(); }}
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 
@@ -465,7 +487,7 @@ export default function VaultUnlockGate({ children }: VaultUnlockGateProps) {
 
             {state === 'setup' && (
               <p className="vault-hint">
-                This password encrypts all stored credentials. Choose something memorable but secure.
+                This password encrypts all stored credentials. Use at least 12 characters — something memorable but secure.
               </p>
             )}
 

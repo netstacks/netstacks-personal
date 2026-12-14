@@ -74,3 +74,29 @@ describe('applyRetention', () => {
     expect(kept).toEqual(['new', 'pinned-old'])
   })
 })
+
+describe('clipStore failure handling', () => {
+  it('keeps loaded false and exposes the error when the load fails, then recovers on retry', async () => {
+    api.listClips.mockRejectedValueOnce(new Error('agent down'))
+    await useClipStore.getState().refresh()
+    expect(useClipStore.getState().loaded).toBe(false)
+    expect(useClipStore.getState().loadError).toBeTruthy()
+    api.listClips.mockResolvedValueOnce([serverClip({})])
+    await useClipStore.getState().refresh()
+    expect(useClipStore.getState().loaded).toBe(true)
+    expect(useClipStore.getState().loadError).toBeNull()
+  })
+
+  it('rolls back pin, delete and clear when the agent rejects', async () => {
+    useClipStore.setState({ clips: [serverClip({ id: 'a' }), serverClip({ id: 'b', pinned: true })], loaded: true })
+    api.updateClip.mockRejectedValueOnce(new Error('x'))
+    await useClipStore.getState().setPinned('a', true)
+    expect(useClipStore.getState().clips.find((c) => c.id === 'a')?.pinned).toBe(false)
+    api.deleteClip.mockRejectedValueOnce(new Error('x'))
+    await useClipStore.getState().remove('a')
+    expect(useClipStore.getState().clips.map((c) => c.id)).toContain('a')
+    api.clearClips.mockRejectedValueOnce(new Error('x'))
+    await useClipStore.getState().clearUnpinned()
+    expect(useClipStore.getState().clips.map((c) => c.id).sort()).toEqual(['a', 'b'])
+  })
+})

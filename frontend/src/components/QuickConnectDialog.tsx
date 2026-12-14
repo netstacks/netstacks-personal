@@ -20,6 +20,8 @@ interface QuickConnectDialogProps {
   initialHost?: string;
   /** Pre-fill profile ID */
   initialProfileId?: string;
+  /** Jump to Settings → Profiles from the "no profiles" state. */
+  onOpenProfiles?: () => void;
 }
 
 /** A selectable credential profile (local profile or Controller accessible profile). */
@@ -64,7 +66,7 @@ function QuickConnectDialog(props: QuickConnectDialogProps) {
   return <QuickConnectForm {...props} />;
 }
 
-function QuickConnectForm({ onClose, onConnect, initialHost, initialProfileId }: QuickConnectDialogProps) {
+function QuickConnectForm({ onClose, onConnect, initialHost, initialProfileId, onOpenProfiles }: QuickConnectDialogProps) {
   const formatName = useHostnameFormatter()
   // Enterprise connects through the Controller's device-anchored /ws/ssh:
   // the profile is optional (the device's assigned profile applies), there
@@ -253,6 +255,12 @@ function QuickConnectForm({ onClose, onConnect, initialHost, initialProfileId }:
                 onChange={e => setSessionName(e.target.value)}
                 placeholder="My Server"
                 autoFocus
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && !connecting) {
+                    e.preventDefault();
+                    void handleSaveAndConnect();
+                  }
+                }}
                 aiField="session name"
                 aiPlaceholder="Short name for this saved device session"
                 aiContext={{ host }}
@@ -317,6 +325,11 @@ function QuickConnectForm({ onClose, onConnect, initialHost, initialProfileId }:
                 <div className="profile-warning">
                   <span>No credential profiles configured.</span>
                   <span className="form-hint">Create a profile in Settings → Profiles first.</span>
+                  {onOpenProfiles && (
+                    <button type="button" className="ns-btn ns-btn--small" onClick={onOpenProfiles}>
+                      Open Profiles settings
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>

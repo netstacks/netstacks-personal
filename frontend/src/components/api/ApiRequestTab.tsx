@@ -405,7 +405,7 @@ export default function ApiRequestTab({ tabId, init, onDirtyChange, onSaved }: A
         </div>
         <div className="api-request-url" title={resolvedUrl}>{resolvedUrl}</div>
 
-        {error && <div className="api-request-error">{error}</div>}
+        {error && !savePrompt && <div className="api-request-error">{error}</div>}
 
         <div className="api-request-subtabs">
           <button className={reqTab === 'headers' ? 'active' : ''} onClick={() => setReqTab('headers')}>
@@ -633,7 +633,7 @@ export default function ApiRequestTab({ tabId, init, onDirtyChange, onSaved }: A
               {result.sent_url && (
                 <div className="api-response-sent-row">
                   <span className="label">URL</span>
-                  <code>{draft.method} {result.sent_url}</code>
+                  <code>{(history.find((h) => h.id === activeHistoryId)?.method ?? draft.method)} {result.sent_url}</code>
                 </div>
               )}
               {result.sent_headers && result.sent_headers.length > 0 ? (
@@ -653,7 +653,7 @@ export default function ApiRequestTab({ tabId, init, onDirtyChange, onSaved }: A
 
       {/* ── Save-as prompt ── */}
       {savePrompt && (
-        <ModalFrame id="api-request-save" onDismiss={() => setSavePrompt(null)} resizable={false} className="api-request-save-dialog" label="Save request">
+        <ModalFrame id="api-request-save" onDismiss={() => { setSavePrompt(null); setError(null) }} resizable={false} className="api-request-save-dialog" label="Save request">
           <div className="api-request-save-title">Save request</div>
           <label>Name</label>
           <AITabInput
@@ -692,9 +692,10 @@ export default function ApiRequestTab({ tabId, init, onDirtyChange, onSaved }: A
             aiContext={{ name: savePrompt.name, resource: resource?.name }}
             onAIValue={(v) => setSavePrompt({ ...savePrompt, category: v })}
           />
+          {error && <div className="api-request-error" role="alert">{error}</div>}
           <DialogFooter
             primary={{ label: saving ? 'Saving…' : 'Save', onClick: () => void persist(savePrompt), disabled: saving || !savePrompt.name.trim() }}
-            onCancel={() => setSavePrompt(null)}
+            onCancel={() => { setSavePrompt(null); setError(null) }}
             inline
           />
         </ModalFrame>

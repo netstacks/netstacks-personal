@@ -17,6 +17,38 @@ import type {
 } from '../types/workspace'
 
 import { getErrorMessage } from '../api/errors'
+import { confirmDialog } from '../components/ConfirmDialog'
+
+/** Drop `ids` from the inner-tab list and pick a sensible active tab. */
+export function removeInnerTabs(
+  tabs: InnerTab[],
+  activeId: string | null,
+  ids: string[],
+): { innerTabs: InnerTab[]; activeInnerTabId: string | null } {
+  const drop = new Set(ids)
+  const next = tabs.filter(t => !drop.has(t.id))
+  if (activeId === null || !drop.has(activeId)) return { innerTabs: next, activeInnerTabId: activeId }
+  const idx = tabs.findIndex(t => t.id === activeId)
+  // Prefer the nearest surviving tab at or after the old position.
+  const survivor = tabs.slice(idx).find(t => !drop.has(t.id))
+    ?? tabs.slice(0, idx).reverse().find(t => !drop.has(t.id))
+  return { innerTabs: next, activeInnerTabId: survivor ? survivor.id : null }
+}
+
+/** Ask before discarding unsaved edits in `tabs`. Resolves true when safe to close. */
+export async function confirmDiscardInnerTabs(tabs: InnerTab[]): Promise<boolean> {
+  const modified = tabs.filter(t => t.isModified)
+  if (modified.length === 0) return true
+  return confirmDialog({
+    title: 'Unsaved changes',
+    body: modified.length === 1
+      ? `${modified[0].title} has unsaved changes. Close anyway?`
+      : `${modified.length} files have unsaved changes: ${modified.map(t => t.title).join(', ')}. Close anyway?`,
+    confirmLabel: 'Close without saving',
+    destructive: true,
+  })
+}
+
 interface UseWorkspaceOptions {
   config: WorkspaceConfig
 }
@@ -33,7 +65,8 @@ interface UseWorkspaceReturn {
   setGitPanelTab: (tab: GitPanelTab) => void
 
   openInnerTab: (type: InnerTabType, opts: { filePath?: string; url?: string; title: string }) => void
-  closeInnerTab: (id: string) => void
+  closeInnerTab: (id: string) => Promise<void>
+  closeInnerTabs: (ids: string[]) => Promise<void>
   setActiveInnerTab: (id: string) => void
   markInnerTabModified: (id: string, modified: boolean) => void
 
@@ -491,19 +524,15 @@ export function useWorkspace({ config }: UseWorkspaceOptions): UseWorkspaceRetur
     })
   }, [])
 
-  const closeInnerTab = useCallback((id: string) => {
-    setState(s => {
-      const idx = s.innerTabs.findIndex(t => t.id === id)
-      const next = s.innerTabs.filter(t => t.id !== id)
-      let nextActive = s.activeInnerTabId
-      if (s.activeInnerTabId === id) {
-        nextActive = next.length > 0
-          ? next[Math.min(idx, next.length - 1)].id
-          : null
-      }
-      return { ...s, innerTabs: next, activeInnerTabId: nextActive }
-    })
+  // Closes confirm once when any target has unsaved edits (NS-APP-28).
+  const closeInnerTabs = useCallback(async (ids: string[]) => {
+    const targets = stateRef.current.innerTabs.filter(t => ids.includes(t.id))
+    if (targets.length === 0) return
+    if (!(await confirmDiscardInnerTabs(targets))) return
+    setState(s => ({ ...s, ...removeInnerTabs(s.innerTabs, s.activeInnerTabId, ids) }))
   }, [])
+
+  const closeInnerTab = useCallback((id: string) => closeInnerTabs([id]), [closeInnerTabs])
 
   const setActiveInnerTab = useCallback((id: string) => {
     setState(s => ({ ...s, activeInnerTabId: id }))
@@ -567,6 +596,7 @@ export function useWorkspace({ config }: UseWorkspaceOptions): UseWorkspaceRetur
     setGitPanelTab,
     openInnerTab,
     closeInnerTab,
+    closeInnerTabs,
     setActiveInnerTab,
     markInnerTabModified,
     setTerminalPanelHeight,

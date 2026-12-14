@@ -235,6 +235,38 @@ export async function analyzeScript(id: string): Promise<ScriptAnalysis> {
  * Run a script with streaming output (standalone mode only).
  * Uses SSE to stream real-time status, stderr (uv progress), stdout, and completion.
  */
+const AI_APPROVAL_MESSAGE =
+  'This script was authored by the AI. Click "Approve" after reviewing the content before running.';
+
+/** Value of an SSE `data:` line: the field name plus at most ONE following space
+ *  is stripped (SSE spec). Returns null for lines that aren't `data:` fields. */
+export function sseDataValue(line: string): string | null {
+  if (!line.startsWith('data:')) return null;
+  const value = line.slice(5);
+  return value.startsWith(' ') ? value.slice(1) : value;
+}
+
+/** Error for a non-OK script stream response. The body is normally the agent's
+ *  JSON `{error, code}`; surface `error` (not the raw JSON) and map
+ *  APPROVAL_REQUIRED the same way runScript() does. */
+export function scriptStreamHttpError(text: string, status: number): Error {
+  let body: { error?: unknown; code?: unknown } | null = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // Not JSON — fall through to the raw text.
+  }
+  if (body && typeof body === 'object') {
+    if (body.code === 'APPROVAL_REQUIRED') {
+      return new Error(typeof body.error === 'string' && body.error ? body.error : AI_APPROVAL_MESSAGE);
+    }
+    if (typeof body.error === 'string' && body.error) {
+      return new Error(body.error);
+    }
+  }
+  return new Error(text || `Script execution failed (${status})`);
+}
+
 export async function runScriptStream(
   id: string,
   options: RunScriptOptions | undefined,
@@ -266,7 +298,7 @@ export async function runScriptStream(
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `Script execution failed (${response.status})`);
+    throw scriptStreamHttpError(text, response.status);
   }
 
   const reader = response.body!.getReader();
@@ -286,7 +318,7 @@ export async function runScriptStream(
       if (line.startsWith('event:')) {
         currentEvent = line.slice(6).trim();
       } else if (line.startsWith('data:')) {
-        const data = line.slice(5);
+        const data = sseDataValue(line)!;
         if (currentEvent === 'complete') {
           try {
             onEvent({ event: 'complete', data: JSON.parse(data) });
@@ -405,10 +437,7 @@ export async function runScript(id: string, options?: RunScriptOptions, signal?:
     const code = axiosErr.response?.data?.code;
     // AUDIT FIX (EXEC-014): surface APPROVAL_REQUIRED with a clearer message.
     if (code === 'APPROVAL_REQUIRED') {
-      throw new Error(
-        axiosErr.response?.data?.error ||
-        'This script was authored by the AI. Click "Approve" after reviewing the content before running.'
-      );
+      throw new Error(axiosErr.response?.data?.error || AI_APPROVAL_MESSAGE);
     }
     throw new Error(axiosErr.response?.data?.error || `Failed to run script (${axiosErr.response?.status})`);
   }

@@ -4,7 +4,7 @@
 
 **API Resource** — the ONE reusable building block for talking to any external
 system. It is a saved HTTP endpoint: base URL + auth type + TLS/timeout, with
-credentials stored encrypted in the vault. Configured under Settings → API Resources.
+credentials stored encrypted in the vault. Configured under Workspaces → API.
 
 Auth types: `none`, `bearer_token`, `basic`, `api_key_header` (custom header name,
 default `X-API-Key`), `custom_header`, and `multi_step` (a login flow that extracts

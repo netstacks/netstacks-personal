@@ -80,6 +80,12 @@ export default function SettingsMappedKeys() {
    */
   const comboProblem = useCallback((combo: string, exceptId?: string): { message: string; blocking: boolean } | null => {
     if (!combo) return null;
+    // A plain (or Shift-only) key would fire on ordinary typing in every
+    // terminal. Function keys are the one sensible bare choice.
+    const parsedCombo = parseKeybinding(combo);
+    if (!parsedCombo.ctrl && !parsedCombo.alt && !parsedCombo.meta && !/^f\d{1,2}$/i.test(parsedCombo.key)) {
+      return { message: 'Add Ctrl or Alt, or use a function key — a plain key would trigger every time you type it.', blocking: true };
+    }
     const dup = findDuplicateMappedKey(combo, keys, exceptId);
     if (dup) return { message: `Already mapped to "${dup.is_secret ? '(secret)' : dup.command}"`, blocking: true };
     const owner = findShortcutOwner(combo);
@@ -209,6 +215,7 @@ export default function SettingsMappedKeys() {
       notifyMappedKeysChanged();
     } catch (err) {
       console.error('Failed to delete mapped key:', err);
+      showToast(getErrorMessage(err, 'Failed to delete mapped key'), 'error');
     }
   }, []);
 

@@ -14,7 +14,8 @@ async function openShell(page: Page, info: TestInfo): Promise<void> {
   })
   await page.goto(`/${info.project.metadata.query as string}`)
   await expect(page.getByTestId('session-panel')).toBeVisible({ timeout: 60_000 })
-  await page.keyboard.press(`${mod(info)}+t`)
+  // Non-mac defaults are Ctrl+Shift / Ctrl+Alt chords: plain Ctrl+letter belongs to the shell.
+  await page.keyboard.press(isMacProject(info) ? 'Meta+t' : 'Control+Shift+o')
   await expect(page.locator('.tab-bar .tab-type-terminal.tab-status-connected')).toHaveCount(1)
   await page.keyboard.press(`${mod(info)}+Shift+n`)
   await expect(page.locator('.tab-bar .tab-type-document')).toHaveCount(1)
@@ -42,7 +43,7 @@ test('shell-default', async ({ page }, info) => {
 })
 
 test('shell-sidebar-collapsed', async ({ page }, info) => {
-  await page.keyboard.press(`${mod(info)}+b`)
+  await page.keyboard.press(isMacProject(info) ? 'Meta+b' : 'Control+Alt+b')
   await expect(page).toHaveScreenshot('shell-sidebar-collapsed.png')
 })
 
@@ -75,7 +76,9 @@ test('context-menu-sidebar', async ({ page }) => {
 test('focus-ring', async ({ page }, info) => {
   // macOS (WebKit) only tabs to every control with Option+Tab, as in Safari/WKWebView.
   const tabKey = isMacProject(info) ? 'Alt+Tab' : 'Tab'
-  await page.locator('body').click({ position: { x: 700, y: 600 } })
+  // Start from the sidebar search box: the active tab is a new document, which
+  // opens in its editor, and a code editor keeps Tab for itself.
+  await page.getByPlaceholder('Search sessions...').focus()
   const firstRow = page.getByTestId('session-item').first()
   const rowHasFocus = () => firstRow.evaluate(el => el.contains(document.activeElement))
   for (let i = 0; i < 60 && !(await rowHasFocus()); i++) {

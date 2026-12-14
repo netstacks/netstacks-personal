@@ -143,6 +143,37 @@ describe('processToolCalls — permission modes from settings', () => {
     expect(toolResults(1)).toEqual([expect.objectContaining({ tool_use_id: 'l', content: 'User rejected this tool call.', is_error: true })]);
   });
 
+  it('decideCommands runs the approved call and tells the model the other one was rejected', async () => {
+    chatReplies.push(
+      toolTurn({ id: 'w1', name: 'save_memory', input: { content: 'x', category: 'device' } }, { id: 'w2', name: 'save_memory', input: { content: 'y', category: 'device' } }),
+      DONE,
+    );
+    const { result } = renderAgent({ 'ai.permissionMode.autopilot': 'ask' });
+
+    let sent!: Promise<void>;
+    act(() => { sent = result.current.sendMessage('remember both'); });
+    await waitFor(() => expect(result.current.pendingCommands).toHaveLength(2));
+
+    act(() => result.current.decideCommands(['w2']));
+    await act(async () => { await sent; });
+    expect(memoryWrites()).toBe(1);
+    const byId = Object.fromEntries(toolResults(1).map(r => [r.tool_use_id, r]));
+    expect(byId.w1).toMatchObject({ content: 'User rejected this tool call.', is_error: true });
+    expect(byId.w2.is_error).toBeFalsy();
+  });
+
+  it('decideCommands with nothing approved behaves like Reject All', async () => {
+    chatReplies.push(toolTurn({ id: 'w1', name: 'save_memory', input: { content: 'x', category: 'device' } }), DONE);
+    const { result } = renderAgent({ 'ai.permissionMode.autopilot': 'ask' });
+    let sent!: Promise<void>;
+    act(() => { sent = result.current.sendMessage('remember'); });
+    await waitFor(() => expect(result.current.pendingCommands).toHaveLength(1));
+    act(() => result.current.decideCommands([]));
+    await act(async () => { await sent; });
+    expect(memoryWrites()).toBe(0);
+    expect(toolResults(1)).toEqual([expect.objectContaining({ tool_use_id: 'w1', content: 'User rejected this tool call.' })]);
+  });
+
   it('reads the mode of its own agent type', async () => {
     chatReplies.push(toolTurn({ id: 'r', name: 'recall_memories' }), DONE);
     setGlobalSettings({ ...defaultSettings, 'ai.permissionMode.autopilot': 'yolo', 'ai.permissionMode.overlord': 'ask' });

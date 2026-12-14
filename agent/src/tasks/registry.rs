@@ -75,6 +75,16 @@ impl TaskRegistry {
         self.handles.read().await.len()
     }
 
+    /// `(running, queued)`: registry handles include tasks still waiting for a
+    /// slot, so "running" is the number of permits in use and the rest queue.
+    pub async fn running_and_queued(&self) -> (usize, usize) {
+        let running = self
+            .max_concurrent
+            .saturating_sub(self.semaphore().available_permits());
+        let queued = self.running_count().await.saturating_sub(running);
+        (running, queued)
+    }
+
     /// Get maximum concurrent tasks
     pub fn max_concurrent(&self) -> usize {
         self.max_concurrent

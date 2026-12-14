@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
 import { listAiMemories, createAiMemory, updateAiMemory, deleteAiMemory, type AiMemory } from '../api/ai'
 import { confirmDialog } from './ConfirmDialog'
+import { showToast } from './Toast'
+import { getErrorMessage } from '../api/errors'
 import SettingsSection from './settings/SettingsSection'
 import SettingsItem from './settings/SettingsItem'
 import './AIMemoryTab.css'
@@ -46,6 +48,7 @@ export default function AIMemoryTab() {
       loadMemories()
     } catch (err) {
       console.error('Failed to create memory:', err)
+      showToast(getErrorMessage(err, 'Failed to create memory'), 'error');
     }
   }
 
@@ -57,6 +60,7 @@ export default function AIMemoryTab() {
       loadMemories()
     } catch (err) {
       console.error('Failed to update memory:', err)
+      showToast(getErrorMessage(err, 'Failed to update memory'), 'error');
     }
   }
 
@@ -73,6 +77,7 @@ export default function AIMemoryTab() {
       loadMemories()
     } catch (err) {
       console.error('Failed to delete memory:', err)
+      showToast(getErrorMessage(err, 'Failed to delete memory'), 'error');
     }
   }
 

@@ -7,6 +7,7 @@ import type { SessionContext } from '../types/sessionContext';
 import './SessionContextEditor.css';
 import AITabInput from './AITabInput';
 import { showToast } from './Toast';
+import { confirmDialog } from './ConfirmDialog';
 
 import DialogFooter from './DialogFooter';
 interface SessionContextEditorProps {
@@ -87,6 +88,13 @@ export default function SessionContextEditor({ sessionId, deviceId, currentUser,
   };
 
   const handleDelete = async (id: string) => {
+    const ok = await confirmDialog({
+      title: 'Delete context entry?',
+      body: 'This session context entry will be permanently removed.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await deleteContext(id);
     } catch (err) {

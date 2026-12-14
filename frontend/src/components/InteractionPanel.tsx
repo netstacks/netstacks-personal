@@ -24,6 +24,7 @@ import {
   type PendingInteraction,
   type ResolveBody,
 } from '../api/taskApprovals';
+import Tooltip from './Tooltip';
 import './InteractionPanel.css';
 
 /** Tab types that are the AI interaction surface — show the full panel. */
@@ -160,17 +161,18 @@ export default function InteractionPanel() {
   if (!isAiTab || collapsed) {
     return (
       <div className="interaction-panel-overlay">
-        <button
-          className={`interaction-corner-badge kind-${current.kind}`}
-          onClick={() => { setCollapsed(false); }}
-          title={`Agent is waiting for your input — ${queue.length} pending`}
-        >
-          <span className="interaction-corner-dot" />
-          <span className="interaction-corner-label">{current.kind}</span>
-          {queue.length > 1 && (
-            <span className="interaction-corner-count">{queue.length}</span>
-          )}
-        </button>
+        <Tooltip label={`Agent is waiting for your input — ${queue.length} pending`}>
+          <button
+            className={`interaction-corner-badge kind-${current.kind}`}
+            onClick={() => { setCollapsed(false); }}
+          >
+            <span className="interaction-corner-dot" />
+            <span className="interaction-corner-label">{current.kind}</span>
+            {queue.length > 1 && (
+              <span className="interaction-corner-count">{queue.length}</span>
+            )}
+          </button>
+        </Tooltip>
       </div>
     );
   }
@@ -184,13 +186,15 @@ export default function InteractionPanel() {
             {queue.length === 1 ? '1 pending' : `${queue.length} pending`}
           </span>
           {!isAiTab && (
-            <button
-              className="interaction-collapse-btn"
-              onClick={() => setCollapsed(true)}
-              title="Collapse"
-            >
-              ×
-            </button>
+            <Tooltip label="Collapse">
+              <button
+                className="interaction-collapse-btn"
+                aria-label="Collapse"
+                onClick={() => setCollapsed(true)}
+              >
+                ×
+              </button>
+            </Tooltip>
           )}
         </div>
 

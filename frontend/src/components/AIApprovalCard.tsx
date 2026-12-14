@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { PendingCommand } from '../api/agent'
 import { getPlatform } from '../utils/platform'
 import './AIApprovalCard.css'
@@ -6,6 +7,8 @@ interface AIApprovalCardProps {
   pending: PendingCommand[]
   onApprove: () => void
   onReject: () => void
+  /** Per-call decision for a multi-call batch: the ids to approve (the rest are rejected). */
+  onDecide?: (approvedIds: string[]) => void
 }
 
 /**
@@ -14,8 +17,17 @@ interface AIApprovalCardProps {
  * panel, floating chat, inline popup — so a call needing approval can never
  * stall on a surface without a way to answer it.
  */
-export default function AIApprovalCard({ pending, onApprove, onReject }: AIApprovalCardProps) {
+export default function AIApprovalCard({ pending, onApprove, onReject, onDecide }: AIApprovalCardProps) {
+  const [decisions, setDecisions] = useState<Record<string, boolean>>({})
   if (pending.length === 0) return null
+  const perCall = !!onDecide && pending.length > 1
+  const allDecided = pending.every(c => c.id in decisions)
+  const submit = (
+    <button key="submit" className="ns-btn ns-btn--primary ai-approval-card-btn" disabled={!allDecided}
+      onClick={() => onDecide?.(pending.filter(c => decisions[c.id]).map(c => c.id))}>
+      Submit
+    </button>
+  )
   const approve = (
     <button key="approve" className="ns-btn ns-btn--primary ai-approval-card-btn" onClick={onApprove}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
@@ -30,7 +42,7 @@ export default function AIApprovalCard({ pending, onApprove, onReject }: AIAppro
         <line x1="18" y1="6" x2="6" y2="18" />
         <line x1="6" y1="6" x2="18" y2="18" />
       </svg>
-      Reject
+      Reject{pending.length > 1 ? ' All' : ''}
     </button>
   )
   return (
@@ -50,12 +62,24 @@ export default function AIApprovalCard({ pending, onApprove, onReject }: AIAppro
             <div className="ai-approval-card-target">{call.sessionName || call.toolName}</div>
             <code className="ai-approval-card-code">{call.command}</code>
             <div className="ai-approval-card-reason">{call.reason}</div>
+            {perCall && (
+              <div className="ai-approval-card-buttons" role="group" aria-label={`Decision for ${call.command}`}>
+                <button className={`ns-btn ai-approval-card-btn${decisions[call.id] === false ? ' ns-btn--danger' : ''}`}
+                  aria-pressed={decisions[call.id] === false}
+                  onClick={() => setDecisions(d => ({ ...d, [call.id]: false }))}>Reject</button>
+                <button className={`ns-btn ai-approval-card-btn${decisions[call.id] === true ? ' ns-btn--primary' : ''}`}
+                  aria-pressed={decisions[call.id] === true}
+                  onClick={() => setDecisions(d => ({ ...d, [call.id]: true }))}>Approve</button>
+              </div>
+            )}
           </div>
         ))}
       </div>
       <div className="ai-approval-card-buttons">
         {/* Platform order, as in DialogFooter: primary rightmost on macOS/Linux, first on Windows. */}
-        {getPlatform() === 'windows' ? [approve, reject] : [reject, approve]}
+        {getPlatform() === 'windows'
+          ? (perCall ? [submit, approve, reject] : [approve, reject])
+          : (perCall ? [reject, approve, submit] : [reject, approve])}
       </div>
     </div>
   )

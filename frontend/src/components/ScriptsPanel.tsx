@@ -66,6 +66,12 @@ function ScriptsPanel({ onOpenScript, onNewScript, onAIGenerate }: ScriptsPanelP
     fetchScripts();
   }, [fetchScripts]);
 
+  // Refresh when a script is saved in the editor.
+  useEffect(() => {
+    window.addEventListener('scripts-changed', fetchScripts);
+    return () => window.removeEventListener('scripts-changed', fetchScripts);
+  }, [fetchScripts]);
+
   const handleContextMenu = (e: React.MouseEvent, scriptId: string) => {
     e.preventDefault();
     e.stopPropagation();
@@ -149,7 +155,7 @@ function ScriptsPanel({ onOpenScript, onNewScript, onAIGenerate }: ScriptsPanelP
           onClick={onNewScript} data-testid="btn-new-script"
         >
           {Icons.plus}
-          <span>New Script</span>
+          <span>New</span>
         </button></Tooltip>
         <Tooltip label="Generate a script with AI"><button
           className="ns-btn ns-btn--primary ns-btn--small scripts-panel-ai"

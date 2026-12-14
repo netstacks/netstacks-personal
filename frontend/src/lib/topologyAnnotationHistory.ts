@@ -66,10 +66,25 @@ async function restoreAnnotation(annotation: Annotation, deps: AnnotationHistory
   deps.setAnnotations(prev => [...prev, restored]);
 }
 
-async function replaceAnnotation(annotation: Annotation, deps: AnnotationHistoryDeps): Promise<void> {
+/**
+ * `previous` is the state being replaced. The backend merges, so keys present
+ * there but absent from `annotation` are sent as `null` to remove them.
+ */
+async function replaceAnnotation(
+  annotation: Annotation,
+  previous: Annotation | null,
+  deps: AnnotationHistoryDeps,
+): Promise<void> {
   const id = currentId(annotation, deps);
   if (persists(deps)) {
-    await updateAnnotation(deps.topologyId, id, { elementData: toElementData(annotation) });
+    const next = toElementData(annotation);
+    const patch: Record<string, unknown> = { ...next };
+    if (previous) {
+      for (const key of Object.keys(toElementData(previous))) {
+        if (!(key in next)) patch[key] = null;
+      }
+    }
+    await updateAnnotation(deps.topologyId, id, { elementData: patch, zIndex: annotation.zIndex });
   }
   deps.setAnnotations(prev => prev.map(a => (a.id === id ? ({ ...annotation, id } as Annotation) : a)));
 }
@@ -99,7 +114,7 @@ export async function executeAnnotationHistoryAction(
       return;
     case 'update_annotation': {
       const target = isUndo ? before : after;
-      if (target) await replaceAnnotation(target, deps);
+      if (target) await replaceAnnotation(target, isUndo ? after : before, deps);
       return;
     }
     default:

@@ -13,7 +13,7 @@ import {
   type SavedTopologyListItem,
 } from '../api/topology';
 import type { Folder } from '../api/topology';
-import { updateTopologyFolder, deleteTopologyFolder, moveTopologyFolder, importTopologyFromJson } from '../api/topology';
+import { createTopology, updateTopologyFolder, deleteTopologyFolder, moveTopologyFolder, importTopologyFromJson } from '../api/topology';
 import { showToast } from './Toast';
 import { getCurrentMode } from '../api/client';
 import { ItemSelectionProvider, useItemSelection } from '../hooks/useItemSelection';
@@ -1365,6 +1365,17 @@ function TopologyPanelContent({
           onStartDiscovery?.(name, sessions);
         }}
         connectedSessionIds={connectedSessionIds}
+        onCreateBlank={async (name) => {
+          try {
+            const created = await createTopology(name, []);
+            window.dispatchEvent(new Event('topologies-changed'));
+            onOpenTopology?.(created.id, created.name || name);
+            return true;
+          } catch (err) {
+            showToast(getErrorMessage(err, 'Failed to create topology'), 'error');
+            return false;
+          }
+        }}
       />
 
       {/* Traceroute Dialog */}

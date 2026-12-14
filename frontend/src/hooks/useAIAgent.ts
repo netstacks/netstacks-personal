@@ -475,6 +475,8 @@ export interface UseAIAgentReturn {
   sendMessage: (content: string, displayContent?: string) => Promise<void>;
   approveCommands: () => void;
   rejectCommands: () => void;
+  /** Approve only these pending tool-call ids; the rest of the batch is rejected. */
+  decideCommands: (approvedIds: string[]) => void;
   stopAgent: () => void;
   clearMessages: () => void;
   tokenUsage: CumulativeTokenUsage;
@@ -901,7 +903,9 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
   const abortControllerRef = useRef<AbortController | null>(null);
   // Pending approval resolution
   const approvalResolverRef = useRef<{
-    resolve: (approved: boolean) => void;
+    // Resolves with the ids of the calls the user approved (empty = reject all).
+    ids: string[];
+    resolve: (approvedIds: Set<string>) => void;
   } | null>(null);
   // Custom topology prompt loaded from backend settings
   const topologyPromptRef = useRef<string | null>(null);
@@ -3294,7 +3298,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
   // Wait for approval if needed
   const waitForApproval = useCallback(async (
     commands: ApprovalRequest[]
-  ): Promise<boolean> => {
+  ): Promise<Set<string>> => {
     const pending: PendingCommand[] = commands.map(c => {
       const session = sessions.find(s => sessionMatches(s, c.sessionId));
       return {
@@ -3312,7 +3316,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
 
     // Wait for user approval
     return new Promise((resolve) => {
-      approvalResolverRef.current = { resolve };
+      approvalResolverRef.current = { ids: pending.map(p => p.id), resolve };
     });
   }, [sessions]);
 
@@ -3372,24 +3376,29 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       runnable.push(toolUse);
     }
 
+    const gatedIds = new Set(approvals.map(a => a.id));
     let rejected = false;
+    let approvedIds = new Set<string>();
     if (approvals.length > 0) {
-      const approved = await waitForApproval(approvals);
-      rejected = !approved || stopRequestedRef.current;
+      approvedIds = await waitForApproval(approvals);
+      // Nothing approved (Reject All / Stop) ends the whole turn; a partial
+      // decision only skips the individually rejected calls.
+      rejected = approvedIds.size === 0 || stopRequestedRef.current;
     }
 
     if (!rejected) {
       setAgentState('executing');
       for (const toolUse of runnable) {
         if (stopRequestedRef.current || rejected) break;
+        if (gatedIds.has(toolUse.id) && !approvedIds.has(toolUse.id)) continue;
         // Enterprise: the Controller's own policy may still say Ask (HTTP 202)
         // for a call the local policy let through. Its decision is
         // authoritative, so the same approval card is shown mid-turn; a
         // rejection there ends the turn like any other.
         const requestServerApproval: ServerApprovalPrompt = async (reason) => {
-          const approved = await waitForApproval([buildApprovalRequest(toolUse, `Controller: ${reason}`)]);
+          const decided = await waitForApproval([buildApprovalRequest(toolUse, `Controller: ${reason}`)]);
           setAgentState('executing');
-          if (!approved || stopRequestedRef.current) rejected = true;
+          if (decided.size === 0 || stopRequestedRef.current) rejected = true;
           return !rejected;
         };
         const result = await executeTool(toolUse.name, toolUse.input, requestServerApproval);
@@ -3403,7 +3412,6 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       }
     }
 
-    const gatedIds = new Set(approvals.map(a => a.id));
     return completeToolResults(toolUses, toolResults, (tu) => {
       if (stopRequestedRef.current) return 'Cancelled by user';
       return gatedIds.has(tu.id)
@@ -4285,16 +4293,27 @@ Guidelines:
   // Approve pending commands
   const approveCommands = useCallback(() => {
     if (approvalResolverRef.current) {
-      approvalResolverRef.current.resolve(true);
+      approvalResolverRef.current.resolve(new Set(approvalResolverRef.current.ids));
       approvalResolverRef.current = null;
     }
     setPendingCommands([]);
   }, []);
 
+  // Per-call decision: approve exactly these ids, reject the rest of the batch.
+  const decideCommands = useCallback((approvedIds: string[]) => {
+    const resolver = approvalResolverRef.current;
+    if (!resolver) return;
+    approvalResolverRef.current = null;
+    const approved = new Set(approvedIds.filter(id => resolver.ids.includes(id)));
+    resolver.resolve(approved);
+    setPendingCommands([]);
+    if (approved.size === 0) setAgentState('idle');
+  }, []);
+
   // Reject pending commands
   const rejectCommands = useCallback(() => {
     if (approvalResolverRef.current) {
-      approvalResolverRef.current.resolve(false);
+      approvalResolverRef.current.resolve(new Set());
       approvalResolverRef.current = null;
     }
     setPendingCommands([]);
@@ -4317,7 +4336,7 @@ Guidelines:
 
     // Resolve any pending approval
     if (approvalResolverRef.current) {
-      approvalResolverRef.current.resolve(false);
+      approvalResolverRef.current.resolve(new Set());
       approvalResolverRef.current = null;
     }
 
@@ -4332,7 +4351,7 @@ Guidelines:
       stopRequestedRef.current = true;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
-      approvalResolverRef.current?.resolve(false);
+      approvalResolverRef.current?.resolve(new Set());
       approvalResolverRef.current = null;
     };
   }, []);
@@ -4363,6 +4382,7 @@ Guidelines:
     sendMessage,
     approveCommands,
     rejectCommands,
+    decideCommands,
     stopAgent,
     clearMessages,
     tokenUsage,

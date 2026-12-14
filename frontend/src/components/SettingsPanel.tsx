@@ -74,6 +74,8 @@ import type { SettingsTab } from '../types/settingsTab'
 interface SettingsPanelProps {
   onSettingChange?: (id: string, value: unknown) => void
   initialTab?: SettingsTab
+  /** Changes on every request to show `initialTab`, even when the tab is unchanged. */
+  initialTabRequest?: number
 }
 
 // Default settings configuration - only includes settings that are actually functional
@@ -300,15 +302,17 @@ function SettingsNavItem({ tab, activeTab, setActiveTab, matchingTabs, children 
   )
 }
 
-export default function SettingsPanel({ onSettingChange, initialTab }: SettingsPanelProps) {
+export default function SettingsPanel({ onSettingChange, initialTab, initialTabRequest }: SettingsPanelProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'general')
 
   // Respond to initialTab changes (e.g. when opened from a popover).
   // State adjusted during render (with a prev-value guard) instead of in
   // an effect — the React-recommended pattern; avoids a cascading render.
   const [prevInitialTab, setPrevInitialTab] = useState(initialTab)
-  if (initialTab !== prevInitialTab) {
+  const [prevRequest, setPrevRequest] = useState(initialTabRequest)
+  if (initialTab !== prevInitialTab || initialTabRequest !== prevRequest) {
     setPrevInitialTab(initialTab)
+    setPrevRequest(initialTabRequest)
     if (initialTab) setActiveTab(initialTab)
   }
   const [search, setSearch] = useState('')
@@ -374,6 +378,10 @@ export default function SettingsPanel({ onSettingChange, initialTab }: SettingsP
 
   // Cross-tab search over the tabs this mode has (lib/settingsTabs).
   const matchingTabs = settingsTabsMatching(search, tabAvailability)
+  // A search that hits neither a section nor a General setting: show an
+  // empty state instead of leaving the previous section on screen.
+  const noSearchHits = !!matchingTabs && matchingTabs.size === 0 && filteredSettings.length === 0
+  const contentTab: SettingsTab | null = noSearchHits ? null : shownTab
 
   // Auto-navigate to first matching tab when search changes. Adjusted
   // during render rather than in an effect (guarded — only fires while
@@ -544,8 +552,12 @@ export default function SettingsPanel({ onSettingChange, initialTab }: SettingsP
         {/* One page container for every tab: padding, width and section gap. */}
         <div className="settings-content">
 
+        {noSearchHits && (
+          <p className="form-hint">No settings match “{search.trim()}”.</p>
+        )}
+
         {/* General settings tab */}
-        {shownTab === 'general' && (
+        {contentTab === 'general' && (
           <>
             {Object.keys(groupedSettings).length === 0 ? (
               <p className="form-hint">No settings match your search.</p>
@@ -613,110 +625,110 @@ export default function SettingsPanel({ onSettingChange, initialTab }: SettingsP
         )}
 
         {/* AI settings tab */}
-        {shownTab === 'ai' && (
+        {contentTab === 'ai' && (
           <AISettingsTab />
         )}
 
         {/* AI Engineer Profile tab */}
-        {shownTab === 'aiEngineer' && (
+        {contentTab === 'aiEngineer' && (
           isEnterprise ? <EnterpriseProfileSelector /> : <AIEngineerSettingsTab />
         )}
 
         {/* Prompts settings tab */}
-        {shownTab === 'prompts' && (
+        {contentTab === 'prompts' && (
           <PromptsSettingsTab />
         )}
 
         {/* Snippets settings tab */}
-        {shownTab === 'snippets' && (
+        {contentTab === 'snippets' && (
           <SnippetsSettingsTab />
         )}
 
-        {shownTab === 'customCommands' && (
+        {contentTab === 'customCommands' && (
           <CustomCommandsSettingsTab />
         )}
 
         {/* Keyboard settings tab */}
-        {shownTab === 'keyboard' && (
+        {contentTab === 'keyboard' && (
           <KeyboardSettings keyboard={keyboard} />
         )}
 
         {/* Mapped Keys settings tab */}
-        {shownTab === 'mappedKeys' && (
+        {contentTab === 'mappedKeys' && (
           <SettingsMappedKeys />
         )}
 
         {/* Profiles settings tab */}
-        {shownTab === 'profiles' && (
+        {contentTab === 'profiles' && (
           <ProfilesTab />
         )}
 
         {/* Jump Hosts settings tab */}
-        {shownTab === 'jumpHosts' && (
+        {contentTab === 'jumpHosts' && (
           <JumpHostsTab />
         )}
 
         {/* Tunnels settings tab */}
-        {shownTab === 'tunnels' && (
+        {contentTab === 'tunnels' && (
           <SettingsTunnels />
         )}
 
         {/* Highlighting settings tab */}
-        {shownTab === 'highlighting' && (
+        {contentTab === 'highlighting' && (
           <SettingsHighlighting />
         )}
 
-        {shownTab === 'enrichment' && (
+        {contentTab === 'enrichment' && (
           <SettingsEnrichment />
         )}
 
-        {shownTab === 'documents' && (
+        {contentTab === 'documents' && (
           <SettingsDocuments />
         )}
 
         {/* Security settings tab */}
-        {shownTab === 'security' && (
+        {contentTab === 'security' && (
           <VaultSettings />
         )}
 
         {/* Trusted Hosts (SSH known_hosts) tab */}
-        {shownTab === 'hostKeys' && (
+        {contentTab === 'hostKeys' && (
           <HostKeysTab />
         )}
 
         {/* Recordings library */}
-        {shownTab === 'layouts' && (
+        {contentTab === 'layouts' && (
           <LayoutsTab />
         )}
-        {shownTab === 'sessionLogs' && (
+        {contentTab === 'sessionLogs' && (
           <SessionLogsTab />
         )}
-        {shownTab === 'recordings' && (
+        {contentTab === 'recordings' && (
           <RecordingsTab />
         )}
 
         {/* Workspaces settings tab */}
-        {shownTab === 'workspaces' && (
+        {contentTab === 'workspaces' && (
           <WorkspaceSettingsTab />
         )}
 
         {/* Integrations settings tab */}
-        {shownTab === 'integrations' && (
+        {contentTab === 'integrations' && (
           <IntegrationsTab />
         )}
 
         {/* Troubleshooting settings tab */}
-        {shownTab === 'troubleshooting' && (
+        {contentTab === 'troubleshooting' && (
           <SettingsTroubleshooting />
         )}
 
         {/* Clipboard history + paste hygiene */}
-        {shownTab === 'clipboard' && (
+        {contentTab === 'clipboard' && (
           <ClipboardSettingsTab />
         )}
 
         {/* Enterprise tab — visible in both modes */}
-        {shownTab === 'enterprise' && (
+        {contentTab === 'enterprise' && (
           isEnterprise ? (
             <SettingsConnection />
           ) : (
@@ -769,7 +781,7 @@ export default function SettingsPanel({ onSettingChange, initialTab }: SettingsP
             consolidates personal auth as stacked sections (account info +
             My Credentials + SSH Certificates). Pure IA: each section renders the
             same component it did when it was a standalone tab. */}
-        {shownTab === 'account' && (
+        {contentTab === 'account' && (
           <>
             {/* Section 1 — Account info */}
             <SettingsSection

@@ -641,7 +641,7 @@ export default function IntegrationsTab() {
       )}
       <p className="form-hint">
         Integrations connect NetStacks to external systems. Each source uses an{' '}
-        <strong>API Resource</strong> (Settings&nbsp;→&nbsp;API&nbsp;Resources) for its URL and
+        <strong>API Resource</strong> (Workspaces&nbsp;→&nbsp;API) for its URL and
         credentials &mdash; set one up first, then add a source here that points at it.
       </p>
 
@@ -929,7 +929,7 @@ export default function IntegrationsTab() {
 
       {/* Delete Confirmation */}
       {deleteConfirm && (
-        <ModalFrame id="integration-delete" resizable={false} className="delete-confirm-dialog" label="Delete source">
+        <ModalFrame id="integration-delete" onDismiss={handleDeleteCancel} dismissEnabled={!deleting} resizable={false} className="delete-confirm-dialog" label="Delete source">
           <h3>Delete NetBox Source</h3>
           <p>Are you sure you want to delete "{deleteConfirm.name}"?</p>
           <p className="delete-confirm-warning">

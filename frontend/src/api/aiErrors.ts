@@ -26,3 +26,13 @@ export function friendlyAiError(raw: string): string {
   }
   return msg || 'AI request failed.';
 }
+
+/**
+ * Reword the backend's "No API key saved for X. Add one in Settings → AI → X."
+ * for display on the AI settings form itself, where "go to Settings" is
+ * circular. Other messages pass through unchanged.
+ */
+export function settingsFormAiError(raw: string): string {
+  const m = /^No API key saved for (\S+?)\. Add one in Settings → AI → (.+?)\.?$/.exec((raw || '').trim());
+  return m ? `No API key saved for ${m[2]} yet — enter one above.` : raw;
+}

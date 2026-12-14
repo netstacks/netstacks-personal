@@ -316,7 +316,7 @@ impl TerminalSession {
         } else {
             SshSession::connect(target_cfg, shell_options)
                 .await
-                .map_err(|e| anyhow::anyhow!("SSH connection failed: {}", e))?
+                .map_err(|e| anyhow::anyhow!("{}", e))?
         };
 
         let session = Arc::new(session);

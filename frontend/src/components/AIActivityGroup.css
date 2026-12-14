@@ -16,7 +16,6 @@
   min-width: 0;
   padding: 6px 10px;
   list-style: none;
-  cursor: pointer;
   color: var(--color-text-secondary);
   border-radius: var(--radius-control);
 }

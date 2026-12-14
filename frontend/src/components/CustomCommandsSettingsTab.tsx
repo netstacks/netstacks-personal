@@ -15,6 +15,7 @@ import './CustomCommandsSettingsTab.css';
 import SettingsSection from './settings/SettingsSection';
 import SettingsItem from './settings/SettingsItem';
 import AITabInput from './AITabInput';
+import { useOverlayDismiss } from '../hooks/useOverlayDismiss';
 import { confirmDialog } from './ConfirmDialog';
 import { showToast } from './Toast';
 import { getErrorMessage } from '../api/errors';
@@ -38,7 +39,7 @@ function formatDetectionTypes(dt: string | null): string {
     const types: string[] = JSON.parse(dt);
     return types.map(t => {
       if (t.startsWith('regex:')) return 'Regex';
-      return t.toUpperCase();
+      return DETECTION_TYPE_OPTIONS.find(o => o.value === t)?.label ?? t.toUpperCase();
     }).join(', ');
   } catch {
     return 'Dynamic';
@@ -179,6 +180,9 @@ export default function CustomCommandsSettingsTab() {
     setEditingId(null);
     resetForm();
   }, [resetForm]);
+
+  // Escape cancels the inline "new action" form (same as its Cancel button).
+  useOverlayDismiss({ onDismiss: handleCancel, enabled: isCreating, clickOutside: false });
 
   const handleSave = useCallback(async () => {
     if (!formName.trim()) return;
@@ -376,7 +380,7 @@ export default function CustomCommandsSettingsTab() {
             <div className="form-group">
               <p className="form-hint">
                 No eligible quick actions found. Actions must have exactly 1 variable.
-                Create one in Settings &rarr; API Resources first.
+                Create one under Workspaces &rarr; API first.
               </p>
             </div>
           ) : (

@@ -14,6 +14,7 @@ import { NeighborParser } from '../lib/neighborParser';
 import type { DeviceType } from '../types/topology';
 import { getClient } from '../api/client';
 import { getLibreNmsDevices } from '../api/librenms';
+import { getNetBoxDeviceRole, type NetBoxDevice } from '../api/netbox';
 import './CollectionDialog.css';
 
 import DialogFooter from './DialogFooter';
@@ -462,10 +463,10 @@ export default function CollectionDialog({
         }));
       } else if (source.type === 'netbox') {
         const { data } = await getClient().http.get(`/netbox-sources/${source.id}/devices`);
-        devices = data.results?.map((d: { name: string; primary_ip?: { address: string }; device_role?: { slug: string } }) => ({
+        devices = data.results?.map((d: Pick<NetBoxDevice, 'name' | 'role' | 'device_role'> & { primary_ip?: { address: string } | null }) => ({
           name: d.name,
           ip: d.primary_ip?.address?.split('/')[0],
-          type: d.device_role?.slug || 'unknown' as DeviceType,
+          type: getNetBoxDeviceRole(d)?.slug || 'unknown' as DeviceType,
           selected: true,
         })) || [];
       }

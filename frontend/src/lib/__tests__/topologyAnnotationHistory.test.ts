@@ -82,4 +82,18 @@ describe('executeAnnotationHistoryAction', () => {
     expect(api.createAnnotation).not.toHaveBeenCalled()
     expect(api.deleteAnnotation).not.toHaveBeenCalled()
   })
+
+  it('undo of an edit that added a key sends null for it, plus z_index', async () => {
+    const edited = { ...note, zIndex: 4, label: 'core' } as unknown as Annotation
+    const action: TopologyAction = {
+      ...addAction, type: 'update_annotation',
+      data: { before: note, after: edited, context: { annotationId: 'n1' } },
+    }
+    const s = store([edited])
+    await executeAnnotationHistoryAction(action, 'undo', { topologyId: 't1', isTemporary: false, setAnnotations: s.setAnnotations, idAliases: new Map() })
+    const [, , body] = api.updateAnnotation.mock.calls[0]
+    expect(body.elementData.label).toBeNull()
+    expect(body.elementData.content).toBe('DMZ')
+    expect(body.zIndex).toBe(0)
+  })
 })

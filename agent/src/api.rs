@@ -1842,15 +1842,6 @@ pub async fn delete_netbox_source(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Request body for testing NetBox connection (with source ID).
-///
-/// Older clients sent `url` / `api_token` here; those fields are now
-/// ignored (connection settings come from the linked api_resource) but
-/// the body is still accepted so legacy callers don't fail. Serde
-/// ignores unknown fields by default, so an empty struct suffices.
-#[derive(Debug, Deserialize)]
-pub struct TestNetBoxRequest {}
-
 /// Request body for testing NetBox connection directly (no source required)
 #[derive(Debug, Deserialize)]
 pub struct TestNetBoxDirectRequest {
@@ -1876,12 +1867,10 @@ pub struct TestNetBoxResponse {
 
 /// Test NetBox connection using the source's linked API Resource
 ///
-/// Body fields `url` / `api_token` are accepted for backward compatibility but
-/// ignored — connection settings come from the linked api_resource.
+/// No request body: connection settings come from the linked api_resource.
 pub async fn test_netbox_source(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
-    Json(_req): Json<TestNetBoxRequest>,
 ) -> Result<Json<TestNetBoxResponse>, ApiError> {
     let source = state.provider.get_netbox_source(&id).await?;
     let client = crate::api_resource_client::ApiResourceClient::from_id(
@@ -2936,27 +2925,61 @@ pub async fn netbox_source_list_devices(
     .await
     .map_err(api_resource_client_err)?;
 
-    let response = client
-        .send_authed(reqwest::Method::GET, "/api/dcim/devices/?limit=1000")
-        .await
-        .map_err(|e| ApiError {
-            error: format!("Request failed: {}", e),
-            code: "REQUEST_ERROR".to_string(),
+    // Follow NetBox pagination (`next`), capped so a huge inventory can't
+    // run unbounded. Only the query string of `next` is reused: its host and
+    // scheme may not match the API resource's base URL.
+    const MAX_PAGES: usize = 20;
+    let mut path = "/api/dcim/devices/?limit=1000".to_string();
+    let mut combined: Option<serde_json::Value> = None;
+    for _ in 0..MAX_PAGES {
+        let response = client
+            .send_authed(reqwest::Method::GET, &path)
+            .await
+            .map_err(|e| ApiError {
+                error: format!("Request failed: {}", e),
+                code: "REQUEST_ERROR".to_string(),
+            })?;
+
+        if !response.status().is_success() {
+            return Err(ApiError {
+                error: format!("NetBox API error: {}", response.status()),
+                code: "NETBOX_ERROR".to_string(),
+            });
+        }
+
+        let mut page: serde_json::Value = response.json().await.map_err(|e| ApiError {
+            error: format!("Failed to parse NetBox response: {}", e),
+            code: "PARSE_ERROR".to_string(),
         })?;
 
-    if !response.status().is_success() {
-        return Err(ApiError {
-            error: format!("NetBox API error: {}", response.status()),
-            code: "NETBOX_ERROR".to_string(),
-        });
+        let next_query = page
+            .get("next")
+            .and_then(|n| n.as_str())
+            .and_then(|n| reqwest::Url::parse(n).ok())
+            .and_then(|u| u.query().map(String::from));
+
+        match combined.as_mut() {
+            None => combined = Some(page),
+            Some(acc) => {
+                let extra = page
+                    .get_mut("results")
+                    .and_then(|r| r.as_array_mut())
+                    .map(std::mem::take)
+                    .unwrap_or_default();
+                if let Some(results) = acc.get_mut("results").and_then(|r| r.as_array_mut()) {
+                    results.extend(extra);
+                }
+                acc["next"] = page.get("next").cloned().unwrap_or(serde_json::Value::Null);
+            }
+        }
+
+        match next_query {
+            Some(q) => path = format!("/api/dcim/devices/?{}", q),
+            None => break,
+        }
     }
 
-    let data: serde_json::Value = response.json().await.map_err(|e| ApiError {
-        error: format!("Failed to parse NetBox response: {}", e),
-        code: "PARSE_ERROR".to_string(),
-    })?;
-
-    Ok(Json(data))
+    Ok(Json(combined.unwrap_or(serde_json::Value::Null)))
 }
 
 /// GET /netbox-sources/:id/devices/:device_id/neighbors — derive connected
@@ -6462,6 +6485,15 @@ pub struct AddDeviceRequest {
     /// SNMP profile ID for interface stats polling (may differ from SSH profile)
     #[serde(default)]
     pub snmp_profile_id: Option<String>,
+    /// Site label (enrichment)
+    #[serde(default)]
+    pub site: Option<String>,
+    /// Role label (enrichment)
+    #[serde(default)]
+    pub role: Option<String>,
+    /// Status label (enrichment)
+    #[serde(default)]
+    pub status: Option<String>,
 }
 
 // === Topology Folder Endpoints ===
@@ -6697,13 +6729,61 @@ pub async fn add_topology_device(
             code: "NOT_FOUND".to_string(),
         })?;
 
-    // If session_id is provided, link device to session
-    if let Some(session_id) = &req.session_id {
-        let session = state.provider.get_session(session_id).await?;
-        let device = state
+    // Enrichment the create paths can't carry; applied via the details update.
+    let mut extra = UpdateTopologyDeviceDetails {
+        site: req.site.clone(),
+        role: req.role.clone(),
+        status: req.status.clone(),
+        ..Default::default()
+    };
+
+    // If session_id is provided, link device to session. A stale session ID
+    // (e.g. a saved temporary topology) falls back to a discovered device.
+    let linked_session = match &req.session_id {
+        Some(session_id) => match state.provider.get_session(session_id).await {
+            Ok(session) => Some(session),
+            Err(ProviderError::NotFound(_)) if req.name.is_some() => None,
+            Err(e) => return Err(e.into()),
+        },
+        None => None,
+    };
+    if let Some(session) = linked_session {
+        let mut device = state
             .provider
             .add_topology_device(&topology_id, &session)
             .await?;
+        // Caller-supplied values win over the session defaults.
+        extra.name = req.name.clone();
+        extra.device_type = req.device_type.clone();
+        if let Some(n) = extra.name.as_ref().filter(|n| !n.trim().is_empty()) {
+            device.name = n.clone();
+        }
+        if let Some(t) = &extra.device_type {
+            device.device_type = t.clone();
+        }
+        if req.x.is_some() || req.y.is_some() {
+            let (x, y) = (req.x.unwrap_or(device.x), req.y.unwrap_or(device.y));
+            state
+                .provider
+                .update_topology_device_position(&device.id, x, y)
+                .await?;
+            device.x = x;
+            device.y = y;
+        }
+        if extra.name.is_some()
+            || extra.device_type.is_some()
+            || extra.site.is_some()
+            || extra.role.is_some()
+            || extra.status.is_some()
+        {
+            state
+                .provider
+                .update_topology_device_details(&device.id, &extra)
+                .await?;
+        }
+        device.site = extra.site;
+        device.role = extra.role;
+        device.status = extra.status;
         return Ok((StatusCode::CREATED, Json(device)));
     }
 
@@ -6728,6 +6808,17 @@ pub async fn add_topology_device(
             },
         )
         .await?;
+
+    let mut device = device;
+    if extra.site.is_some() || extra.role.is_some() || extra.status.is_some() {
+        state
+            .provider
+            .update_topology_device_details(&device.id, &extra)
+            .await?;
+        device.site = extra.site;
+        device.role = extra.role;
+        device.status = extra.status;
+    }
 
     Ok((StatusCode::CREATED, Json(device)))
 }
@@ -7535,6 +7626,7 @@ pub async fn import_librenms_into_topology(
             .await?;
 
         let details = UpdateTopologyDeviceDetails {
+            name: None,
             device_type: Some(device_type),
             platform: dev.os.clone(),
             version: None,
@@ -7740,6 +7832,7 @@ pub async fn import_crawler_into_topology(
             .await?;
 
         let details = UpdateTopologyDeviceDetails {
+            name: None,
             device_type: Some(device_type),
             platform: dev.os.clone(),
             version: dev.os_ver.clone(),
@@ -8578,9 +8671,17 @@ pub async fn update_quick_prompt(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Json(req): Json<UpdateQuickPromptRequest>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<QuickPrompt>, ApiError> {
     state.provider.update_quick_prompt(&id, &req).await?;
-    Ok(StatusCode::OK)
+    let prompt = state
+        .provider
+        .get_quick_prompt(&id)
+        .await?
+        .ok_or_else(|| ApiError {
+            error: format!("Quick prompt not found: {}", id),
+            code: "NOT_FOUND".to_string(),
+        })?;
+    Ok(Json(prompt))
 }
 
 /// Delete a quick prompt
@@ -13081,13 +13182,7 @@ pub async fn list_tasks(
     // Registry handles include tasks still queued for a slot (NS-API-8), so
     // "running" is the number of permits in use, and the rest are queued.
     let max_concurrent = state.task_registry.max_concurrent();
-    let running_count =
-        max_concurrent.saturating_sub(state.task_registry.semaphore().available_permits());
-    let queued_count = state
-        .task_registry
-        .running_count()
-        .await
-        .saturating_sub(running_count);
+    let (running_count, queued_count) = state.task_registry.running_and_queued().await;
 
     Ok(Json(ListTasksResponse {
         tasks,
@@ -14248,7 +14343,12 @@ pub async fn cert_status(State(state): State<Arc<AppState>>) -> Json<serde_json:
                 .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() })),
         ),
         None => {
-            Json(serde_json::json!({ "valid": false, "error": "Certificate auth not initialized" }))
+            Json(serde_json::json!({
+                "valid": false,
+                "expires_at": null,
+                "public_key_fingerprint": null,
+                "error": "Certificate auth not initialized",
+            }))
         }
     }
 }
@@ -14702,9 +14802,14 @@ pub async fn create_ai_memory(
         .await
         .map_err(|e| ApiError { error: e.to_string(), code: "DATABASE_ERROR".to_string() })?;
 
-    Ok(Json(
-        serde_json::json!({ "id": id, "content": content, "category": category }),
-    ))
+    Ok(Json(serde_json::json!({
+        "id": id,
+        "content": content,
+        "category": category,
+        "source": source,
+        "created_at": now,
+        "updated_at": now,
+    })))
 }
 
 /// PUT /ai/memory/:id — update a memory

@@ -29,6 +29,8 @@ import SettingRow from './settings/SettingRow';
 import { getErrorMessage } from '../api/errors'
 import DialogFooter from './DialogFooter';
 import ModalFrame from './ModalFrame';
+import { validateRegexPattern } from '../lib/inputValidation';
+import { useOverlayDismiss } from '../hooks/useOverlayDismiss';
 const CATEGORIES = ['Network', 'Status', 'Security', 'Custom'];
 
 // Icons
@@ -223,6 +225,14 @@ export default function SettingsHighlighting({ sessionId }: SettingsHighlighting
       return;
     }
 
+    if (editedRule.is_regex) {
+      const regexError = validateRegexPattern(editedRule.pattern.trim());
+      if (regexError) {
+        setError(regexError);
+        return;
+      }
+    }
+
     setSaving(true);
     setError(null);
 
@@ -288,6 +298,10 @@ export default function SettingsHighlighting({ sessionId }: SettingsHighlighting
     }
     setError(null);
   };
+
+  // Escape cancels the inline "new rule" form (same as its Cancel button).
+  // Dialogs opened on top (delete / import) register later and win Escape.
+  useOverlayDismiss({ onDismiss: handleCancel, enabled: isCreating && !saving, clickOutside: false });
 
   // Handle delete
   const handleDelete = async () => {
@@ -1105,7 +1119,7 @@ export default function SettingsHighlighting({ sessionId }: SettingsHighlighting
 
       {/* Delete confirmation */}
       {deleteConfirm && (
-        <ModalFrame id="highlight-rule-delete" resizable={false} className="delete-confirm-dialog" label="Delete rule">
+        <ModalFrame id="highlight-rule-delete" onDismiss={() => setDeleteConfirm(null)} resizable={false} className="delete-confirm-dialog" label="Delete rule">
           <h3>Delete Rule</h3>
           <p>
             Are you sure you want to delete <strong>{deleteConfirm.name}</strong>?

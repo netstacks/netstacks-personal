@@ -379,3 +379,22 @@ export function analysisFromExecution(execution: Pick<MopExecution, 'id' | 'ai_a
     warnings: ['cached'],
   });
 }
+
+// ============================================================================
+// Wording
+// ============================================================================
+
+/** "1 step" / "2 steps". */
+export function stepCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'step' : 'steps'}`;
+}
+
+/** Turn the agent's validation jargon ("mop_steps[0].command must be
+ *  non-empty") into a sentence; anything else passes through unchanged. */
+export function humanizeMopSaveError(message: string): string {
+  const m = /^mop_steps\[(\d+)\]\.(\w+) must be non-empty\.?$/.exec(message.trim());
+  if (!m) return message;
+  const n = Number(m[1]) + 1;
+  const field = m[2] === 'command' ? 'command' : m[2].replace(/_/g, ' ');
+  return `Step ${n} has no ${field}`;
+}

@@ -1,6 +1,7 @@
 // API client for SMTP configuration management
 
 import { getClient, getCurrentMode } from './client';
+import { getErrorMessage } from './errors';
 
 // SMTP configuration (without password)
 export interface SmtpConfig {
@@ -59,7 +60,7 @@ export async function saveSmtpConfig(config: SaveSmtpConfigRequest): Promise<voi
     if (responseData?.code === 'VAULT_LOCKED') {
       throw new Error('Vault is locked. Go to Settings > Security to unlock with your master password.');
     }
-    throw new Error(responseData?.error || 'Failed to save SMTP configuration');
+    throw new Error(getErrorMessage(err, 'Failed to save SMTP configuration'));
   }
 }
 

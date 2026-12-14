@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useChangeControl } from '../hooks/useChangeControl';
 import type { Change } from '../types/change';
 import { changeStatusLabels, changeStatusColors } from '../types/change';
@@ -45,6 +45,13 @@ export default function ChangesPanel({ sessionId, onSelectChange, onOpenMopTab }
   } = useChangeControl({ sessionId });
 
   const [searchText, setSearchText] = useState('');
+
+  // Refresh when a plan is saved in a MOP editor tab.
+  useEffect(() => {
+    const onChanged = () => { loadChanges(); };
+    window.addEventListener('changes-changed', onChanged);
+    return () => window.removeEventListener('changes-changed', onChanged);
+  }, [loadChanges]);
   const contextMenu = useContextMenu();
   const fileInputRef = useRef<HTMLInputElement>(null);
 

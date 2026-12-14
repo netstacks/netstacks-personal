@@ -1306,6 +1306,9 @@ function AppContent() {
 
   // Track which settings tab to open (for deep-linking from popovers)
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab | undefined>(undefined)
+  // Bumped on every openSettingsTab call so a repeated request (same or
+  // different section) re-navigates an already-open Settings tab.
+  const [settingsTabRequest, setSettingsTabRequest] = useState(0)
 
   // Open settings as a tab (VS Code style) - deduplicates to single settings tab
   // Derived from tab state (not the ref map) so render stays pure; the handle
@@ -1315,6 +1318,28 @@ function AppContent() {
   // Paste a history clip into the active terminal tab through xterm's paste path.
   // App-level pastes (clipboard history) use the terminal's own smart paste,
   // so the confirm-dialog / preset decision lives in exactly one place.
+  // NS-APP-30: the palette / clipboard history / paste preview are raw overlays,
+  // so closing them leaves focus on <body>. Hand it back to the active terminal
+  // once the overlay has unmounted — but only if nothing else (a dialog a
+  // command just opened, an input) has claimed focus in the meantime.
+  const restoreTerminalFocus = useCallback(() => {
+    setTimeout(() => {
+      const active = document.activeElement
+      if (active && active !== document.body) return
+      const id = activeTabIdRef.current
+      if (!id || !terminalRefs.current.has(id)) return
+      document.querySelector<HTMLElement>(`[data-terminal-id="${CSS.escape(id)}"] .xterm-helper-textarea`)?.focus()
+    }, 50)
+  }, [])
+
+  // Give the terminal the keyboard whenever its tab becomes the active one
+  // (opened or switched to by shortcut, or exposed by closing another tab).
+  // Without this, focus sits on <body> and typed keys go nowhere until the
+  // user clicks into the terminal.
+  useEffect(() => {
+    restoreTerminalFocus()
+  }, [activeTabId, restoreTerminalFocus])
+
   const pasteClipIntoActiveTerminal = (clip: Clip) => {
     const handle = activeTabId ? terminalRefs.current.get(activeTabId) : undefined
     if (!handle) {
@@ -1345,6 +1370,7 @@ function AppContent() {
       return
     }
     setSettingsInitialTab(tab)
+    setSettingsTabRequest(n => n + 1)
     const existing = tabs.find(t => isSettingsTab(t))
     if (existing) {
       setActiveTabId(existing.id)
@@ -1486,6 +1512,7 @@ function AppContent() {
       setSidebarOpen(true)
     } catch (err) {
       console.error('Failed to open SFTP:', err)
+      showToast(`Failed to open SFTP: ${getErrorMessage(err, 'unknown error')}`, 'error')
     }
   }, [tabs, isEnterprise])
 
@@ -2601,6 +2628,7 @@ ${netboxSourcesList.length > 0 ? `\n### NetBox Sources:\n${netboxSourcesList.map
         setActiveTabId(newId)
       } catch (err) {
         console.error('Failed to open session:', err)
+        showToast(`Failed to open session: ${getErrorMessage(err, 'unknown error')}`, 'error')
       }
     }
     window.addEventListener('netstacks:open-session', handleOpenSession)
@@ -2992,17 +3020,20 @@ def main(command: str = "show version"):
         handleOpenMopTab(hit.id, hit.title, undefined)
         return
       case 'doc':
+        // Bundled documentation hits (slug ids) have no in-app reader and would
+        // 404 against the user-documents API; the palette no longer lists them
+        // (NS-APP-25), but never swallow a failure if one gets through.
         try {
           handleOpenDocument(await getDocument(hit.id))
-        } catch {
-          // fetch error; toast handled upstream
+        } catch (err) {
+          showToast(`Could not open document: ${getErrorMessage(err, 'unknown error')}`, 'error')
         }
         return
       case 'script':
         try {
           handleOpenScript(await getScript(hit.id))
-        } catch {
-          // fetch error; ignore
+        } catch (err) {
+          showToast(`Could not open script: ${getErrorMessage(err, 'unknown error')}`, 'error')
         }
         return
       // quick-action / snippet / workspace: no first-class tab opener yet — deferred.
@@ -3032,6 +3063,7 @@ def main(command: str = "show version"):
     const result = TracerouteParser.parse(output)
     if (!result) {
       console.error('Failed to parse traceroute output')
+      showToast('Could not parse traceroute output', 'warning')
       return
     }
     const topology = TracerouteParser.generateTopology(result)
@@ -3073,7 +3105,8 @@ def main(command: str = "show version"):
       updateDocumentTabStatus(tabId, 'saved')
     } catch (err) {
       console.error('Failed to save document:', err)
-      // Keep modified status on error
+      // Keep modified status on error. DocumentTabEditor catches this rethrow
+      // and shows the toast with the real error (single toast, NS-FEAT-32).
       throw err
     }
   }, [updateDocumentTabStatus])
@@ -3097,7 +3130,7 @@ def main(command: str = "show version"):
       showToast(`Saved to ${category}`, 'success')
     } catch (err) {
       console.error('Failed to save document:', err)
-      showToast('Failed to save document', 'error')
+      showToast(`Failed to save document: ${getErrorMessage(err, 'unknown error')}`, 'error')
     }
   }, [])
 
@@ -3164,16 +3197,30 @@ def main(command: str = "show version"):
   // Single unsaved-changes prompt shared by closeTab and every bulk closer
   // (Close Others / All / Right, group "replace" launch). Resolves true when
   // nothing is dirty or the user opts to discard.
-  const confirmCloseTabs = useCallback(async (toClose: Tab[]): Promise<boolean> => {
+  // `warnConnected` (bulk closers only, NS-APP-29) also counts live terminal
+  // sessions, like the quit-window prompt. Single closes stay unprompted for
+  // connected tabs: they are recoverable via "Reopen Closed Tab".
+  const confirmCloseTabs = useCallback(async (toClose: Tab[], warnConnected = false): Promise<boolean> => {
     const dirty = toClose.filter(isTabDirty)
-    if (dirty.length === 0) return true
-    const body = dirty.length === 1
-      ? `${dirty[0].title} has unsaved changes. Close anyway?`
-      : <>{dirty.length} tabs have unsaved changes: <strong>{dirty.map(t => t.title).join(', ')}</strong>. Close anyway?</>
+    const connected = warnConnected ? toClose.filter(t => isTerminalTab(t) && t.status === 'connected') : []
+    if (dirty.length === 0 && connected.length === 0) return true
+    if (connected.length === 0) {
+      const body = dirty.length === 1
+        ? `${dirty[0].title} has unsaved changes. Close anyway?`
+        : <>{dirty.length} tabs have unsaved changes: <strong>{dirty.map(t => t.title).join(', ')}</strong>. Close anyway?</>
+      return confirmDialog({
+        title: 'Unsaved changes',
+        body,
+        confirmLabel: 'Close without saving',
+        destructive: true,
+      })
+    }
+    const parts: string[] = [`${connected.length} connected session${connected.length === 1 ? '' : 's'}`]
+    if (dirty.length > 0) parts.push(`${dirty.length} tab${dirty.length === 1 ? '' : 's'} with unsaved changes`)
     return confirmDialog({
-      title: 'Unsaved changes',
-      body,
-      confirmLabel: 'Close without saving',
+      title: 'Close tabs?',
+      body: `You have ${parts.join(' and ')}. Close anyway?`,
+      confirmLabel: 'Close tabs',
       destructive: true,
     })
   }, [isTabDirty])
@@ -3243,6 +3290,20 @@ def main(command: str = "show version"):
 
   // Backwards compatibility alias
   const closeTerminal = closeTab
+
+  // Documents deleted from the Docs sidebar: close their (now stale) tabs.
+  const handleDocumentsDeleted = useCallback((ids: string[]) => {
+    const gone = new Set(ids)
+    for (const t of tabs) {
+      if (isDocumentTab(t) && t.documentId && gone.has(t.documentId)) closeTab(t.id, true)
+    }
+  }, [tabs, closeTab])
+
+  // Document renamed from the Docs sidebar: retitle any open tab for it.
+  const handleDocumentRenamed = useCallback((doc: Document) => {
+    setTabs(prev => prev.map(t => (isDocumentTab(t) && t.documentId === doc.id ? { ...t, title: doc.name } : t)))
+    setDocumentCache(prev => (prev[doc.id] ? { ...prev, [doc.id]: { ...prev[doc.id], name: doc.name } } : prev))
+  }, [])
 
   // NS-APP-12: closing the window kills every live session and unsaved edit —
   // ask first. No-op outside Tauri (browser dev). preventDefault must run
@@ -3426,6 +3487,7 @@ def main(command: str = "show version"):
         }
       } catch (err) {
         console.error('Failed to fetch session for settings:', err)
+        showToast(`Could not open session settings: ${getErrorMessage(err, 'unknown error')}`, 'error')
       }
     }
     closeContextMenu()
@@ -3466,6 +3528,7 @@ def main(command: str = "show version"):
       setActiveTabId(newTabId)
     } catch (err) {
       console.error('Failed to open device details:', err)
+      showToast(`Failed to open device details: ${getErrorMessage(err, 'unknown error')}`, 'error')
     }
     closeContextMenu()
   }, [tabs, closeContextMenu])
@@ -3564,19 +3627,20 @@ def main(command: str = "show version"):
   }, [tabs])
 
   const closeOtherTabs = useCallback(async (keepId: string) => {
-    if (!(await confirmCloseTabs(tabsRef.current.filter(t => t.id !== keepId)))) return
+    if (!(await confirmCloseTabs(tabsRef.current.filter(t => t.id !== keepId), true))) return
     setTabs(prev => {
       const kept = prev.filter(t => t.id === keepId)
+      prev.filter(t => t.id !== keepId).forEach(t => recordClosedTab(t))
       if (kept.length > 0) {
         setActiveTabId(keepId)
       }
       return kept
     })
     setSplitTabs(prev => prev.filter(id => id === keepId))
-  }, [confirmCloseTabs])
+  }, [confirmCloseTabs, recordClosedTab])
 
   const closeAllTabs = useCallback(async () => {
-    if (!(await confirmCloseTabs(tabsRef.current))) return
+    if (!(await confirmCloseTabs(tabsRef.current, true))) return
     setTabs(prev => {
       prev.forEach(t => recordClosedTab(t))
       return []
@@ -3604,7 +3668,7 @@ def main(command: str = "show version"):
 
   const closeTabsToRight = useCallback(async (anchorId: string) => {
     const idx = tabsRef.current.findIndex(t => t.id === anchorId)
-    if (idx < 0 || !(await confirmCloseTabs(tabsRef.current.slice(idx + 1)))) return
+    if (idx < 0 || !(await confirmCloseTabs(tabsRef.current.slice(idx + 1), true))) return
     setTabs(prev => {
       const anchorIdx = prev.findIndex(t => t.id === anchorId)
       if (anchorIdx < 0) return prev
@@ -4012,6 +4076,7 @@ def main(command: str = "show version"):
         bumpGroupsRefresh();
       } catch (err) {
         console.error('Failed to add tab to group:', err);
+        showToast(`Failed to add tab to group: ${getErrorMessage(err, 'unknown error')}`, 'error');
       }
     },
     [tabs, bumpGroupsRefresh]
@@ -5183,6 +5248,7 @@ def main(command: str = "show version"):
       logger.log(`Bulk connect: opened ${sessionsToConnect.length} sessions`)
     } catch (err) {
       console.error('Bulk connect failed:', err)
+      showToast(`Bulk connect failed: ${getErrorMessage(err, 'unknown error')}`, 'error')
     }
   }, [getEffectiveFontSettings])
 
@@ -6595,7 +6661,9 @@ def main(command: str = "show version"):
       // Skip when typing in inputs/textareas/contenteditable so users
       // can still type digits in form fields with no modifier conflicts.
       const tgt = e.target as HTMLElement | null
-      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return
+      // The terminal's and the code editor's hidden textareas are not form
+      // fields: Ctrl+digit means nothing to either, so tab switching works there.
+      if (tgt && !tgt.closest('.xterm, .monaco-editor') && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return
       const id = e.key === '9' ? 'navigation.go-to-last-tab' : `navigation.go-to-tab-${e.key}`
       e.preventDefault()
       void dispatchCommand(id, getActiveContext())
@@ -6713,7 +6781,10 @@ def main(command: str = "show version"):
         icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>,
         action: () => {
           readClipboardText().then(text => {
-            if (!text) return
+            if (!text) {
+              showToast('OS clipboard is empty or unreadable', 'warning')
+              return
+            }
             if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
               const start = target.selectionStart ?? target.value.length
               const end = target.selectionEnd ?? start
@@ -6804,6 +6875,7 @@ def main(command: str = "show version"):
               }
             } catch (err) {
               console.error('Failed to fetch session for settings:', err)
+              showToast(`Could not open session settings: ${getErrorMessage(err, 'unknown error')}`, 'error')
             }
           } : undefined}
           onStatusChange={(status) => {
@@ -7088,7 +7160,7 @@ def main(command: str = "show version"):
     } else if (isSettingsTab(tab)) {
       return (
         <div className="settings-tab-content">
-          <SettingsPanel initialTab={settingsInitialTab} />
+          <SettingsPanel initialTab={settingsInitialTab} initialTabRequest={settingsTabRequest} />
         </div>
       )
     } else if (tab.type === 'api-request' && tab.apiRequestInit) {
@@ -7144,6 +7216,7 @@ def main(command: str = "show version"):
         <WorkspaceTab
           config={tab.workspaceConfig}
           isActive={tab.id === activeTabId}
+          tabId={tab.id}
         />
       )
     } else if (tab.type === 'scratchpad') {
@@ -7182,7 +7255,7 @@ def main(command: str = "show version"):
         </div>
       )
     }
-  }, [closeTerminal, closeTab, handleTerminalAIAction, handleTerminalAIFloatingChat, handleTerminalForceClick, updateTerminalStatus, updateTabSessionId, broadcast, registerListener, handleVisualizeTraceroute, handleTopologyDeviceDoubleClick, handleDeviceContextMenu, handleAIDiscover, handleSaveTopology, handleOpenDeviceDetailTab, handleOpenLinkDetailTab, handleSaveDeviceToDocs, handleSaveLinkToDocs, documentCache, handleDocumentSave, handleDocumentModified, tabs, topologyRefreshKeys, deviceEnrichments, getLinkEnrichment, profiles, isTroubleshootingActive, isTroubleshootingCapturing, handleTroubleshootingCapture, aiOverlordActive])
+  }, [closeTerminal, closeTab, handleTerminalAIAction, handleTerminalAIFloatingChat, handleTerminalForceClick, updateTerminalStatus, updateTabSessionId, broadcast, registerListener, handleVisualizeTraceroute, handleTopologyDeviceDoubleClick, handleDeviceContextMenu, handleAIDiscover, handleSaveTopology, handleOpenDeviceDetailTab, handleOpenLinkDetailTab, handleSaveDeviceToDocs, handleSaveLinkToDocs, documentCache, handleDocumentSave, handleDocumentModified, tabs, topologyRefreshKeys, deviceEnrichments, getLinkEnrichment, profiles, isTroubleshootingActive, isTroubleshootingCapturing, handleTroubleshootingCapture, aiOverlordActive, settingsInitialTab, settingsTabRequest])
 
   // ── CommandRegistry: keep ActiveContext in sync with React state ──
   // Tracks active tab type + connection status + sidebar view + enterprise
@@ -7415,6 +7488,7 @@ def main(command: str = "show version"):
             {activeView === 'sessions' && !isEnterprise && (
               <SessionPanel
                 onConnect={handleSSHConnect}
+                onQuickConnectHost={(host) => { setQuickConnectInitialHost(host); setQuickConnectOpen(true) }}
                 onOpenConsole={handleOpenConsole}
                 onOpenLocalShell={createTerminal}
                 onBulkConnect={handleBulkConnect}
@@ -7483,7 +7557,8 @@ def main(command: str = "show version"):
             {activeView === 'docs' && (
               <DocsPanel
                 onOpenDocument={handleOpenDocument}
-                onNewDocument={handleNewDocument}
+                onDocumentsDeleted={handleDocumentsDeleted}
+                onDocumentRenamed={handleDocumentRenamed}
                 initialCategory={docsFocusCategory ?? undefined}
               />
             )}
@@ -8355,7 +8430,7 @@ def main(command: str = "show version"):
       {/* Command Palette */}
       <CommandPalette
         isOpen={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
+        onClose={() => { setCommandPaletteOpen(false); restoreTerminalFocus() }}
         commands={commands}
         onNavigate={handleNavigateHit}
       />
@@ -8363,7 +8438,7 @@ def main(command: str = "show version"):
       {/* Clipboard history (mounted only while open — see NS-UI-15) */}
       {clipHistoryOpen && (
         <ClipHistoryPalette
-          onClose={() => setClipHistoryOpen(false)}
+          onClose={() => { setClipHistoryOpen(false); restoreTerminalFocus() }}
           canPaste={activeTabIsTerminal}
           onPaste={(clip) => pasteClipIntoActiveTerminal(clip)}
           onPreview={(clip) => { if (activeTabId) setPastePreview({ text: clip.text, tabId: activeTabId, raw: false }) }}
@@ -8377,12 +8452,13 @@ def main(command: str = "show version"):
           flavor={tabs.find(t => t.id === pastePreview.tabId)?.cliFlavor ?? 'auto'}
           targetName={tabs.find(t => t.id === pastePreview.tabId)?.title ?? 'terminal'}
           initialRaw={pastePreview.raw}
-          onClose={() => setPastePreview(null)}
+          onClose={() => { setPastePreview(null); restoreTerminalFocus() }}
           onPaste={(text) => {
             const handle = terminalRefs.current.get(pastePreview.tabId)
             if (handle) handle.paste(text)
             else showToast('That terminal is no longer open', 'warning')
             setPastePreview(null)
+            restoreTerminalFocus()
           }}
         />
       )}
@@ -8471,9 +8547,16 @@ def main(command: str = "show version"):
           setQuickConnectInitialHost(undefined)
         }}
         initialHost={quickConnectInitialHost}
+        onOpenProfiles={isEnterprise ? undefined : () => {
+          setQuickConnectOpen(false)
+          setQuickConnectInitialHost(undefined)
+          openSettingsTab('profiles')
+        }}
         onConnect={(sessionOrInfo) => {
           // If it's a saved session, it has an id
           if ('id' in sessionOrInfo && sessionOrInfo.id) {
+            // Just saved from Quick Connect: show it in the sidebar right away.
+            setExternalSessionUpdate(sessionOrInfo as Session)
             handleSSHConnect(sessionOrInfo as Session)
           } else {
             // Quick connect without saving - a temporary tab that keeps the

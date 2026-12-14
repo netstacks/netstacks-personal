@@ -55,6 +55,8 @@ export interface CreateTaskRequest {
 export interface ListTasksResponse {
   tasks: AgentTask[];
   running_count: number;
+  /** Tasks waiting for a concurrency permit; absent from older agents. */
+  queued_count?: number;
   max_concurrent: number;
 }
 

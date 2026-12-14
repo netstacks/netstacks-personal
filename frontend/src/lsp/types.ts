@@ -18,7 +18,7 @@ export type InstallStatus =
 export interface OnDemandSource {
   url: string;
   sha256: string;
-  binaryPath: string;
+  binary_path: string;
 }
 
 export type InstallationKind =
@@ -34,7 +34,7 @@ export type InstallationKind =
     }
   | {
       kind: 'system-path';
-      defaultCommand: string;
+      default_command: string;
     };
 
 export interface RuntimeConfig {

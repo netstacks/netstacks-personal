@@ -20,6 +20,8 @@ import {
   phaseResultNotes,
   normalizeAnalysisResponse,
   analysisFromExecution,
+  humanizeMopSaveError,
+  stepCountLabel,
 } from '../mopHelpers';
 
 function planStep(over: Partial<MopStep> & Pick<MopStep, 'id' | 'step_type' | 'command'>): MopStep {
@@ -259,5 +261,19 @@ describe('AI analysis normalisation', () => {
     });
     // Older agents: text only
     expect(analysisFromExecution({ id: 'e2', ai_analysis: 'text' })?.risk_level).toBe('unknown');
+  });
+});
+
+describe('humanizeMopSaveError / stepCountLabel', () => {
+  it('maps step validation errors to a sentence', () => {
+    expect(humanizeMopSaveError('mop_steps[0].command must be non-empty')).toBe('Step 1 has no command');
+    expect(humanizeMopSaveError('mop_steps[4].command must be non-empty')).toBe('Step 5 has no command');
+  });
+  it('passes other messages through', () => {
+    expect(humanizeMopSaveError('Something else')).toBe('Something else');
+  });
+  it('pluralises', () => {
+    expect(stepCountLabel(1)).toBe('1 step');
+    expect(stepCountLabel(2)).toBe('2 steps');
   });
 });

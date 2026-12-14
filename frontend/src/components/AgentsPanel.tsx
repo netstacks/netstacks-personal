@@ -15,6 +15,8 @@ import type { MenuItem } from './ContextMenu';
 import { useContextMenu } from '../hooks/useContextMenu';
 import type { TaskStatus, AgentTask, TaskMessage } from '../types/tasks';
 import { confirmDialog } from './ConfirmDialog';
+import { showToast } from './Toast'
+import { getErrorMessage } from '../api/errors'
 import './AgentsPanel.css';
 
 import { logger } from '../lib/logger'
@@ -598,6 +600,7 @@ export default function AgentsPanel({ onOpenAgentRun }: AgentsPanelProps = {}) {
       }
     } catch (err) {
       console.error('[AgentsPanel] Failed to re-run task:', err);
+      showToast(getErrorMessage(err, 'Failed to re-run task'), 'error');
     }
   }, [tasks, addTask]);
 
@@ -614,6 +617,7 @@ export default function AgentsPanel({ onOpenAgentRun }: AgentsPanelProps = {}) {
       await loadAgentDefs();
     } catch (err) {
       console.error('[AgentsPanel] Failed to save agent definition:', err);
+      showToast(getErrorMessage(err, 'Failed to save agent definition'), 'error');
     } finally {
       setIsSavingAgent(false);
     }
@@ -633,6 +637,7 @@ export default function AgentsPanel({ onOpenAgentRun }: AgentsPanelProps = {}) {
       await loadAgentDefs();
     } catch (err) {
       console.error('[AgentsPanel] Failed to delete agent definition:', err);
+      showToast(getErrorMessage(err, 'Failed to delete agent definition'), 'error');
     }
   }, [loadAgentDefs, agentDefs]);
 

@@ -9,6 +9,7 @@ import {
   type TestSmtpRequest,
 } from '../api/smtp';
 import { confirmDialog } from './ConfirmDialog';
+import { validatePort } from '../lib/inputValidation';
 import { PasswordInput } from './PasswordInput';
 import './SmtpSettingsSection.css';
 import SettingsSection from './settings/SettingsSection';
@@ -74,9 +75,17 @@ export default function SmtpSettingsSection({ onSaved }: SmtpSettingsSectionProp
 
   // Test connection
   const handleTest = async () => {
+    setSaveError(null);
+    setSaveSuccess(false);
+    setTestResult(null);
     // Validate required fields for test
     if (!host || !username || !fromEmail) {
       setTestResult({ success: false, message: 'Host, username, and from email are required' });
+      return;
+    }
+    const portError = validatePort(port, 'SMTP port');
+    if (portError) {
+      setTestResult({ success: false, message: portError });
       return;
     }
     if (!password && !hasExistingPassword) {
@@ -125,9 +134,17 @@ export default function SmtpSettingsSection({ onSaved }: SmtpSettingsSectionProp
 
   // Save configuration
   const handleSave = async () => {
+    setSaveError(null);
+    setSaveSuccess(false);
+    setTestResult(null);
     // Validate required fields
     if (!host || !username || !fromEmail) {
       setSaveError('Host, username, and from email are required');
+      return;
+    }
+    const portError = validatePort(port, 'SMTP port');
+    if (portError) {
+      setSaveError(portError);
       return;
     }
     if (!password && !hasExistingPassword) {

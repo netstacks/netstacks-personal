@@ -40,13 +40,13 @@ export async function execMopCommand(
       return res.data;
     }
   } catch (err: any) {
-    if (err?.response?.data) {
-      return err.response.data as ExecCommandResult;
-    }
+    // Error bodies are `{error, code}`, not an ExecCommandResult: surface the
+    // message in `error` so the caller's error display works.
+    const apiError = err?.response?.data?.error;
     return {
       success: false,
       output: '',
-      error: err?.message || String(err),
+      error: typeof apiError === 'string' && apiError ? apiError : err?.message || String(err),
       execution_time_ms: 0,
     };
   }

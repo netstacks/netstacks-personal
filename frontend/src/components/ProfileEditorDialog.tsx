@@ -22,6 +22,7 @@ import { getErrorMessage } from '../api/errors'
 import DialogFooter from './DialogFooter';
 import Tooltip from './Tooltip';
 import ModalFrame from './ModalFrame';
+import { validatePort } from '../lib/inputValidation';
 interface ProfileEditorDialogProps {
   isOpen: boolean;
   profile: CredentialProfile | null; // null = create mode
@@ -331,6 +332,13 @@ export default function ProfileEditorDialog({
       return;
     }
 
+    const portError = validatePort(port, 'Default port');
+    if (portError) {
+      setError(portError);
+      setActiveTab('conn');
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
@@ -515,6 +523,9 @@ export default function ProfileEditorDialog({
                     placeholder={isEditing ? '(leave blank to keep existing)' : 'Enter password'}
                   />
                   <span className="form-hint">Stored securely in the vault</span>
+                  {cloneFrom && (
+                    <span className="form-hint" role="note">Passwords are not copied when cloning. Enter the password for this profile, or connections that use it will fail to authenticate.</span>
+                  )}
                 </div>
               )}
 
@@ -538,6 +549,9 @@ export default function ProfileEditorDialog({
                       onChange={(e) => setKeyPassphrase(e.target.value)}
                       placeholder={isEditing ? '(leave blank to keep existing)' : 'If key is encrypted'}
                     />
+                    {cloneFrom && (
+                      <span className="form-hint" role="note">Key passphrases are not copied when cloning. Re-enter the passphrase if the key is encrypted.</span>
+                    )}
                   </div>
                 </>
               )}

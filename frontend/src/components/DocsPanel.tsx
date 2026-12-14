@@ -24,9 +24,13 @@ import { getErrorMessage } from '../api/errors'
 import DialogFooter from './DialogFooter';
 import Tooltip from './Tooltip';
 import ModalFrame from './ModalFrame';
+import NamePromptModal from './NamePromptModal';
 interface DocsPanelProps {
   onOpenDocument: (doc: Document) => void;
-  onNewDocument: (category: DocumentCategory) => void;
+  /** Documents were deleted — close any tabs that show them. */
+  onDocumentsDeleted?: (ids: string[]) => void;
+  /** A document was renamed — update any tab showing it. */
+  onDocumentRenamed?: (doc: Document) => void;
   /** Category to expand and scroll into view on mount / when it changes
    *  (Quick Look Notes / Templates / Outputs). */
   initialCategory?: DocumentCategory;
@@ -178,7 +182,7 @@ const CONTENT_TYPE_OPTIONS: { value: ContentType; label: string }[] = [
   { value: 'markdown', label: 'Markdown' },
 ];
 
-function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanelProps) {
+function DocsPanel({ onOpenDocument, onDocumentsDeleted, onDocumentRenamed, initialCategory }: DocsPanelProps) {
   const newDocFormRef = useRef<HTMLFormElement>(null);
   const hasFeature = useCapabilitiesStore((s) => s.hasFeature);
   const fileIconsReady = useFileIconsReady();
@@ -211,6 +215,7 @@ function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanel
   const [isCreating, setIsCreating] = useState(false);
 
   // Delete confirmation state
+  const [renameTarget, setRenameTarget] = useState<Document | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
 
   // Multi-select (bulk delete / move) + drag-to-folder state.
@@ -368,6 +373,7 @@ function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanel
     try {
       await deleteDocument(confirmDelete.id);
       setDocuments((prev) => prev.filter((d) => d.id !== confirmDelete.id));
+      onDocumentsDeleted?.([confirmDelete.id]);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to delete document'));
     }
@@ -384,8 +390,21 @@ function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanel
     }
   };
 
+  const handleRename = async (doc: Document, name: string) => {
+    setRenameTarget(null);
+    if (name === doc.name) return;
+    try {
+      const updated = await updateDocument(doc.id, { name });
+      setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, name: updated.name ?? name } : d)));
+      onDocumentRenamed?.({ ...doc, name: updated.name ?? name });
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to rename document'), 'error');
+    }
+  };
+
   const docMenuItems = (doc: Document): MenuItem[] => [
     { id: 'open', label: 'Open', icon: Icons.document, action: () => onOpenDocument(doc) },
+    { id: 'rename', label: 'Rename', action: () => setRenameTarget(doc) },
     ...(doc.category === 'mops' ? [
       { id: 'mop-divider', label: '', divider: true, action: () => {} },
       { id: 'download-mop', label: 'Download .mop.json', icon: Icons.download, action: () => { void handleDownloadMop(doc); } },
@@ -421,6 +440,7 @@ function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanel
       try {
         await deleteDocument(id);
         setDocuments((prev) => prev.filter((d) => d.id !== id));
+        onDocumentsDeleted?.([id]);
       } catch (e) {
         failed++;
         console.error('[DocsPanel] bulk delete failed for', id, e);
@@ -476,8 +496,6 @@ function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanel
     setNewDocName('');
     setNewDocContentType('text');
     setShowNewForm(true);
-    // Also notify parent (for compatibility)
-    onNewDocument(category);
   };
 
   const handleCancelNewForm = () => {
@@ -694,8 +712,18 @@ function DocsPanel({ onOpenDocument, onNewDocument, initialCategory }: DocsPanel
       )}
 
       {/* New Document Form */}
+      {renameTarget && (
+        <NamePromptModal
+          title="Rename document"
+          initialValue={renameTarget.name}
+          confirmLabel="Rename"
+          onConfirm={(name) => { void handleRename(renameTarget, name); }}
+          onCancel={() => setRenameTarget(null)}
+        />
+      )}
+
       {showNewForm && CATEGORIES[newFormCategory] && (
-        <form ref={newDocFormRef} className="docs-new-form" data-testid="docs-new-form" onSubmit={handleCreateDocument}>
+        <form ref={newDocFormRef} className="docs-new-form" data-testid="docs-new-form" onSubmit={handleCreateDocument} onKeyDown={(e) => { if (e.key === 'Escape' && !isCreating) { e.stopPropagation(); handleCancelNewForm(); } }}>
           <div className="docs-new-form-header">
             <span>New Document in {CATEGORIES[newFormCategory]!.name}</span>
           </div>

@@ -156,6 +156,15 @@ const ModalFrame = forwardRef<HTMLDivElement, ModalFrameProps>(function ModalFra
   // React applies in the commit, ahead of any effect here) moves focus.
   const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
 
+  // Background inert while a modal dialog is open. A layout effect declared
+  // ahead of the focus effect below, so on close the page is released first:
+  // focus() on a still-inert opener is a silent no-op and focus fell to <body>.
+  useLayoutEffect(() => {
+    const overlay = frameRef.current?.parentElement
+    if (!modal || !overlay) return
+    return inertSiblings(overlay)
+  }, [modal])
+
   // Initial focus, then restore on close. Layout effect so focus moves before
   // paint; children's autofocus and focus effects have already run.
   useLayoutEffect(() => {
@@ -174,13 +183,6 @@ const ModalFrame = forwardRef<HTMLDivElement, ModalFrameProps>(function ModalFra
       if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [opener])
-
-  // Background inert while a modal dialog is open.
-  useEffect(() => {
-    const overlay = frameRef.current?.parentElement
-    if (!modal || !overlay) return
-    return inertSiblings(overlay)
-  }, [modal])
 
   const onFrameKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(e)

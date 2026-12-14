@@ -15,6 +15,7 @@ import {
   type UpdateMcpServerRequest,
 } from '../api/mcp';
 import { showToast } from './Toast';
+import { useDirtyGuard } from '../hooks/useDirtyGuard';
 import { PasswordInput } from './PasswordInput';
 import Switch from './Switch';
 import './McpServersSection.css';
@@ -84,6 +85,26 @@ function AddServerDialog({ isOpen, onClose, onAdd, editingServer, onUpdate }: Ad
       setError(null);
     }
   }, [isOpen, editingServer]);
+
+  // Don't discard a half-filled form on a stray Escape / backdrop click.
+  const current = { name, transportType, command, argsText, url, authType, authToken, serverType };
+  const initial = {
+    name: editingServer?.name ?? '',
+    transportType: editingServer?.transport_type ?? 'stdio',
+    command: editingServer?.command ?? '',
+    argsText: editingServer?.args.join('\n') ?? '',
+    url: editingServer?.url || '',
+    authType: editingServer?.auth_type ?? 'none',
+    authToken: '',
+    serverType: editingServer?.server_type || 'custom',
+  };
+  const { confirmDiscard } = useDirtyGuard(current, {
+    initial,
+    resetKey: `${editingServer?.id ?? 'new'}:${isOpen ? '1' : '0'}`,
+  });
+  const guardedClose = async () => {
+    if (await confirmDiscard()) onClose();
+  };
 
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -162,7 +183,7 @@ function AddServerDialog({ isOpen, onClose, onAdd, editingServer, onUpdate }: Ad
   );
 
   return (
-    <ModalFrame id="mcp-server" onDismiss={onClose} dismissEnabled={!saving} className="mcp-dialog" label="MCP Server">
+    <ModalFrame id="mcp-server" onDismiss={() => void guardedClose()} dismissEnabled={!saving} clickOutside={false} className="mcp-dialog" label="MCP Server">
       <h3>{isEditing ? `Edit MCP Server: ${editingServer?.name}` : 'Add MCP Server'}</h3>
       <form ref={formRef} className="mcp-dialog-form" onSubmit={handleSubmit}>
         <div className="mcp-form-field">
@@ -306,7 +327,7 @@ function AddServerDialog({ isOpen, onClose, onAdd, editingServer, onUpdate }: Ad
             onClick: () => formRef.current?.requestSubmit(),
             disabled: saving || !isValid,
           }}
-          onCancel={onClose}
+          onCancel={() => void guardedClose()}
           cancelDisabled={saving}
           inline
         />

@@ -114,7 +114,6 @@ export interface MopExecution {
 export interface NewMopExecution {
   // Plan reference (required for new executions)
   plan_id: string;
-  plan_revision?: number;       // defaults to current plan revision if omitted
 
   // Legacy template reference (kept for backward compatibility)
   template_id?: string;

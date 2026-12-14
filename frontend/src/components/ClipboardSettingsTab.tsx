@@ -119,6 +119,26 @@ export default function ClipboardSettingsTab() {
   }
 
   const unpinnedCount = clips.filter((c) => !c.pinned).length
+  const confirmClear = async () => {
+    const ok = await confirmDialog({
+      title: 'Clear unpinned clips?',
+      body: `Delete ${unpinnedCount} unpinned ${unpinnedCount === 1 ? 'clip' : 'clips'} from clipboard history. Pinned clips are kept.`,
+      confirmLabel: 'Clear',
+      destructive: true,
+    })
+    if (ok) void clearUnpinned()
+  }
+
+  const confirmRemovePreset = async (preset: TransformPreset) => {
+    const ok = await confirmDialog({
+      title: 'Delete paste preset?',
+      body: `Delete the preset "${preset.name}"? Sessions that used it fall back to raw paste.`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    })
+    if (ok) removePreset(preset.id)
+  }
+
 
   return (
     <>
@@ -153,7 +173,7 @@ export default function ClipboardSettingsTab() {
               type="button"
               className="ns-btn ns-btn--small ns-btn--danger"
               disabled={unpinnedCount === 0}
-              onClick={() => void clearUnpinned()}
+              onClick={() => void confirmClear()}
             >
               Delete {unpinnedCount} unpinned {unpinnedCount === 1 ? 'clip' : 'clips'}
             </button>
@@ -257,7 +277,7 @@ export default function ClipboardSettingsTab() {
                     onAIValue={(v) => patchPreset(preset.id, { name: v })}
                   />
                   {!isRaw && (
-                    <button type="button" className="ns-btn ns-btn--small ns-btn--ghost ns-btn--danger" onClick={() => removePreset(preset.id)}>
+                    <button type="button" className="ns-btn ns-btn--small ns-btn--ghost ns-btn--danger" onClick={() => void confirmRemovePreset(preset)}>
                       Delete
                     </button>
                   )}

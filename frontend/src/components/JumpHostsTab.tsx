@@ -17,6 +17,7 @@ import DialogFooter from './DialogFooter';
 import SettingsSection from './settings/SettingsSection';
 import SettingsItem from './settings/SettingsItem';
 import ModalFrame from './ModalFrame';
+import { validatePort } from '../lib/inputValidation';
 export default function JumpHostsTab() {
   const [jumpHosts, setJumpHosts] = useState<JumpHost[]>([]);
   const [profiles, setProfiles] = useState<CredentialProfile[]>([]);
@@ -87,6 +88,11 @@ export default function JumpHostsTab() {
   const handleSave = async () => {
     if (!formData.name.trim() || !formData.host.trim() || !formData.profile_id) {
       setError('Name, host, and profile are required');
+      return;
+    }
+    const portError = validatePort(formData.port);
+    if (portError) {
+      setError(portError);
       return;
     }
 
@@ -274,7 +280,7 @@ export default function JumpHostsTab() {
 
       {/* Delete confirmation dialog */}
       {deleteConfirm && (
-        <ModalFrame id="jump-host-delete" resizable={false} className="jump-hosts-dialog" label="Delete jump host">
+        <ModalFrame id="jump-host-delete" onDismiss={handleDeleteCancel} dismissEnabled={!deleting} resizable={false} className="jump-hosts-dialog" label="Delete jump host">
           <h3>Delete Jump Host</h3>
           <p>
             Are you sure you want to delete <strong>{deleteConfirm.name}</strong>?

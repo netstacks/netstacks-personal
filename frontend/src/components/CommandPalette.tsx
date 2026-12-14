@@ -175,7 +175,11 @@ export default function CommandPalette({ isOpen, onClose, commands, onNavigate }
     }
     const ctrl = new AbortController()
     const t = setTimeout(() => {
-      void searchEntities(q, ctrl.signal).then(setHits).catch(() => setHits([]))
+      // Bundled-documentation hits ('doc') have no in-app viewer, so they
+      // would be dead rows (NS-APP-25) — leave them out.
+      void searchEntities(q, ctrl.signal)
+        .then((r) => setHits(r.filter((h) => h.type !== 'doc')))
+        .catch(() => setHits([]))
     }, 150)
     return () => {
       clearTimeout(t)
@@ -189,7 +193,16 @@ export default function CommandPalette({ isOpen, onClose, commands, onNavigate }
       setSearch('')
       setHits([])
       setSelectedIndex(0)
+      // Remember who had the keyboard so closing the palette gives it back
+      // (an editor, a list row) unless the command that ran moved focus itself.
+      const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setTimeout(() => inputRef.current?.focus(), 0)
+      return () => {
+        setTimeout(() => {
+          const active = document.activeElement
+          if ((!active || active === document.body) && opener?.isConnected) opener.focus({ preventScroll: true })
+        }, 0)
+      }
     }
   }, [isOpen])
 

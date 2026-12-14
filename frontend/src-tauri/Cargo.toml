@@ -1,6 +1,6 @@
 [package]
 name = "netstacks"
-version = "0.3.7"
+version = "0.3.9"
 description = "AI-powered SSH terminal for network engineers"
 authors = ["NetStacks <hello@netstacks.net>"]
 edition = "2021"
@@ -49,6 +49,12 @@ parking_lot = "0.12"
 # CSPRNG for generating the sidecar auth token (passed to the agent via env
 # on spawn — see the sidecar boot logic in src/main.rs).
 rand = "0.8"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Per-app trust of the local agent's certificate (see trust_local_cert_in_webviews).
+# Same versions wry already pulls in.
+webkit2gtk = "2.0"
+gio = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 # Mica is applied directly (not via the windowEffects config) because Tauri

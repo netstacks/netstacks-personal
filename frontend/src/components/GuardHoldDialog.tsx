@@ -33,7 +33,6 @@ export function GuardHoldDialog({ hold, onProceed, onCancel, error }: GuardHoldD
     isOpen: true,
     containerRef,
     onEscape: onCancel,
-    autoFocusSelector: '.btn-secondary',
   });
 
   return (
@@ -70,7 +69,7 @@ export function GuardHoldDialog({ hold, onProceed, onCancel, error }: GuardHoldD
         </div>
       )}
 
-      <DialogFooter primary={{ label: 'Send anyway', onClick: onProceed, danger: true }} onCancel={onCancel} />
+      <DialogFooter primary={{ label: 'Send anyway', onClick: onProceed, danger: true }} onCancel={onCancel} safeDefault />
     </ModalFrame>
   );
 }

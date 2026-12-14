@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { copyToClipboard } from '../lib/clipboard'
 import './BroadcastCommandDialog.css';
 import {
@@ -13,6 +13,10 @@ import AITabInput from './AITabInput';
 
 import { getErrorMessage } from '../api/errors'
 import { showToast } from './Toast';
+import { confirmDialog } from './ConfirmDialog';
+import { analyzeCommandSafety } from '../lib/commandSafetyEngine';
+import type { SafetyAnalysis } from '../types/commandSafety';
+import { formatShortcut, isMac } from '../hooks/useKeyboard';
 import DialogFooter from './DialogFooter';
 import Tooltip from './Tooltip';
 import ModalFrame from './ModalFrame';
@@ -115,9 +119,47 @@ function BroadcastCommandDialog({
 
   // Escape + backdrop click
 
+  // Guards the confirm step: executing is only set once the user confirmed.
+  const confirmingRef = useRef(false);
+
   // Execute command handler
   const handleExecute = useCallback(async () => {
-    if (!command.trim() || selectedSessionIds.length === 0 || isExecuting) return;
+    if (!command.trim() || selectedSessionIds.length === 0 || isExecuting || confirmingRef.current) return;
+
+    // Same safety analysis as the single terminal, per distinct CLI flavor;
+    // keep the worst finding.
+    const rank = { safe: 0, warn: 1, dangerous: 2, blocked: 3 } as const;
+    let worst: SafetyAnalysis | null = null;
+    for (const flavor of new Set(selectedSessions.map(s => s.cli_flavor))) {
+      const a = analyzeCommandSafety(command.trim(), { cliFlavor: flavor || 'auto' });
+      if (!worst || rank[a.level] > rank[worst.level]) worst = a;
+    }
+    const n = selectedSessionIds.length;
+    const risky = !!worst && worst.level !== 'safe';
+    confirmingRef.current = true;
+    let ok = false;
+    try {
+      ok = await confirmDialog({
+        title: `Send to ${n} session${n === 1 ? '' : 's'}?`,
+        body: (
+          <div>
+            <p>This runs on every selected device:</p>
+            <p><code>{command.trim()}</code></p>
+            {risky && worst && (
+              <ul>
+                {worst.warnings.map((w, i) => <li key={i}>{w.message}</li>)}
+              </ul>
+            )}
+          </div>
+        ),
+        confirmLabel: `Send to ${n} session${n === 1 ? '' : 's'}`,
+        destructive: worst?.level === 'dangerous' || worst?.level === 'blocked',
+      });
+    } finally {
+      confirmingRef.current = false;
+    }
+    if (!ok) return;
+
 
     setIsExecuting(true);
     setError(null);
@@ -140,7 +182,7 @@ function BroadcastCommandDialog({
     } finally {
       setIsExecuting(false);
     }
-  }, [command, selectedSessionIds, timeoutSecs, isExecuting]);
+  }, [command, selectedSessionIds, selectedSessions, timeoutSecs, isExecuting]);
 
   // Handle Cmd+Enter to execute
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -215,10 +257,10 @@ function BroadcastCommandDialog({
   if (!isOpen) return null;
 
   return (
-    <ModalFrame id="broadcast" onDismiss={onClose} className="broadcast-dialog" label="Broadcast Command">
+    <ModalFrame id="broadcast" onDismiss={onClose} dismissEnabled={!isExecuting} className="broadcast-dialog" label="Broadcast Command">
       <div className="broadcast-dialog-header">
         <h2>Broadcast Command to {selectedSessionIds.length} Session{selectedSessionIds.length === 1 ? '' : 's'}</h2>
-        <Tooltip label="Close"><button className="ns-btn ns-btn--ghost ns-icon-btn" onClick={onClose} aria-label="Close">
+        <Tooltip label="Close"><button className="ns-btn ns-btn--ghost ns-icon-btn" onClick={onClose} disabled={isExecuting} aria-label="Close">
           {Icons.close}
         </button></Tooltip>
       </div>
@@ -268,7 +310,7 @@ function BroadcastCommandDialog({
             }}
             onAIValue={(v) => setCommand(v)}
           />
-          <span className="broadcast-hint">Press Cmd+Enter to execute</span>
+          <span className="broadcast-hint">Press {formatShortcut(isMac() ? 'Cmd+Enter' : 'Ctrl+Enter')} to execute</span>
         </div>
 
         {/* Options row */}
@@ -352,6 +394,7 @@ function BroadcastCommandDialog({
       <DialogFooter
         primary={{ label: isExecuting ? 'Executing...' : 'Execute', onClick: handleExecute, disabled: isExecuting || !command.trim() }}
         onCancel={onClose}
+        cancelDisabled={isExecuting}
         leading={results && (
           <>
             <Tooltip label="Copy all outputs"><button className="ns-btn" onClick={handleCopyAll}>

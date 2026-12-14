@@ -15,6 +15,7 @@ vi.mock('../api/client', () => ({
 }))
 const showToast = vi.hoisted(() => vi.fn())
 vi.mock('./Toast', () => ({ showToast }))
+vi.mock('./ConfirmDialog', () => ({ confirmDialog: () => Promise.resolve(true) }))
 
 import SessionContextEditor from './SessionContextEditor'
 import { useCapabilitiesStore } from '../stores/capabilitiesStore'

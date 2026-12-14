@@ -25,6 +25,7 @@ import './SftpPanel.css';
 import { getErrorMessage } from '../api/errors'
 import Tooltip from './Tooltip';
 import ModalFrame from './ModalFrame';
+import { confirmDialog } from './ConfirmDialog';
 const FolderIcon = () => (
   <svg viewBox="0 0 16 16" fill="currentColor">
     <path d="M14.5 3H7.71l-.85-.85A.5.5 0 006.5 2h-5a.5.5 0 00-.5.5v11a.5.5 0 00.5.5h13a.5.5 0 00.5-.5v-10a.5.5 0 00-.5-.5z" />
@@ -180,6 +181,8 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
   // Tracks IDs cancelled mid-flight. Reads are synchronous, unlike `transfers`
   // state which is stale inside async closures captured before the cancel.
   const cancelledTransferIdsRef = useRef<Set<string>>(new Set());
+  // One AbortController per in-flight transfer so Cancel really aborts the request.
+  const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
 
   // File input for upload
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -211,7 +214,11 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
         setExpandedDirs({});
         setSelectedPath(null);
       } catch (err) {
-        setError(getErrorMessage(err, 'Failed to load directory'));
+        // The server's SFTP status often arrives doubled ("No such file: No such file").
+        const reason = getErrorMessage(err, 'Failed to load directory').replace(/^(.+): \1$/, '$1');
+        setError(`Cannot open ${path}: ${reason}`);
+        // The listing still shows the previous directory: keep the path bar honest.
+        setPathInputValue(rootPathRef.current);
       } finally {
         setRootLoading(false);
       }
@@ -343,7 +350,10 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
     };
 
     try {
-      const blob = await sftpDownload(sftpId, entry.path, undefined, handleProgress);
+      const ac = new AbortController();
+      abortControllersRef.current.set(transferId, ac);
+      const blob = await sftpDownload(sftpId, entry.path, ac.signal, handleProgress);
+      abortControllersRef.current.delete(transferId);
 
       if (cancelledTransferIdsRef.current.has(transferId)) {
         return;
@@ -359,6 +369,8 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
 
       downloadFile(blob, entry.name);
     } catch (err) {
+      abortControllersRef.current.delete(transferId);
+      if (cancelledTransferIdsRef.current.has(transferId)) return;
       setTransfers((prev) =>
         prev.map((t) =>
           t.id === transferId
@@ -390,8 +402,28 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
 
   // --- Upload ---
 
-  const handleUpload = async (files: FileList | null, targetPath: string) => {
-    if (!files || files.length === 0 || !sftpId) return;
+  const handleUpload = async (fileList: FileList | null, targetPath: string) => {
+    if (!fileList || fileList.length === 0 || !sftpId) return;
+
+    // Check the live listing and ask before replacing files that exist.
+    let files: File[] = Array.from({ length: fileList.length }, (_, i) => fileList[i]);
+    try {
+      const listing = await sftpLs(sftpId, targetPath);
+      const existing = new Set(listing.entries.map((e) => e.name));
+      const clashes = files.filter((f) => existing.has(f.name));
+      if (clashes.length > 0) {
+        const overwrite = await confirmDialog({
+          title: clashes.length === 1 ? 'Replace existing file?' : `Replace ${clashes.length} existing files?`,
+          body: `${clashes.map((f) => f.name).join(', ')} already exist${clashes.length === 1 ? 's' : ''} in ${targetPath}. Uploading will overwrite ${clashes.length === 1 ? 'it' : 'them'}.`,
+          confirmLabel: 'Overwrite',
+          destructive: true,
+        });
+        if (!overwrite) files = files.filter((f) => !existing.has(f.name));
+      }
+    } catch (err) {
+      console.warn('[SftpPanel] Could not check for existing files before upload:', err);
+    }
+    if (files.length === 0) return;
 
     setIsTransferMinimized(false);
 
@@ -451,7 +483,10 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
       try {
         // Hand the File itself to the request so the browser streams it off
         // disk instead of reading the whole thing into memory first (NS-FEAT-13).
-        await sftpUpload(sftpId, transfer.path, file, undefined, handleProgress);
+        const ac = new AbortController();
+        abortControllersRef.current.set(transfer.id, ac);
+        await sftpUpload(sftpId, transfer.path, file, ac.signal, handleProgress);
+        abortControllersRef.current.delete(transfer.id);
 
         if (cancelledTransferIdsRef.current.has(transfer.id)) {
           continue;
@@ -465,6 +500,8 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
           )
         );
       } catch (err) {
+        abortControllersRef.current.delete(transfer.id);
+        if (cancelledTransferIdsRef.current.has(transfer.id)) continue;
         setTransfers((prev) =>
           prev.map((t) =>
             t.id === transfer.id
@@ -709,6 +746,8 @@ const SftpPanel: React.FC<SftpPanelProps> = ({ onOpenFile }) => {
 
   const handleCancelTransfer = useCallback((id: string) => {
     cancelledTransferIdsRef.current.add(id);
+    abortControllersRef.current.get(id)?.abort();
+    abortControllersRef.current.delete(id);
     setTransfers((prev) =>
       prev.map((t) =>
         t.id === id && (t.status === 'active' || t.status === 'pending')

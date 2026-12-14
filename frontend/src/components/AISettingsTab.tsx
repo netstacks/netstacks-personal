@@ -1,3 +1,4 @@
+import { settingsFormAiError } from '../api/aiErrors';
 import AITabInput from './AITabInput'
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ANTHROPIC_MODELS, MODEL_PLACEHOLDER, SUGGESTED_MODEL } from '../lib/aiModelDefaults';
@@ -44,6 +45,7 @@ import { useTokenUsage, type AiProviderType as TokenProviderType } from '../cont
 import { toolRegistryFor, TOOL_CATEGORIES, type ToolCategory } from '../lib/agentTools';
 import { PERMISSION_MODES, PERMISSION_MODE_SETTING, type PermissionMode } from '../lib/aiModes';
 import McpServersSection from './McpServersSection';
+import { confirmDialog } from './ConfirmDialog';
 import SettingsSection from './settings/SettingsSection';
 import SettingRow from './settings/SettingRow';
 import SettingsItem from './settings/SettingsItem';
@@ -845,7 +847,7 @@ export default function AISettingsTab() {
     });
     setLiveModels(prev => ({ ...prev, [providerType]: res.models }));
     if (res.source === 'error') {
-      setModelsError(prev => ({ ...prev, [providerType]: res.error || 'Could not load models' }));
+      setModelsError(prev => ({ ...prev, [providerType]: settingsFormAiError(res.error || 'Could not load models') }));
     }
     setModelsLoading(prev => ({ ...prev, [providerType]: false }));
   }, [baseUrls, verifySSL, apiFormat]);
@@ -999,6 +1001,14 @@ export default function AISettingsTab() {
   };
 
   const handleDeleteKey = async (providerType: AiProviderType) => {
+    const label = PROVIDERS.find(p => p.type === providerType)?.name ?? 'this provider';
+    const ok = await confirmDialog({
+      title: 'Remove API key?',
+      body: `Remove the stored API key for ${label}? You will need to enter it again to use this provider.`,
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await deleteAiApiKey(providerType);
       setProviderStatus(prev => ({
@@ -1611,7 +1621,7 @@ export default function AISettingsTab() {
                         </div>
                         {modelsError[p.type] && (
                           <span className="form-hint model-fetch-error">
-                            {modelsError[p.type]} — you can still add a model manually above.
+                            {modelsError[p.type]}{modelsError[p.type].startsWith('No API key saved') ? '' : ' — you can still add a model manually above.'}
                           </span>
                         )}
                         <span className="form-hint">{getModelHint(p.type)}</span>

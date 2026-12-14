@@ -7,6 +7,7 @@ import {
   type GlobalSnippet,
 } from '../api/snippets';
 import AITabInput from './AITabInput';
+import { useOverlayDismiss } from '../hooks/useOverlayDismiss';
 import { confirmDialog } from './ConfirmDialog';
 import { showToast } from './Toast';
 
@@ -44,6 +45,9 @@ export default function SnippetsSettingsTab() {
     setNewName('');
     setNewCommand('');
   }, []);
+
+  // Escape cancels the inline "new snippet" form (same as its Cancel button).
+  useOverlayDismiss({ onDismiss: handleCancelCreate, enabled: isCreating, clickOutside: false });
 
   const handleSaveNew = useCallback(async () => {
     if (!newName.trim() || !newCommand.trim()) return;

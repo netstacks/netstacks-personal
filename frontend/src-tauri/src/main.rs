@@ -43,6 +43,7 @@ struct WindowMaterial(std::sync::atomic::AtomicBool);
 /// Returns path to the TLS cert fingerprint flag file in the agent data directory.
 /// Presence of this file (with matching content) means the cert is already in the
 /// OS trust store — skips the install prompt on subsequent launches.
+#[cfg(not(target_os = "linux"))]
 fn tls_cert_flag_path() -> std::path::PathBuf {
     const APP_ID: &str = "net.netstacks.Terminal";
     #[cfg(target_os = "macos")]
@@ -55,6 +56,7 @@ fn tls_cert_flag_path() -> std::path::PathBuf {
 }
 
 /// Cheap fingerprint: length + first 64 chars. Good enough for change detection.
+#[cfg(not(target_os = "linux"))]
 fn cert_fingerprint(pem: &str) -> String {
     let trimmed = pem.trim();
     let prefix = &trimmed[..trimmed.len().min(64)];
@@ -602,6 +604,10 @@ fn spawn_sidecar(app: &tauri::App) {
                             .and_then(|b| String::from_utf8(b).ok());
                         if let Some(pem) = pem_opt {
                             let app = app_handle.clone();
+                            // Linux: no trust-store install, no root prompt, no relaunch.
+                            #[cfg(target_os = "linux")]
+                            trust_local_cert_in_webviews(&app, pem);
+                            #[cfg(not(target_os = "linux"))]
                             tauri::async_runtime::spawn(async move {
                                 let fingerprint = cert_fingerprint(&pem);
                                 let flag = tls_cert_flag_path();
@@ -677,6 +683,51 @@ fn kill_sidecar(app: &tauri::AppHandle) {
 #[tauri::command]
 fn stop_sidecar(app: tauri::AppHandle) {
     kill_sidecar(&app);
+}
+
+/// Linux: trust the local agent's self-signed certificate inside this app only.
+///
+/// Installing it system-wide needs root and a distro-specific tool
+/// (`pkexec … update-ca-certificates` exists on Debian/Ubuntu, not on Fedora,
+/// Arch or NixOS, and not inside a Flatpak), and it made every TLS client on
+/// the machine trust the agent. WebKitGTK can instead be told that this exact
+/// certificate is acceptable for the loopback host. That is what the Flatpak's
+/// trust shim achieved; here it is the path for every Linux build.
+///
+/// The allowance lives on the WebContext, which all of the app's windows
+/// share, and is applied on the main thread before `sidecar-tls-ready` tells
+/// the frontend it may start calling the agent.
+#[cfg(target_os = "linux")]
+fn trust_local_cert_in_webviews(app: &tauri::AppHandle, pem: String) {
+    use webkit2gtk::{WebContextExt, WebViewExt};
+
+    let windows = app.webview_windows();
+    if windows.is_empty() {
+        eprintln!("[sidecar] no window yet to trust the agent certificate in");
+        app.emit("sidecar-tls-ready", ()).ok();
+        return;
+    }
+    for (_, window) in windows {
+        let pem = pem.clone();
+        let handle = app.clone();
+        let dispatched = window.with_webview(move |webview| {
+            match gio::TlsCertificate::from_pem(&pem) {
+                Ok(cert) => {
+                    if let Some(context) = webview.inner().context() {
+                        for host in ["127.0.0.1", "localhost"] {
+                            context.allow_tls_certificate_for_host(&cert, host);
+                        }
+                    }
+                }
+                Err(e) => eprintln!("[sidecar] agent certificate is not valid PEM: {}", e),
+            }
+            handle.emit("sidecar-tls-ready", ()).ok();
+        });
+        if let Err(e) = dispatched {
+            eprintln!("[sidecar] could not reach the webview to trust the agent certificate: {}", e);
+            app.emit("sidecar-tls-ready", ()).ok();
+        }
+    }
 }
 
 /// Relaunch the app (after an update, a mode switch or a trust-store change).

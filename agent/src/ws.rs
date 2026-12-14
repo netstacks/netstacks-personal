@@ -601,7 +601,8 @@ async fn run_ssh_terminal(
         Err(e) => {
             tracing::error!("Failed to create SSH session: {}", e);
             let msg = ServerMessage::Error {
-                data: format!("SSH connection failed: {}", e),
+                // The error already names its own category (connection / auth / key).
+                data: e.to_string(),
             };
             let _ = ws_tx
                 .send(Message::Text(serde_json::to_string(&msg)
@@ -2388,10 +2389,12 @@ async fn handle_task_progress(socket: WebSocket, app_state: Arc<AppState>) {
 
     // Send current task list on connect (so client has initial state)
     if let Ok(tasks) = app_state.task_store.list_tasks(None, 50, 0).await {
+        let (running_count, queued_count) = app_state.task_registry.running_and_queued().await;
         let init_msg = serde_json::json!({
             "type": "init",
             "tasks": tasks,
-            "running_count": app_state.task_registry.running_count().await,
+            "running_count": running_count,
+            "queued_count": queued_count,
             "max_concurrent": app_state.task_registry.max_concurrent(),
         });
         if let Ok(json) = serde_json::to_string(&init_msg) {

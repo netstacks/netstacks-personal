@@ -149,10 +149,13 @@ export function ConfirmDialogHost() {
       {destructive && (
         <p className="confirm-dialog-warning">{DESTRUCTIVE_HINT}</p>
       )}
-      {/* Keyed per confirm so the confirm button takes focus for each queued one. */}
+      {/* Keyed per confirm so focus is placed afresh for each queued one: on the
+          confirm button, or on Cancel when the action destroys something, so a
+          reflexive Enter never deletes or discards. */}
       <DialogFooter
         key={pending.id}
-        primary={{ label: confirmLabel, onClick: handleConfirm, danger: destructive, autoFocus: true }}
+        primary={{ label: confirmLabel, onClick: handleConfirm, danger: destructive, autoFocus: !destructive }}
+        safeDefault={destructive}
         onCancel={handleCancel}
         cancelLabel={cancelLabel}
         inline

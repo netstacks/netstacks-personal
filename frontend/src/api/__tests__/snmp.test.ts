@@ -10,7 +10,7 @@ vi.mock('../client', () => ({
   getCurrentMode: () => 'standalone',
 }))
 
-import { snmpTryInterfaceStats } from '../snmp'
+import { snmpTryInterfaceStats, formatSnmpValue } from '../snmp'
 
 describe('snmpTryInterfaceStats', () => {
   beforeEach(() => {
@@ -49,5 +49,34 @@ describe('snmpTryInterfaceStats', () => {
 
     await expect(snmpTryInterfaceStats({ host: '10.0.0.1', profileId: 'p1', interfaceName: 'Gi0/1' }))
       .rejects.toThrow('No SNMP communities in vault')
+  })
+})
+
+describe('formatSnmpValue', () => {
+  it('renders unit variants as their type name', () => {
+    expect(formatSnmpValue({ type: 'Null' })).toBe('Null')
+    expect(formatSnmpValue({ type: 'NoSuchObject' })).toBe('NoSuchObject')
+    expect(formatSnmpValue({ type: 'NoSuchInstance' })).toBe('NoSuchInstance')
+    expect(formatSnmpValue({ type: 'EndOfMibView' })).toBe('EndOfMibView')
+  })
+
+  it('renders scalar variants from their value', () => {
+    expect(formatSnmpValue({ type: 'Integer', value: 42 })).toBe('42')
+    expect(formatSnmpValue({ type: 'Boolean', value: false })).toBe('false')
+    expect(formatSnmpValue({ type: 'IpAddress', value: '10.0.0.1' })).toBe('10.0.0.1')
+    expect(formatSnmpValue({ type: 'TimeTicks', value: 12345 })).toBe('12345')
+  })
+
+  it('renders OCTET STRING bytes as text when all printable', () => {
+    const bytes = Array.from('Cisco IOS', (c) => c.charCodeAt(0))
+    expect(formatSnmpValue({ type: 'OctetString', value: bytes })).toBe('Cisco IOS')
+  })
+
+  it('renders non-printable OCTET STRING bytes as colon-separated hex', () => {
+    expect(formatSnmpValue({ type: 'OctetString', value: [0x00, 0x1a, 0xff, 0x0a] })).toBe('00:1a:ff:0a')
+  })
+
+  it('accepts a bare byte array', () => {
+    expect(formatSnmpValue([0x41, 0x42])).toBe('AB')
   })
 })

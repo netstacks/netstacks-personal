@@ -92,8 +92,6 @@ export interface UpdateCredentialProfile {
 export interface ProfileCredential {
   password?: string;
   key_passphrase?: string;
-  jump_password?: string;
-  jump_key_passphrase?: string;
   /** SNMP community strings for this profile (e.g., ["public", "private"]) */
   snmp_communities?: string[];
 }

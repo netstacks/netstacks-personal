@@ -558,6 +558,8 @@ export interface AddNeighborDeviceRequest {
   y?: number;
   profile_id?: string;
   snmp_profile_id?: string;
+  /** Link to an existing session (keeps the saved device tied to it) */
+  session_id?: string;
 }
 
 // Add a neighbor device (discovered via CDP/LLDP, not directly connected session)
@@ -722,6 +724,7 @@ export async function saveTemporaryTopology(
       y: device.y,
       profile_id: device.profileId,
       snmp_profile_id: device.snmpProfileId,
+      session_id: device.sessionId,
     });
     deviceIdMap.set(device.id, result.id);
 

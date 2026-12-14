@@ -4,6 +4,7 @@ import {
   deleteProfile,
   type CredentialProfile,
 } from '../api/profiles';
+import { listSessions } from '../api/sessions';
 import ProfileEditorDialog from './ProfileEditorDialog';
 import './ProfilesTab.css';
 
@@ -16,6 +17,8 @@ export default function ProfilesTab() {
   const [profiles, setProfiles] = useState<CredentialProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Sessions per profile id; null until (or if never) loaded.
+  const [sessionCounts, setSessionCounts] = useState<Record<string, number> | null>(null);
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -37,6 +40,16 @@ export default function ProfilesTab() {
       const data = await listProfiles();
       setProfiles(data);
       setError(null);
+      // Usage counts are a nicety: a failure here must not hide the profiles.
+      listSessions()
+        .then(sessions => {
+          const counts: Record<string, number> = {};
+          for (const sess of sessions) {
+            if (sess.profile_id) counts[sess.profile_id] = (counts[sess.profile_id] ?? 0) + 1;
+          }
+          setSessionCounts(counts);
+        })
+        .catch(() => setSessionCounts(null));
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to load profiles'));
     } finally {
@@ -143,7 +156,10 @@ export default function ProfilesTab() {
                 meta={
                   <>
                     <span>{profile.username} · port {profile.port}</span>
-                    <span>0 sessions</span>
+                    {sessionCounts && (() => {
+                      const n = sessionCounts[profile.id] ?? 0;
+                      return <span>{n} {n === 1 ? 'session' : 'sessions'}</span>;
+                    })()}
                   </>
                 }
                 actions={
@@ -171,7 +187,7 @@ export default function ProfilesTab() {
 
       {/* Delete Confirmation Dialog */}
       {deleteConfirm && (
-        <ModalFrame id="profile-delete" resizable={false} className="delete-confirm-dialog" label="Delete profile">
+        <ModalFrame id="profile-delete" onDismiss={handleDeleteCancel} dismissEnabled={!deleting} resizable={false} className="delete-confirm-dialog" label="Delete profile">
           <h3>Delete Profile</h3>
           <p>
             Are you sure you want to delete <strong>{deleteConfirm.name}</strong>?

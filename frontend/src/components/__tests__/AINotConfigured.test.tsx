@@ -55,6 +55,7 @@ const agent = vi.hoisted(() => ({
   pendingCommands: [],
   approveCommands: () => {},
   rejectCommands: () => {},
+  decideCommands: () => {},
 }));
 vi.mock('../../hooks/useAIAgent', () => ({ useAIAgent: () => agent }));
 

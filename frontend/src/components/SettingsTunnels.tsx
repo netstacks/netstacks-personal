@@ -276,8 +276,8 @@ export default function SettingsTunnels() {
         showToast(`Starting ${tunnel.name}`, 'success')
       }
       fetchTunnels()
-    } catch {
-      showToast('Failed to toggle tunnel', 'error')
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to toggle tunnel'), 'error')
     }
   }
 

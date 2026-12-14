@@ -280,6 +280,7 @@ export default function PromptsSettingsTab() {
       void useQuickPromptsStore.getState().refresh();
     } catch (err) {
       console.error('Failed to delete prompt:', err);
+      showToast(getErrorMessage(err, 'Failed to delete prompt'), 'error');
     }
   }, [prompts]);
 
@@ -292,6 +293,7 @@ export default function PromptsSettingsTab() {
       void useQuickPromptsStore.getState().refresh();
     } catch (err) {
       console.error('Failed to toggle favorite:', err);
+      showToast(getErrorMessage(err, 'Failed to update favorite'), 'error');
     }
   }, []);
 
@@ -534,7 +536,7 @@ function PromptEditor({
   };
 
   return (
-    <ModalFrame id="prompt-editor" className="prompt-editor" label="Prompt editor">
+    <ModalFrame id="prompt-editor" onDismiss={onClose} className="prompt-editor" label="Prompt editor">
       <div className="prompt-editor-header">{title}</div>
       <div className="prompt-editor-body">
         {mode !== 'system' && (

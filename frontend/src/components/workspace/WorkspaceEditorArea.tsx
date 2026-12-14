@@ -21,6 +21,8 @@ interface WorkspaceEditorAreaProps {
   gitOps: GitOps | null
   onSetActiveTab: (id: string) => void
   onCloseTab: (id: string) => void
+  /** Bulk close with a single unsaved-changes prompt. */
+  onCloseTabs?: (ids: string[]) => void
   onMarkModified: (id: string, modified: boolean) => void
   onRunFile: (filePath: string) => void
   onCollapse?: () => void
@@ -36,6 +38,7 @@ export default function WorkspaceEditorArea({
   gitOps,
   onSetActiveTab,
   onCloseTab,
+  onCloseTabs,
   onMarkModified,
   onRunFile,
   onCollapse,
@@ -43,6 +46,11 @@ export default function WorkspaceEditorArea({
 }: WorkspaceEditorAreaProps) {
   const [previewTabs, setPreviewTabs] = useState<Set<string>>(new Set())
   const [tabContextMenu, setTabContextMenu] = useState<{ position: { x: number; y: number }; items: MenuItem[] } | null>(null)
+
+  const closeMany = useCallback((ids: string[]) => {
+    if (onCloseTabs) onCloseTabs(ids)
+    else ids.forEach(onCloseTab)
+  }, [onCloseTabs, onCloseTab])
 
   const handleTabContextMenu = useCallback((e: React.MouseEvent, tab: InnerTab) => {
     e.preventDefault()
@@ -95,16 +103,16 @@ export default function WorkspaceEditorArea({
     items.push({
       id: 'close-others',
       label: 'Close Others',
-      action: () => innerTabs.filter(t => t.id !== tab.id).forEach(t => onCloseTab(t.id)),
+      action: () => closeMany(innerTabs.filter(t => t.id !== tab.id).map(t => t.id)),
     })
     items.push({
       id: 'close-all',
       label: 'Close All',
-      action: () => innerTabs.forEach(t => onCloseTab(t.id)),
+      action: () => closeMany(innerTabs.map(t => t.id)),
     })
 
     setTabContextMenu({ position: { x: e.clientX, y: e.clientY }, items })
-  }, [previewTabs, innerTabs, onCloseTab, onRunFile])
+  }, [previewTabs, innerTabs, onCloseTab, closeMany, onRunFile])
 
   if (innerTabs.length === 0) {
     return (
@@ -122,27 +130,9 @@ export default function WorkspaceEditorArea({
   const renderTabContent = (tab: InnerTab) => {
     switch (tab.type) {
       case 'code-editor':
-        if (previewTabs.has(tab.id) && tab.filePath) {
-          return (
-            <WorkspaceMarkdownPreview
-              key={`preview-${tab.id}`}
-              filePath={tab.filePath}
-              fileOps={fileOps}
-            />
-          )
-        }
-        return (
-          <WorkspaceCodeEditor
-            key={tab.id}
-            filePath={tab.filePath!}
-            workspaceRoot={workspaceRoot}
-            fileOps={fileOps}
-            isModified={tab.isModified || false}
-            onModifiedChange={(modified) => onMarkModified(tab.id, modified)}
-            onRunFile={onRunFile}
-            isActive={isActive}
-          />
-        )
+        // Code editors are rendered for every tab (see render below) so the
+        // buffer survives tab switches; the preview toggle only hides one.
+        return null
       case 'browser':
         return (
           <WorkspaceBrowser
@@ -185,12 +175,20 @@ export default function WorkspaceEditorArea({
   return (
     <>
       <div className="workspace-inner-tab-bar" onDoubleClick={onCollapse}>
-        <div className="workspace-inner-tab-list">
+        <div className="workspace-inner-tab-list" role="tablist">
           {innerTabs.map(tab => (
             <div
               key={tab.id}
               className={`workspace-inner-tab ${tab.id === activeTab.id ? 'active' : ''}`}
+              role="tab"
+              tabIndex={0}
+              aria-selected={tab.id === activeTab.id}
               onClick={() => onSetActiveTab(tab.id)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSetActiveTab(tab.id) }
+                else if (e.key === 'Delete') { e.preventDefault(); onCloseTab(tab.id) }
+              }}
               onContextMenu={(e) => handleTabContextMenu(e, tab)}
             >
               {tab.isModified && <span className="workspace-inner-tab-modified" />}
@@ -226,7 +224,35 @@ export default function WorkspaceEditorArea({
         )}
       </div>
       <div className="workspace-inner-tab-content">
-        {renderTabContent(activeTab)}
+        {/* NS-APP-27: every code editor stays mounted (hidden when inactive)
+            so unsaved edits, undo history and the modified dot survive
+            switching inner tabs. */}
+        {innerTabs.filter(t => t.type === 'code-editor').map(tab => {
+          const visible = tab.id === activeTab.id
+          const preview = previewTabs.has(tab.id) && !!tab.filePath
+          return (
+            <div
+              key={tab.id}
+              style={visible ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, height: '100%' } : { display: 'none' }}
+            >
+              <div style={{ display: preview ? 'none' : 'flex', flexDirection: 'column', flex: 1, minHeight: 0, height: '100%' }}>
+                <WorkspaceCodeEditor
+                  filePath={tab.filePath!}
+                  workspaceRoot={workspaceRoot}
+                  fileOps={fileOps}
+                  isModified={tab.isModified || false}
+                  onModifiedChange={(modified) => onMarkModified(tab.id, modified)}
+                  onRunFile={onRunFile}
+                  isActive={isActive && visible && !preview}
+                />
+              </div>
+              {preview && (
+                <WorkspaceMarkdownPreview filePath={tab.filePath!} fileOps={fileOps} />
+              )}
+            </div>
+          )
+        })}
+        {activeTab.type !== 'code-editor' && renderTabContent(activeTab)}
       </div>
       <ContextMenu
         position={tabContextMenu?.position ?? null}

@@ -12,6 +12,7 @@ import {
 import { confirmDialog } from './ConfirmDialog'
 import { useSubmitting } from '../hooks/useSubmitting'
 import { PasswordInput } from './PasswordInput'
+import { getErrorMessage } from '../api/errors'
 
 import DialogFooter from './DialogFooter'
 import SettingsSection from './settings/SettingsSection'
@@ -72,8 +73,8 @@ export default function VaultSettings() {
     setError(null)
     setSuccess(null)
 
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters')
+    if (newPassword.length < 12) {
+      setError('Password must be at least 12 characters')
       return
     }
 
@@ -90,7 +91,7 @@ export default function VaultSettings() {
         setConfirmPassword('')
         await fetchStatus()
       } catch (err) {
-        setError('Failed to set master password')
+        setError(getErrorMessage(err, 'Failed to set master password'))
       }
     })
   }
@@ -112,7 +113,8 @@ export default function VaultSettings() {
         setUnlockPassword('')
         await fetchStatus()
       } catch (err) {
-        setError('Incorrect password')
+        const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code
+        setError(code === 'INVALID_PASSWORD' ? 'Incorrect password' : getErrorMessage(err, 'Failed to unlock vault'))
       }
     })
   }
@@ -127,7 +129,7 @@ export default function VaultSettings() {
         setSuccess('Vault locked successfully')
         await fetchStatus()
       } catch (err) {
-        setError('Failed to lock vault')
+        setError(getErrorMessage(err, 'Failed to lock vault'))
       }
     })
   }
@@ -137,8 +139,8 @@ export default function VaultSettings() {
     setError(null)
     setSuccess(null)
 
-    if (changeNewPassword.length < 8) {
-      setError('New password must be at least 8 characters')
+    if (changeNewPassword.length < 12) {
+      setError('New password must be at least 12 characters')
       return
     }
     if (changeNewPassword !== changeConfirmPassword) {
@@ -295,7 +297,7 @@ export default function VaultSettings() {
                 id="new-password"
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                placeholder="Enter master password (min 8 characters)"
+                placeholder="Enter master password (min 12 characters)"
                 autoComplete="new-password"
               />
             </div>
@@ -384,7 +386,7 @@ export default function VaultSettings() {
                     id="change-new-password"
                     value={changeNewPassword}
                     onChange={e => setChangeNewPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder="At least 12 characters"
                     autoComplete="new-password"
                     disabled={submitting}
                   />

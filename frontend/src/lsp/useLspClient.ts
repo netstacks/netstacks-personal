@@ -130,8 +130,13 @@ export function useLspClient(args: UseLspClientArgs) {
         } else {
           params.set('scratch', '1');
         }
-        const port = getSidecarPort() || 8080;
-        url = `wss://127.0.0.1:${port}/lsp/ws/${encodeURIComponent(plugin.id)}?${params}`;
+        // Same origin as the active client (remote-agent windows have no
+        // sidecar port); fall back to the local sidecar when there is none.
+        const base = client.baseUrl;
+        const origin = base
+          ? (base.startsWith('http') ? base : `https://${base}`).replace(/^https?:/, 'wss:').replace(/\/+$/, '')
+          : `wss://127.0.0.1:${getSidecarPort() || 8080}`;
+        url = `${origin}/lsp/ws/${encodeURIComponent(plugin.id)}?${params}`;
       }
       const ws = new WebSocket(url);
       wsRef.current = ws;
@@ -455,7 +460,7 @@ function makeUnavailablePlugin(language: string): LspPluginListItem {
     defaultEnabled: false,
     unavailableInEnterprise: true,
     source: 'built-in',
-    installation: { kind: 'system-path', defaultCommand: '' },
+    installation: { kind: 'system-path', default_command: '' },
     runtime: { command: '', args: [] },
     installStatus: 'unavailable',
   };

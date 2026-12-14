@@ -15,6 +15,9 @@ import {
 import ContextMenu from './ContextMenu';
 import { useContextMenu } from '../hooks/useContextMenu';
 import SearchField from './SearchField';
+import { showToast } from './Toast';
+import { confirmDialog } from './ConfirmDialog';
+import { getErrorMessage } from '../api/errors';
 import './GroupsPanel.css';
 import { useBinding } from '../hooks/useKeyboard'
 import Tooltip from './Tooltip';
@@ -85,12 +88,21 @@ export default function GroupsPanel(props: GroupsPanelProps) {
     });
   }, [groups, filter, getTabTitle]);
 
-  const handleDelete = useCallback(async (id: string) => {
+  const handleDelete = useCallback(async (group: Group) => {
+    const id = group.id;
+    const ok = await confirmDialog({
+      title: 'Delete group?',
+      body: `Delete the group "${group.name}"? Its tabs are not closed, but the saved group is removed.`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await deleteGroup(id);
       setGroups((prev) => prev.filter((g) => g.id !== id));
     } catch (err) {
       console.error('Failed to delete group:', err);
+      showToast(getErrorMessage(err, 'Failed to delete group'), 'error');
     }
   }, []);
 
@@ -105,6 +117,7 @@ export default function GroupsPanel(props: GroupsPanelProps) {
         setGroups((prev) => prev.map((g) => (g.id === group.id ? updated : g)));
       } catch (err) {
         console.error('Failed to rename group:', err);
+        showToast(getErrorMessage(err, 'Failed to rename group'), 'error');
       }
     },
     [renameValue]
@@ -123,7 +136,7 @@ export default function GroupsPanel(props: GroupsPanelProps) {
         },
         { id: 'discover', label: 'Run topology discovery', action: () => onDiscoverTopology(group) },
         { id: 'div-1', label: '', divider: true, action: () => {} },
-        { id: 'delete', label: 'Delete group', action: () => handleDelete(group.id) },
+        { id: 'delete', label: 'Delete group', action: () => handleDelete(group) },
       ]);
     },
     [contextMenu, onDiscoverTopology, handleDelete]

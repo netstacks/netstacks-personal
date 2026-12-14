@@ -33,6 +33,11 @@ interface UseNextStepSuggestionsReturn {
   setSuggestionCallback: (callback: (command: string) => void) => void;
 }
 
+// When the agent says no AI provider is configured, stop asking for a while
+// instead of sending (and failing) one request per command typed.
+const NOT_CONFIGURED_BACKOFF_MS = 60_000;
+let notConfiguredUntil = 0;
+
 export function useNextStepSuggestions({
   enabled = true,
   maxSuggestions = 3,
@@ -75,6 +80,8 @@ export function useNextStepSuggestions({
 
     // Don't generate suggestions for empty commands
     if (!lastCommand.trim()) return;
+
+    if (Date.now() < notConfiguredUntil) return;
 
     const generation = ++generationRef.current;
     cancelPending();
@@ -140,7 +147,9 @@ Categories:
       } catch (error) {
         if (!isCurrent()) return;
         // Silently fail for AI not configured - user hasn't set up AI
-        if (!(error instanceof AiNotConfiguredError)) {
+        if (error instanceof AiNotConfiguredError) {
+          notConfiguredUntil = Date.now() + NOT_CONFIGURED_BACKOFF_MS;
+        } else {
           console.error('[NextStepSuggestions] Failed to generate:', error);
         }
         setSuggestions([]);

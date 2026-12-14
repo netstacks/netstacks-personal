@@ -24,7 +24,7 @@ import {
   getStatusColor,
   formatRelativeTime,
 } from '../lib/enrichmentHelpers';
-import { snmpTryInterfaceStats, snmpTryCommunities, snmpGet, snmpWalk, type SnmpInterfaceStatsResponse } from '../api/snmp';
+import { snmpTryInterfaceStats, snmpTryCommunities, snmpGet, snmpWalk, formatSnmpValue, type SnmpInterfaceStatsResponse } from '../api/snmp';
 import { parseSysDescr } from '../lib/sysDescrParser';
 import { useEnrichment } from '../hooks/useEnrichment';
 import { getCurrentMode } from '../api/client';
@@ -564,13 +564,7 @@ export default function DeviceDetailTab({
         for (const entry of sysResult.values) {
           const label = oidLabels[entry.oid];
           if (!label) continue;
-          const v = entry.value as { type?: string; value?: unknown } | string | number;
-          let strVal: string;
-          if (typeof v === 'object' && v !== null && 'value' in v) {
-            strVal = String(v.value);
-          } else {
-            strVal = String(v);
-          }
+          let strVal = formatSnmpValue(entry.value);
           // Format sysUpTime (hundredths of seconds) to human-readable
           if (entry.oid === '1.3.6.1.2.1.1.3.0') {
             const ticks = parseInt(strVal, 10);

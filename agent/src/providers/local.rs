@@ -3854,12 +3854,21 @@ impl DataProvider for LocalDataProvider {
     // === Clipboard History ===
 
     async fn list_clips(&self, limit: i64) -> Result<Vec<Clip>, ProviderError> {
-        let rows: Vec<ClipRow> =
-            sqlx::query_as("SELECT * FROM clips ORDER BY created_at DESC, rowid DESC LIMIT ?")
-                .bind(limit.max(1))
-                .fetch_all(&self.pool)
-                .await
-                .map_err(|e| ProviderError::Database(e.to_string()))?;
+        // Every pinned clip, plus the newest `limit` unpinned ones: retention
+        // only caps unpinned rows, so a single LIMIT must not evict pinned clips.
+        let rows: Vec<ClipRow> = sqlx::query_as(
+            r#"
+            SELECT * FROM clips
+            WHERE pinned = 1 OR id IN (
+                SELECT id FROM clips WHERE pinned = 0 ORDER BY created_at DESC, rowid DESC LIMIT ?
+            )
+            ORDER BY created_at DESC, rowid DESC
+            "#,
+        )
+        .bind(limit.max(1))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| ProviderError::Database(e.to_string()))?;
         rows.into_iter().map(|r| r.into_clip()).collect()
     }
 
@@ -6691,6 +6700,10 @@ impl DataProvider for LocalDataProvider {
         let mut set_clauses = vec!["updated_at = ?"];
         let mut params: Vec<Option<String>> = vec![Some(now.clone())];
 
+        if let Some(name) = details.name.as_ref().filter(|n| !n.trim().is_empty()) {
+            set_clauses.push("name = ?");
+            params.push(Some(name.clone()));
+        }
         if details.device_type.is_some() {
             set_clauses.push("device_type = ?");
             params.push(details.device_type.clone());
@@ -7306,10 +7319,13 @@ impl DataProvider for LocalDataProvider {
         }
         if let Some(auth_flow) = &req.auth_flow {
             set_clauses.push("auth_flow = ?");
-            let json = serde_json::to_string(auth_flow).map_err(|e| {
-                ProviderError::Database(format!("Failed to serialize auth_flow: {}", e))
-            })?;
-            params.push(Some(json));
+            let json = match auth_flow {
+                Some(flow) => Some(serde_json::to_string(flow).map_err(|e| {
+                    ProviderError::Database(format!("Failed to serialize auth_flow: {}", e))
+                })?),
+                None => None, // explicit null clears the column
+            };
+            params.push(json);
         }
         if let Some(default_headers) = &req.default_headers {
             set_clauses.push("default_headers = ?");
@@ -7772,7 +7788,7 @@ impl DataProvider for LocalDataProvider {
         }
         if let Some(description) = &req.description {
             set_clauses.push("description = ?");
-            params.push(Some(description.clone()));
+            params.push(description.clone()); // Some(None) clears the column
         }
         if let Some(system_prompt) = &req.system_prompt {
             set_clauses.push("system_prompt = ?");
@@ -7780,15 +7796,15 @@ impl DataProvider for LocalDataProvider {
         }
         if let Some(provider) = &req.provider {
             set_clauses.push("provider = ?");
-            params.push(Some(provider.clone()));
+            params.push(provider.clone());
         }
         if let Some(model) = &req.model {
             set_clauses.push("model = ?");
-            params.push(Some(model.clone()));
+            params.push(model.clone());
         }
         if let Some(temperature) = req.temperature {
             set_clauses.push("temperature = ?");
-            params.push(Some(temperature.to_string()));
+            params.push(temperature.map(|t| t.to_string()));
         }
         if let Some(max_iterations) = req.max_iterations {
             set_clauses.push("max_iterations = ?");
@@ -9053,6 +9069,26 @@ pub(crate) mod tests {
         ));
         assert_eq!(clip_line_count(""), 0);
         assert_eq!(clip_line_count("x\ny\n"), 2);
+    }
+
+    #[tokio::test]
+    async fn list_clips_never_drops_pinned_rows() {
+        let provider = setup_provider().await;
+        let new = |text: &str, pinned: bool| NewClip {
+            text: text.to_string(),
+            provenance: serde_json::json!({"source": "app-copy"}),
+            line_ending: "lf".to_string(),
+            pinned,
+            retain_max: Some(500),
+            retain_hours: Some(24),
+        };
+        provider.create_clip(new("old pinned", true), false).await.unwrap();
+        for t in ["u1", "u2", "u3"] {
+            provider.create_clip(new(t, false), false).await.unwrap();
+        }
+        let clips = provider.list_clips(2).await.unwrap();
+        let texts: Vec<&str> = clips.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(texts, vec!["u3", "u2", "old pinned"]);
     }
 
     #[tokio::test]
@@ -10667,6 +10703,8 @@ pub(crate) mod tests {
 /// Shallow-merge an annotation `element_data` patch over the stored value.
 ///
 /// Top-level keys in `patch` win; keys absent from `patch` are preserved.
+/// An explicit JSON `null` value removes that key (the only way to drop an
+/// optional field such as `label`; NS-API-35).
 /// Nested objects are replaced wholesale (a `position` patch carries both
 /// `x` and `y`), which matches what every caller sends. If either side is
 /// not a JSON object the patch is returned unchanged.
@@ -10683,7 +10721,11 @@ pub fn merge_annotation_element_data(
         return patch.clone();
     };
     for (k, v) in overlay {
-        base.insert(k.clone(), v.clone());
+        if v.is_null() {
+            base.remove(k);
+        } else {
+            base.insert(k.clone(), v.clone());
+        }
     }
     serde_json::Value::Object(base)
 }
@@ -10702,6 +10744,13 @@ mod annotation_merge_tests {
         assert_eq!(merged["position"], json!({"x": 10, "y": 20}));
         assert_eq!(merged["size"], json!({"width": 100, "height": 50}));
         assert_eq!(merged["content"], json!("hi"));
+    }
+
+    #[test]
+    fn null_patch_value_removes_key() {
+        let existing = r#"{"position":{"x":1,"y":2},"label":"core"}"#;
+        let merged = merge_annotation_element_data(existing, &json!({"label": null}));
+        assert_eq!(merged, json!({"position": {"x": 1, "y": 2}}));
     }
 
     #[test]

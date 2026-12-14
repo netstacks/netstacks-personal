@@ -32,6 +32,8 @@ export default function HostKeyPromptModal() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  // Prompts waiting in the queue (this one included); they are answered oldest-first.
+  const [pendingCount, setPendingCount] = useState(0);
   const { isEnterprise } = useMode();
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
   const lastPromptIdRef = useRef<string | null>(null);
@@ -53,6 +55,7 @@ export default function HostKeyPromptModal() {
         const prompts = await listHostKeyPrompts();
         if (cancelled) return;
         const next = prompts[0] ?? null;
+        setPendingCount(prompts.length);
         // Only swap state when the active prompt actually changes — avoids
         // re-render churn from the 750 ms poll.
         const nextId = next?.id ?? null;
@@ -126,6 +129,7 @@ export default function HostKeyPromptModal() {
           {prompt.is_changed_key
             ? '⚠ SSH host key has CHANGED'
             : '🔑 Confirm SSH host key'}
+          {pendingCount > 1 && <span className="form-hint" data-testid="host-key-queue"> (1 of {pendingCount})</span>}
         </h2>
       </div>
 

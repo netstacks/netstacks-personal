@@ -32,7 +32,6 @@ export function CommandWarningDialog({
     isOpen: true,
     containerRef,
     onEscape: onCancel,
-    autoFocusSelector: '.btn-secondary', // Cancel button
   });
 
   return (
@@ -81,6 +80,7 @@ export function CommandWarningDialog({
           danger: analysis.level === 'dangerous',
         }}
         onCancel={onCancel}
+        safeDefault
       />
     </ModalFrame>
   );

@@ -270,6 +270,7 @@ const ScriptEditor = forwardRef<ScriptEditorHandle, ScriptEditorProps>(function 
       }
 
       setSaveStatus('saved');
+      window.dispatchEvent(new Event('scripts-changed'));
       // AUDIT FIX (EXEC-014): backend revokes approval when an AI script's
       // content changes. Mirror that locally so the UI reflects state
       // without a refetch.

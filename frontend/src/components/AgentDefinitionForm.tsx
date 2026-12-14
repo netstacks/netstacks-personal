@@ -84,11 +84,11 @@ export function AgentDefinitionForm({ definition, onSave, onCancel, isSaving }: 
     if (isEdit) {
       const req: UpdateAgentDefinitionRequest = {
         name: name.trim(),
-        description: description.trim() || undefined,
+        description: description.trim() || null,
         system_prompt: systemPrompt.trim(),
-        provider: provider.trim() || undefined,
-        model: model.trim() || undefined,
-        temperature: tempVal,
+        provider: provider.trim() || null,
+        model: model.trim() || null,
+        temperature: tempVal ?? null,
         max_iterations: maxIterations,
         max_tokens: maxTokens,
         enabled,

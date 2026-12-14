@@ -138,6 +138,7 @@ const AIInlinePopup = ({
     pendingCommands,
     approveCommands,
     rejectCommands,
+    decideCommands,
   } = useAIAgent({
     provider: selectedProvider || undefined,
     model: selectedModel,
@@ -412,7 +413,7 @@ const AIInlinePopup = ({
           }
           return null
         })}
-        <AIApprovalCard pending={pendingCommands} onApprove={approveCommands} onReject={rejectCommands} />
+        <AIApprovalCard pending={pendingCommands} onApprove={approveCommands} onReject={rejectCommands} onDecide={decideCommands} />
         {isLoading && !liveActivity && (
           <div className="ai-popup-message ai-popup-message-assistant">
             <div className="ai-inline-popup-loading">

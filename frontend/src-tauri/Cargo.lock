@@ -2349,9 +2349,10 @@ dependencies = [
 
 [[package]]
 name = "netstacks"
-version = "0.3.7"
+version = "0.3.9"
 dependencies = [
  "base64 0.22.1",
+ "gio",
  "parking_lot",
  "pulldown-cmark",
  "rand 0.8.5",
@@ -2370,6 +2371,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tokio",
+ "webkit2gtk",
  "window-vibrancy",
 ]
 

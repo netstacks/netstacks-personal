@@ -49,11 +49,12 @@ export interface CreateAgentDefinitionRequest {
 /** Request to update an agent definition */
 export interface UpdateAgentDefinitionRequest {
   name?: string;
-  description?: string;
+  /** `null` clears the stored value */
+  description?: string | null;
   system_prompt?: string;
-  provider?: string;
-  model?: string;
-  temperature?: number;
+  provider?: string | null;
+  model?: string | null;
+  temperature?: number | null;
   max_iterations?: number;
   max_tokens?: number;
   enabled?: boolean;

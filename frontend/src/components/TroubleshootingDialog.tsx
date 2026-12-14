@@ -82,19 +82,6 @@ export default function TroubleshootingDialog({
     onClose();
   }, [onClose]);
 
-  // Handle Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
@@ -102,7 +89,7 @@ export default function TroubleshootingDialog({
   const someSelected = selectedIds.length > 0 && selectedIds.length < connectedSessions.length;
 
   return (
-    <ModalFrame id="troubleshooting" className="troubleshooting-dialog" label="Start Troubleshooting Session">
+    <ModalFrame id="troubleshooting" onDismiss={handleClose} className="troubleshooting-dialog" label="Start Troubleshooting Session">
       <div className="troubleshooting-dialog-header">
         <h2>Start Troubleshooting Session</h2>
         <button className="troubleshooting-dialog-close" onClick={handleClose} aria-label="Close">

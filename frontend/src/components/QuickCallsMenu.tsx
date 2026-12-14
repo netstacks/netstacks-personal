@@ -79,7 +79,7 @@ export default function QuickCallsMenu({
           </div>
         ) : filteredCalls.length === 0 ? (
           <div className="quick-calls-empty">
-            {search ? 'No calls match your search' : 'No quick calls yet — add some in Settings'}
+            {search ? 'No calls match your search' : 'No quick calls yet — add some under Workspaces → API'}
           </div>
         ) : (
           filteredCalls.map(call => (

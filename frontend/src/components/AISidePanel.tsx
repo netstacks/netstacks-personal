@@ -8,6 +8,9 @@ import ContextMenu from './ContextMenu'
 import type { MenuItem } from './ContextMenu'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { PromoteToTaskDialog } from './PromoteToTaskDialog'
+import { showToast } from './Toast'
+import { confirmDialog } from './ConfirmDialog'
+import { getErrorMessage } from '../api/errors'
 import { useAIAgent, type AgentSession, type AgentMessage, type AddSessionContextParams, type NeighborParseResult, type AddNeighborParams, type AddNeighborResult, type NetBoxImportParams, type NetBoxImportResult, type CreateMopParams, type CreateMopResult } from '../hooks/useAIAgent'
 import type { TopologyAICallbacks } from '../lib/topologyAITools'
 import type { LiveContextDeps } from '../lib/aiLiveContext'
@@ -536,6 +539,9 @@ const AISidePanel = ({
   }, [setConversationId])
   const [showHistory, setShowHistory] = useState(false)
   const [conversations, setConversations] = useState<AiConversationSummary[]>([])
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  // Autosave failures are reported once per outage, not on every debounce tick.
+  const saveFailedRef = useRef(false)
   // Troubleshooting capture state (see the capture effect below), declared
   // here because the chat-switch handlers mark swapped-in history as seen.
   const capturedIdsRef = useRef<Set<string>>(new Set())
@@ -556,6 +562,7 @@ const AISidePanel = ({
     sendMessage,
     approveCommands,
     rejectCommands,
+    decideCommands,
     stopAgent,
     clearMessages,
     tokenUsage,
@@ -671,6 +678,7 @@ const AISidePanel = ({
             if (chatGenRef.current !== gen) return // user switched chats meanwhile
             setConversationId(created.id)
             writeLastConversationId(created.id)
+            saveFailedRef.current = false
           } finally {
             if (createInFlightRef.current === pending) createInFlightRef.current = null
           }
@@ -683,7 +691,14 @@ const AISidePanel = ({
         const id = conversationIdRef.current
         if (!id) return
         await updateAiConversation(id, { messages: agentMessages, title })
-      } catch { /* ignore */ }
+        saveFailedRef.current = false
+      } catch (err) {
+        // Persistence must never break the chat, but tell the user once.
+        if (!saveFailedRef.current) {
+          saveFailedRef.current = true
+          showToast(`Chat not saved to history: ${getErrorMessage(err, 'save failed')}`, 'warning')
+        }
+      }
     }, 700)
     return () => clearTimeout(t)
   }, [agentMessages, agentType, setConversationId])
@@ -700,12 +715,20 @@ const AISidePanel = ({
     writeLastConversationId(null)
   }, [clearMessages, stopAgent, switchChat, setModelOverride])
 
-  const handleToggleHistory = useCallback(async () => {
-    if (!showHistory) {
-      try { setConversations(await listAiConversations()) } catch { setConversations([]) }
+  const loadHistory = useCallback(async () => {
+    try {
+      setConversations(await listAiConversations())
+      setHistoryError(null)
+    } catch (err) {
+      setConversations([])
+      setHistoryError(getErrorMessage(err, 'Could not load chat history'))
     }
+  }, [])
+
+  const handleToggleHistory = useCallback(async () => {
+    if (!showHistory) await loadHistory()
     setShowHistory(v => !v)
-  }, [showHistory])
+  }, [showHistory, loadHistory])
 
   const handleLoadConversation = useCallback(async (id: string) => {
     try {
@@ -719,17 +742,29 @@ const AISidePanel = ({
       switchChat(conv.id)
       writeLastConversationId(conv.id)
       setShowHistory(false)
-    } catch { /* ignore */ }
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to load conversation'), 'error')
+    }
   }, [stopAgent, switchChat, markChatCaptured, setModelOverride])
 
   const handleDeleteConversation = useCallback(async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
+    const target = conversations.find(c => c.id === id)
+    const ok = await confirmDialog({
+      title: 'Delete conversation?',
+      body: `Delete "${target?.title || 'Untitled'}" from chat history? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    })
+    if (!ok) return
     try {
       await deleteAiConversation(id)
       setConversations(prev => prev.filter(c => c.id !== id))
       if (id === conversationId) handleNewChat()
-    } catch { /* ignore */ }
-  }, [conversationId, handleNewChat])
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to delete conversation'), 'error')
+    }
+  }, [conversations, conversationId, handleNewChat])
 
   // Convert agent messages to DisplayMessage format for display
   const displayMessages: DisplayMessage[] = useMemo(() => {
@@ -1223,7 +1258,12 @@ const AISidePanel = ({
                 </svg>
               </button></Tooltip>
             </div>
-            {conversations.length === 0 ? (
+            {historyError ? (
+              <div className="ai-history-empty" role="alert">
+                {historyError}{' '}
+                <button type="button" className="ns-btn ns-btn--small" onClick={() => void loadHistory()}>Retry</button>
+              </div>
+            ) : conversations.length === 0 ? (
               <div className="ai-history-empty">No saved conversations yet.</div>
             ) : (
               <div className="ai-history-list">
@@ -1289,39 +1329,40 @@ const AISidePanel = ({
         )}
         <div className="ai-side-panel-actions">
           {displayMessages.length > 1 && (
-            <>
-              <Tooltip label="Promote to background task"><button
-                className="ns-btn ns-btn--ghost ns-icon-btn"
-                onClick={() => setShowPromoteDialog(true)}
-                aria-label="Promote to background task"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-              </button></Tooltip>
-              <Tooltip label="Chat history"><button
-                className="ns-btn ns-btn--ghost ns-icon-btn"
-                onClick={handleToggleHistory}
-                aria-label="Chat history"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">
-                  <circle cx="12" cy="12" r="9" />
-                  <polyline points="12 7 12 12 15 14" />
-                </svg>
-              </button></Tooltip>
-              <Tooltip label="New chat"><button
-                className="ns-btn ns-btn--ghost ns-icon-btn"
-                onClick={handleNewChat}
-                aria-label="New chat"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">
-                  <line x1="12" y1="5" x2="12" y2="19" />
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-              </button></Tooltip>
-            </>
+            <Tooltip label="Promote to background task"><button
+              className="ns-btn ns-btn--ghost ns-icon-btn"
+              onClick={() => setShowPromoteDialog(true)}
+              aria-label="Promote to background task"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </button></Tooltip>
+          )}
+          {/* Always available: after a restart the chat is empty but old conversations are resumable from history. */}
+          <Tooltip label="Chat history"><button
+            className="ns-btn ns-btn--ghost ns-icon-btn"
+            onClick={handleToggleHistory}
+            aria-label="Chat history"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15 14" />
+            </svg>
+          </button></Tooltip>
+          {displayMessages.length > 1 && (
+            <Tooltip label="New chat"><button
+              className="ns-btn ns-btn--ghost ns-icon-btn"
+              onClick={handleNewChat}
+              aria-label="New chat"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button></Tooltip>
           )}
           {/* Dock the chat tab back into the side panel (tab variant only) */}
           {isTab && onDockToPanel && (
@@ -1636,7 +1677,7 @@ const AISidePanel = ({
           )
         })}
 
-        <AIApprovalCard pending={pendingCommands} onApprove={approveCommands} onReject={rejectCommands} />
+        <AIApprovalCard pending={pendingCommands} onApprove={approveCommands} onReject={rejectCommands} onDecide={decideCommands} />
 
         {/* Thinking dots — only before the reply starts streaming (so it's
             never shown alongside the streaming cursor). */}

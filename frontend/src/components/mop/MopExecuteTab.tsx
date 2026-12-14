@@ -43,6 +43,7 @@ import {
   findNextPendingStep,
   pendingStepsInPhase,
   phaseResultNotes,
+  stepCountLabel,
 } from './mopHelpers';
 
 import DialogFooter from '../DialogFooter';
@@ -906,8 +907,8 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
                         <span style={{ flex: 1 }} />
                         <span className="mop-execute-device-progress">
                           {scopedSteps.length === devicePlanSteps.length
-                            ? `${scopedSteps.length} steps`
-                            : `${scopedSteps.length} of ${devicePlanSteps.length} steps`}
+                            ? stepCountLabel(scopedSteps.length)
+                            : `${scopedSteps.length} of ${devicePlanSteps.length} ${devicePlanSteps.length === 1 ? 'step' : 'steps'}`}
                         </span>
                       </div>
                       <div className="mop-execute-device-steps">

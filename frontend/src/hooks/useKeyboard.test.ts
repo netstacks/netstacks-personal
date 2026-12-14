@@ -12,10 +12,12 @@ import {
   getCurrentBinding,
   resetAllKeybindings,
   setKeybinding,
+  resetKeybinding,
   DEFAULT_KEYBINDINGS,
   KEYBOARD_ACTIONS,
   KEYBOARD_CATEGORIES,
   type KeyboardActionHandler,
+  type KeyboardAction,
 } from './useKeyboard'
 
 // jsdom's UA has no "Mac" → getPlatform() is non-mac → the hook resolves the Windows bindings.
@@ -100,7 +102,7 @@ describe('shared store', () => {
 
     act(() => editor.result.current.setBinding('newTerminal', 'Ctrl+Shift+Y'))
 
-    press(document.body, { key: 't', ctrlKey: true })
+    press(document.body, { key: 'o', ctrlKey: true, shiftKey: true })
     expect(newTerminal).not.toHaveBeenCalled()
     press(document.body, { key: 'y', ctrlKey: true, shiftKey: true })
     expect(newTerminal).toHaveBeenCalledTimes(1)
@@ -111,7 +113,7 @@ describe('shared store', () => {
     expect(dispatcher.result.current.isCustomized('newTerminal')).toBe(true)
 
     act(() => editor.result.current.resetBinding('newTerminal'))
-    expect(getCurrentBinding('newTerminal')).toBe('Ctrl+T')
+    expect(getCurrentBinding('newTerminal')).toBe('Ctrl+Shift+O')
     dispatcher.unmount()
     editor.unmount()
   })
@@ -137,6 +139,54 @@ describe('conflicts', () => {
     setKeybinding('closeTab', 'Ctrl+Alt+Q')
     expect(findShortcutOwner('Ctrl+Alt+Q')?.action).toBe('closeTab')
     expect(findShortcutOwner('Ctrl+W')).toBeNull()
+  })
+})
+
+describe('Windows/Linux defaults', () => {
+  it('never default a plain Ctrl+letter chord except where the terminal is not involved', () => {
+    const plainCtrlLetter = (Object.keys(DEFAULT_KEYBINDINGS) as KeyboardAction[])
+      .filter(id => /^Ctrl\+[A-Z]$/.test(DEFAULT_KEYBINDINGS[id].windows))
+    // Paste (deliberate) and Save (documents only). Find moved to Ctrl+Shift+F:
+    // in the running app Ctrl+F reached the shell as forward-char instead.
+    expect(plainCtrlLetter.sort()).toEqual(['saveDocument', 'terminalPaste'])
+  })
+
+  it('has no duplicate chords on either platform', () => {
+    for (const platform of ['mac', 'windows'] as const) {
+      const seen = new Map<string, string>()
+      for (const id of Object.keys(DEFAULT_KEYBINDINGS) as KeyboardAction[]) {
+        const c = canonicalBinding(DEFAULT_KEYBINDINGS[id][platform])
+        expect(seen.get(c), `${platform}: ${id} collides with ${seen.get(c)} on ${c}`).toBeUndefined()
+        seen.set(c, id)
+      }
+    }
+  })
+
+  it('keeps the mac defaults', () => {
+    expect(DEFAULT_KEYBINDINGS.newTerminal.mac).toBe('Cmd+T')
+    expect(DEFAULT_KEYBINDINGS.closeTab.mac).toBe('Cmd+W')
+    expect(DEFAULT_KEYBINDINGS.toggleSidebar.mac).toBe('Cmd+B')
+  })
+
+  it('lets non-control-character chords (Ctrl+, = - 0) through to the app from xterm', () => {
+    const xterm = document.createElement('div')
+    xterm.className = 'xterm'
+    document.body.appendChild(xterm)
+    for (const b of ['Ctrl+,', 'Ctrl+=', 'Ctrl+-', 'Ctrl+0']) expect(shouldDeferToTarget(xterm, b)).toBe(false)
+    expect(shouldDeferToTarget(xterm, 'Ctrl+W')).toBe(true)
+  })
+})
+
+describe('Ctrl+V paste intercept (NS-TERM-20)', () => {
+  const ctrlV = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true })
+  it('is the default Paste chord on Windows/Linux', () => {
+    expect(matchesBinding(ctrlV, getCurrentBinding('terminalPaste'))).toBe(true)
+  })
+  it('stops matching once Paste is rebound, so Terminal passes plain Ctrl+V to the device', () => {
+    setKeybinding('terminalPaste', 'Ctrl+Alt+V')
+    expect(matchesBinding(ctrlV, getCurrentBinding('terminalPaste'))).toBe(false)
+    expect(matchesBinding(ctrlV, getCurrentBinding('terminalPastePassthrough'))).toBe(false)
+    resetKeybinding('terminalPaste')
   })
 })
 
@@ -168,6 +218,8 @@ describe('useKeyboard capture listener', () => {
     xterm.className = 'xterm'
     document.body.appendChild(xterm)
     const closeTab = vi.fn()
+    // A user who chose plain Ctrl+W (saved override) still gets the shell.
+    setKeybinding('closeTab', 'Ctrl+W')
     const hook = mount('closeTab', closeTab)
 
     const e = press(xterm, { key: 'w', ctrlKey: true })
@@ -176,6 +228,18 @@ describe('useKeyboard capture listener', () => {
 
     // Same chord from outside the terminal still fires.
     press(document.body, { key: 'w', ctrlKey: true })
+    expect(closeTab).toHaveBeenCalledTimes(1)
+    hook.unmount()
+    resetKeybinding('closeTab')
+  })
+
+  it('fires the Windows/Linux default Close Tab (Ctrl+Shift+X) even with terminal focus', () => {
+    const xterm = document.createElement('div')
+    xterm.className = 'xterm'
+    document.body.appendChild(xterm)
+    const closeTab = vi.fn()
+    const hook = mount('closeTab', closeTab)
+    press(xterm, { key: 'X', ctrlKey: true, shiftKey: true })
     expect(closeTab).toHaveBeenCalledTimes(1)
     hook.unmount()
   })

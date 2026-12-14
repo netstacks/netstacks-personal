@@ -14,6 +14,7 @@ import {
   exportFolder,
   importSessions,
   listHistory,
+  createHistory,
   deleteHistory,
   moveSession,
   moveFolder,
@@ -61,6 +62,8 @@ interface DropTarget {
 
 interface SessionPanelProps {
   onConnect: (session: Session) => void;
+  /** Open Quick Connect pre-filled with a host (recent entries with no saved session). */
+  onQuickConnectHost?: (host: string) => void;
   onOpenLocalShell?: () => void;
   onBulkConnect?: (sessionIds: string[]) => Promise<void>;
   /** Close every connected terminal tab for the given session(s). */
@@ -269,8 +272,20 @@ function downloadTextFile(content: string, filename: string, mimeType: string): 
   downloadFile(content, filename, mimeType);
 }
 
+/** Newest entry per target: one saved session (or user@host:port) appears once. */
+function dedupeRecent(entries: ConnectionHistory[]): ConnectionHistory[] {
+  const seen = new Set<string>();
+  return entries.filter(e => {
+    const key = e.session_id ?? `${e.username}@${e.host}:${e.port}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function SessionPanelContent({
-  onConnect,
+  onConnect: onConnectProp,
+  onQuickConnectHost,
   onDisconnect,
   connectedSessionIds,
   onOpenLocalShell,
@@ -391,11 +406,21 @@ function SessionPanelContent({
   // Handle external session updates (e.g., from terminal context menu settings)
   useEffect(() => {
     if (externalSessionUpdate) {
-      setSessions(prev => prev.map(s =>
-        s.id === externalSessionUpdate.id ? externalSessionUpdate : s
-      ));
+      // Upsert: a session created elsewhere (Quick Connect → Save) is new here.
+      setSessions(prev => prev.some(s => s.id === externalSessionUpdate.id)
+        ? prev.map(s => s.id === externalSessionUpdate.id ? externalSessionUpdate : s)
+        : [...prev, externalSessionUpdate]);
     }
   }, [externalSessionUpdate]);
+
+  // Connecting a saved session is a connection too: record it so "Recent"
+  // is not limited to Quick Connect.
+  const onConnect = useCallback((session: Session) => {
+    onConnectProp(session);
+    createHistory({ session_id: session.id, host: session.host, port: session.port, username: '' })
+      .then(entry => setRecentConnections(prev => dedupeRecent([entry, ...prev]).slice(0, 5)))
+      .catch(err => console.error('Failed to record connection history:', err));
+  }, [onConnectProp]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -416,7 +441,7 @@ function SessionPanelContent({
       }
       setFolders(foldersRes.status === 'fulfilled' ? foldersRes.value : []);
       setRecentConnections(
-        (historyRes.status === 'fulfilled' ? historyRes.value : []).slice(0, 5),
+        dedupeRecent(historyRes.status === 'fulfilled' ? historyRes.value : []).slice(0, 5),
       );
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to load sessions'));
@@ -666,6 +691,7 @@ function SessionPanelContent({
   const handleNewSubfolder = async (parentId: string) => {
     try {
       const newFolder = await createFolder('New Folder', parentId);
+      pendingNewFolderIdRef.current = newFolder.id;
       setFolders(prev => [...prev, newFolder]);
       setExpandedFolders(prev => new Set([...prev, parentId]));
       // Start renaming immediately
@@ -686,11 +712,27 @@ function SessionPanelContent({
     setFolderContextMenu(null);
   };
 
+  // A folder is created on the agent before it is named. If the user backs out
+  // of that first naming (Escape, or an empty name) the placeholder is removed
+  // again instead of being left behind as "New Folder".
+  const pendingNewFolderIdRef = useRef<string | null>(null);
+  const discardPendingNewFolder = (folderId: string | null) => {
+    if (!folderId || pendingNewFolderIdRef.current !== folderId) return;
+    pendingNewFolderIdRef.current = null;
+    setFolders(prev => prev.filter(f => f.id !== folderId));
+    deleteFolder(folderId).catch(err => {
+      showToast(getErrorMessage(err, 'Failed to remove the unnamed folder'), 'error');
+      fetchData();
+    });
+  };
+
   const handleRenameFolderSubmit = async () => {
     if (!renamingFolderId || !renameFolderValue.trim()) {
+      discardPendingNewFolder(renamingFolderId);
       setRenamingFolderId(null);
       return;
     }
+    if (pendingNewFolderIdRef.current === renamingFolderId) pendingNewFolderIdRef.current = null;
 
     try {
       const updated = await updateFolder(renamingFolderId, { name: renameFolderValue.trim() });
@@ -1135,6 +1177,7 @@ function SessionPanelContent({
   const handleNewFolder = async () => {
     try {
       const newFolder = await createFolder('New Folder');
+      pendingNewFolderIdRef.current = newFolder.id;
       setFolders(prev => [...prev, newFolder]);
       setRenamingFolderId(newFolder.id);
       setRenameFolderValue(newFolder.name);
@@ -1477,7 +1520,10 @@ function SessionPanelContent({
             onBlur={handleRenameFolderSubmit}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleRenameFolderSubmit();
-              if (e.key === 'Escape') setRenamingFolderId(null);
+              if (e.key === 'Escape') {
+                discardPendingNewFolder(renamingFolderId);
+                setRenamingFolderId(null);
+              }
             }}
             onClick={(e) => e.stopPropagation()}
           />
@@ -1829,16 +1875,20 @@ function SessionPanelContent({
                           <div
                             key={entry.id}
                             className="recent-connection-item"
-                            onClick={() => {
+                            onClick={(e) => {
+                              // A double-click must not open the same host twice.
+                              if (e.detail > 1) return;
                               if (session) {
                                 onConnect(session);
+                              } else {
+                                onQuickConnectHost?.(entry.host);
                               }
                             }}
                             title={`${entry.username}@${entry.host}:${entry.port}`}
                           >
                             <span className="recent-status-dot" />
                             <span className="recent-name">
-                              {session?.name || `${entry.username}@${entry.host}`}
+                              {session?.name || `${entry.username ? `${entry.username}@` : ''}${entry.host}${entry.port && entry.port !== 22 ? `:${entry.port}` : ''}`}
                             </span>
                             <span className="recent-time">{formatRelativeTime(entry.connected_at)}</span>
                             <Tooltip label="Remove from history"><button

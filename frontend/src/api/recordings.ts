@@ -62,8 +62,12 @@ export async function updateRecording(id: string, update: UpdateRecording): Prom
 
 // Get recording data (asciicast file content)
 export async function getRecordingData(id: string): Promise<string> {
-  const { data } = await getClient().http.get(`/recordings/${id}/data`);
-  return data;
+  // Raw text: axios must not JSON-parse a one-line asciicast file.
+  const { data } = await getClient().http.get(`/recordings/${id}/data`, {
+    responseType: 'text',
+    transformResponse: [(d: unknown) => d],
+  });
+  return typeof data === 'string' ? data : String(data ?? '');
 }
 
 // Append data to a recording

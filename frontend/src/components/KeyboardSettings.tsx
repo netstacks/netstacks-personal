@@ -9,11 +9,13 @@ import {
   type KeyboardAction,
   type KeybindingConflict,
   type UseKeyboardReturn,
+  canonicalBinding,
   eventToBinding,
   formatShortcut,
   isMac,
 } from '../hooks/useKeyboard'
 import SearchField from './SearchField'
+import { confirmDialog } from './ConfirmDialog'
 import { useMode } from '../hooks/useMode'
 import './KeyboardSettings.css'
 
@@ -31,6 +33,8 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
   const [editingAction, setEditingAction] = useState<KeyboardAction | null>(null)
   const [pendingBinding, setPendingBinding] = useState<string>('')
   const [conflict, setConflict] = useState<KeybindingConflict | null>(null)
+  // A single-action Reset that was refused because its default chord is now taken.
+  const [resetBlocked, setResetBlocked] = useState<{ id: KeyboardAction; conflict: KeybindingConflict } | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -64,6 +68,7 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
 
   // Handle clicking edit on an action
   const handleEdit = useCallback((actionId: KeyboardAction) => {
+    setResetBlocked(null)
     setEditingAction(actionId)
     setPendingBinding('')
     setConflict(null)
@@ -75,11 +80,18 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       e.preventDefault()
-      e.stopPropagation()
+      e.stopImmediatePropagation()
 
-      // Escape cancels editing
-      if (e.key === 'Escape') {
+      // Bare Escape cancels and bare Enter saves; combined with a modifier
+      // (Ctrl+Enter, Ctrl+Esc, ...) they are recordable chords like any key.
+      const bare = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey
+      if (bare && e.key === 'Escape') {
         stopEditing()
+        return
+      }
+      if (bare && e.key === 'Enter') {
+        // Nothing recorded yet: nothing to save, keep recording.
+        if (pendingBindingRef.current) handleSaveRef.current()
         return
       }
 
@@ -91,10 +103,17 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
       setConflict(keyboard.findConflict(editingAction, binding))
     }
 
-    // Add listener in capture phase
-    document.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => document.removeEventListener('keydown', handleKeyDown, { capture: true })
+    // Capture on window, which runs before the app's own document-level
+    // shortcut listener: while recording, an in-use chord must be recorded
+    // (and flagged as a conflict), not executed.
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [editingAction, keyboard, stopEditing])
+
+  // Latest pending chord / save handler for the (long-lived) key listener.
+  const pendingBindingRef = useRef('')
+  pendingBindingRef.current = pendingBinding
+  const handleSaveRef = useRef<() => void>(() => {})
 
   // Focus input when editing
   useEffect(() => {
@@ -112,11 +131,33 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
     stopEditing()
   }, [editingAction, pendingBinding, conflict, keyboard, stopEditing])
 
+  handleSaveRef.current = handleSave
+
+  // Resetting must not hand an action a chord another action now owns —
+  // only one of the two would ever fire. Same refusal as the rebind flow.
   const handleReset = useCallback((actionId: KeyboardAction) => {
+    const info = KEYBOARD_ACTIONS.find(a => a.id === actionId)
+    if (info) {
+      const def = isMac() ? info.defaultBinding.mac : info.defaultBinding.windows
+      const owner = keyboard.findConflict(actionId, def)
+      if (owner) {
+        setResetBlocked({ id: actionId, conflict: owner })
+        return
+      }
+    }
+    setResetBlocked(null)
     keyboard.resetBinding(actionId)
   }, [keyboard])
 
-  const handleResetAll = useCallback(() => {
+  const handleResetAll = useCallback(async () => {
+    const ok = await confirmDialog({
+      title: 'Reset all keyboard shortcuts?',
+      body: 'Every shortcut returns to its default. Your custom shortcuts will be lost.',
+      confirmLabel: 'Reset All',
+      destructive: true,
+    })
+    if (!ok) return
+    setResetBlocked(null)
     keyboard.resetAllToDefaults()
   }, [keyboard])
 
@@ -146,6 +187,9 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
               <SettingsItem
                 key={a.id}
                 title={a.label}
+                meta={a.id === 'terminalPaste' && canonicalBinding(keyboard.getBinding(a.id)) === canonicalBinding('Ctrl+V')
+                  ? 'Ctrl+V is intercepted for paste, so it never reaches the device (Cisco literal-next, vim visual-block). To send a literal Ctrl+V, rebind Paste to another chord (Ctrl+Shift+V is taken by Paste Passthrough).'
+                  : undefined}
                 actions={editingAction !== a.id && (
                   <>
                     <kbd className={`keyboard-kbd ${keyboard.isCustomized(a.id) ? 'customized' : ''}`}>
@@ -165,6 +209,13 @@ export default function KeyboardSettings({ keyboard }: KeyboardSettingsProps) {
                   </>
                 )}
               >
+                {resetBlocked?.id === a.id && editingAction !== a.id && (
+                  <p className="settings-error">
+                    {resetBlocked.conflict.action
+                      ? `Can't reset: the default is now used by "${resetBlocked.conflict.label}" — change that shortcut first.`
+                      : `Can't reset: the default is reserved for "${resetBlocked.conflict.label}".`}
+                  </p>
+                )}
                 {editingAction === a.id && (
                   <div className="keyboard-edit-mode">
                     <input aria-label="Key binding"
