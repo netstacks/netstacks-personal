@@ -41,6 +41,9 @@ import {
   importLibreNmsTopology,
   type LibreNmsSource,
 } from '../api/librenms';
+import { getNsoModel, listNsoDevices, listNsoServicePoints, listNsoSources, nsoModuleResolver, nsoRestconf } from '../api/nso';
+import { buildFormModel, keypathToRestconf, schemaActions, summarizeFields } from '../lib/nsoSchema';
+import { NSO_SOURCES_CHANGED_EVENT } from '../components/nso/nsoEvents';
 import {
   listNetStacksCrawlerSources,
   getNetStacksCrawlerDevices,
@@ -1028,12 +1031,14 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
   const [serverTools, setServerTools] = useState<AgentTool[]>([]);
   const serverToolNamesRef = useRef<Set<string>>(new Set());
   const [libreNmsSources, setLibreNmsSources] = useState<LibreNmsSource[]>([]);
+  const [nsoSourceCount, setNsoSourceCount] = useState(0);
   const [netstacksCrawlerSources, setNetstacksCrawlerSources] = useState<NetStacksCrawlerSource[]>([]);
 
   // Settings drive the tool list and every permission decision (lib/aiPermissions)
   const { settings } = useSettings();
   const disabledToolsKey = JSON.stringify(settings[`ai.disabledTools.${agentType}`]);
   const allowStructuralTopologyEdits = settings['ai.topology.allowStructuralEdits'];
+  const nsoEnabled = settings['integrations.nsoEnabled'] === true;
 
   // Build available tools based on what callbacks are provided
   const isEnterprise = getCurrentMode() === 'enterprise';
@@ -1055,6 +1060,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       hasNeighborDiscovery: !!(onDiscoverNeighbors || onAddNeighborToTopology),
       hasNetBoxTopology: !!(onNetBoxGetNeighbors || onNetBoxImportTopology),
       hasLibreNms: libreNmsSources.length > 0,
+      hasNso: nsoEnabled && nsoSourceCount > 0,
       hasNetStacksCrawler: netstacksCrawlerSources.length > 0,
       hasMopCreation: !!onCreateMop,
       hasMcpServers: mcpServers.length > 0,
@@ -1073,7 +1079,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
     onNetBoxGetNeighbors, onNetBoxImportTopology,
     onCreateMop, mcpServers.length, aiTerminalMode, isEnterprise, disabledToolsKey,
     onNavigateToBackup, onNavigateToDevice, onNavigateToMop, onNavigateToTopology, onNavigateToSettings,
-    navigableSettingsTabs, libreNmsSources.length, netstacksCrawlerSources.length,
+    navigableSettingsTabs, libreNmsSources.length, netstacksCrawlerSources.length, nsoEnabled, nsoSourceCount,
   ]);
 
   useEffect(() => {
@@ -1119,6 +1125,27 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       .catch(() => { /* sources unavailable */ });
     return () => { cancelled = true; };
   }, []);
+
+  // Cisco NSO servers: only when NSO is turned on in Settings → Integrations.
+  // Refetched when a server is added or removed there.
+  useEffect(() => {
+    if (getCurrentMode() === 'enterprise' || !nsoEnabled) {
+      setNsoSourceCount(0);
+      return;
+    }
+    let cancelled = false;
+    const fetchNsoSources = () => {
+      listNsoSources()
+        .then(srcs => { if (!cancelled) setNsoSourceCount(srcs.length); })
+        .catch(() => { /* sources unavailable */ });
+    };
+    fetchNsoSources();
+    window.addEventListener(NSO_SOURCES_CHANGED_EVENT, fetchNsoSources);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(NSO_SOURCES_CHANGED_EVENT, fetchNsoSources);
+    };
+  }, [nsoEnabled]);
 
   // Load controller-side AI tools (KAG graph + RAG) in enterprise mode. These run
   // on the controller (DB/graph access), so we offer their schemas to the LLM and
@@ -2544,6 +2571,93 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         }
       }
 
+      // Cisco NSO tools
+      case 'nso_list_devices': {
+        const missing = requireParam(input, 'source_id');
+        if (missing) return { content: missing, is_error: true };
+        try {
+          const devices = await listNsoDevices(input.source_id as string);
+          return truncatedListResponse(devices, 'devices', d => ({
+            name: d.name, address: d.address, port: d.port, ned_id: d.nedId, ned_type: d.nedType,
+            authgroup: d.authgroup, admin_state: d.adminState,
+          }));
+        } catch (err) {
+          return toolError('NSO list_devices failed', err);
+        }
+      }
+
+      case 'nso_get_model': {
+        const missing = requireParam(input, 'source_id');
+        if (missing) return { content: missing, is_error: true };
+        const sourceId = input.source_id as string;
+        const path = typeof input.path === 'string' ? input.path.trim() : '';
+        try {
+          if (!path) {
+            const services = await listNsoServicePoints(sourceId);
+            return {
+              content: JSON.stringify({
+                message: 'Services loaded in NSO. Call nso_get_model again with a "path" to see its fields.',
+                services,
+              }, null, 2),
+              is_error: false,
+            };
+          }
+          const [{ schema, instances }, moduleOf] = await Promise.all([
+            getNsoModel(sourceId, path, { withInstances: true }),
+            nsoModuleResolver(sourceId),
+          ]);
+          const model = buildFormModel(schema);
+          if (!model) return { content: `NSO returned no model for ${path}`, is_error: true };
+          const text = JSON.stringify({
+            path,
+            kind: model.kind,
+            keys: model.keys,
+            restconf_path: `/data${keypathToRestconf(path, moduleOf)}`,
+            json_member: `${moduleOf(model.prefix)}:${model.name}`,
+            how_to_write: model.kind === 'list'
+              ? 'Create: POST to the parent of restconf_path with {"<json_member>": [{...fields}]}. Change: PUT to restconf_path=<keys> with the same body. Remove: DELETE restconf_path=<keys>. Send each with dry_run first.'
+              : 'Change: PATCH restconf_path with {"<json_member>": {...fields}}. Send it with dry_run first.',
+            fields: summarizeFields(model.children ?? []),
+            actions: schemaActions(schema).map(a => a.name),
+            existing_instances: instances ?? undefined,
+          }, null, 2);
+          const MAX = 60_000;
+          return {
+            content: text.length > MAX
+              ? `${text.slice(0, MAX)}\n… (model truncated at ${MAX} characters; ask for a deeper path to see the rest)`
+              : text,
+            is_error: false,
+          };
+        } catch (err) {
+          return toolError('NSO get_model failed', err);
+        }
+      }
+
+      case 'nso_restconf': {
+        const missing = requireParam(input, 'source_id', 'method', 'path');
+        if (missing) return { content: missing, is_error: true };
+        try {
+          const res = await nsoRestconf(input.source_id as string, {
+            method: String(input.method).toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+            path: input.path as string,
+            body: typeof input.body === 'string' ? JSON.parse(input.body) : input.body ?? undefined,
+            dry_run: typeof input.dry_run === 'string' ? input.dry_run as 'native' | 'cli' | 'xml' : undefined,
+          });
+          const MAX = 60_000;
+          let body = res.data !== null && res.data !== undefined ? JSON.stringify(res.data, null, 2) : (res.text ?? '');
+          if (body.length > MAX) body = `${body.slice(0, MAX)}\n… (truncated; narrow the request with ?fields= or ?depth=)`;
+          const notes: string[] = [];
+          if (res.dry_run && res.ok && res.dry_run_confirmed) notes.push('This was a dry-run: nothing was changed.');
+          if (res.dry_run && res.ok && !res.dry_run_confirmed) notes.push('WARNING: NSO accepted the request but returned no dry-run result, so the change may have been APPLIED. Tell the user and verify before doing anything else.');
+          return {
+            content: `HTTP ${res.status}${res.error ? `: ${res.error}` : ''}${notes.length ? `\n${notes.join('\n')}` : ''}${body ? `\n${body}` : ''}`,
+            is_error: !res.ok,
+          };
+        } catch (err) {
+          return toolError('NSO request failed', err);
+        }
+      }
+
       // LibreNMS tools
       case 'librenms_list_devices': {
         const missing = requireParam(input, 'source_id');
@@ -2726,14 +2840,19 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
           const sources: {
             netbox: { id: string; name: string }[];
             librenms: { id: string; name: string }[];
+            nso: { id: string; name: string }[];
             netstacks_crawler: { id: string; name: string }[];
           } = {
             netbox: [],
             librenms: [],
+            nso: [],
             netstacks_crawler: [],
           };
           try { sources.netbox = (await listNetBoxSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
           try { sources.librenms = (await listLibreNmsSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
+          if (getSettings()['integrations.nsoEnabled'] === true) {
+            try { sources.nso = (await listNsoSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
+          }
           try { sources.netstacks_crawler = (await listNetStacksCrawlerSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
 
           // Also report connected MCP servers — these provide tools the AI can call directly

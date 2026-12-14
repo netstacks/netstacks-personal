@@ -52,6 +52,7 @@ mod guard_probe;
 mod integrations;
 mod lsp;
 mod models;
+mod nso;
 mod providers;
 mod quick_actions;
 mod remote_agents;
@@ -1161,6 +1162,20 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
             "/librenms-sources/:id/import-topology",
             post(api::librenms_import_topology),
         )
+        // Cisco NSO Sources
+        .route(
+            "/nso-sources",
+            get(nso::list_nso_sources).post(nso::create_nso_source),
+        )
+        .route(
+            "/nso-sources/:id",
+            get(nso::get_nso_source)
+                .put(nso::update_nso_source)
+                .delete(nso::delete_nso_source),
+        )
+        .route("/nso-sources/:id/test", post(nso::test_nso_source))
+        .route("/nso-sources/:id/restconf", post(nso::nso_restconf))
+        .route("/nso-sources/:id/jsonrpc", post(nso::nso_jsonrpc))
         // Netdisco Sources (Phase 22)
         .route(
             "/netstacks-crawler-sources",

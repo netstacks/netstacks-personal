@@ -1131,6 +1131,28 @@ impl LibreNmsSourceRow {
     }
 }
 
+/// Internal row type for Cisco NSO sources from SQLite
+#[derive(Debug, FromRow)]
+struct NsoSourceRow {
+    id: String,
+    name: String,
+    api_resource_id: String,
+    created_at: String,
+    updated_at: String,
+}
+
+impl NsoSourceRow {
+    fn into_source(self) -> Result<NsoSource, ProviderError> {
+        Ok(NsoSource {
+            id: self.id,
+            name: self.name,
+            api_resource_id: self.api_resource_id,
+            created_at: parse_datetime(&self.created_at)?,
+            updated_at: parse_datetime(&self.updated_at)?,
+        })
+    }
+}
+
 /// Internal row type for Netdisco sources from SQLite (Phase 22)
 #[derive(Debug, FromRow)]
 struct NetStacksCrawlerSourceRow {
@@ -5174,6 +5196,79 @@ impl DataProvider for LocalDataProvider {
     async fn delete_librenms_source(&self, id: &str) -> Result<(), ProviderError> {
         self.delete_by_id("librenms_sources", "id", id, "LibreNMS source")
             .await
+    }
+
+    // === Cisco NSO Sources ===
+
+    async fn list_nso_sources(&self) -> Result<Vec<NsoSource>, ProviderError> {
+        let rows: Vec<NsoSourceRow> = sqlx::query_as("SELECT * FROM nso_sources ORDER BY name")
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|e| ProviderError::Database(e.to_string()))?;
+
+        rows.into_iter().map(|r| r.into_source()).collect()
+    }
+
+    async fn get_nso_source(&self, id: &str) -> Result<NsoSource, ProviderError> {
+        let row: NsoSourceRow = sqlx::query_as("SELECT * FROM nso_sources WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|e| ProviderError::Database(e.to_string()))?
+            .ok_or_else(|| ProviderError::NotFound(format!("NSO source not found: {}", id)))?;
+
+        row.into_source()
+    }
+
+    async fn create_nso_source(&self, source: NewNsoSource) -> Result<NsoSource, ProviderError> {
+        let id = Uuid::new_v4().to_string();
+        let now = format_datetime(&Utc::now());
+
+        sqlx::query(
+            r#"
+            INSERT INTO nso_sources (id, name, api_resource_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            "#,
+        )
+        .bind(&id)
+        .bind(&source.name)
+        .bind(&source.api_resource_id)
+        .bind(&now)
+        .bind(&now)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| ProviderError::Database(e.to_string()))?;
+
+        self.get_nso_source(&id).await
+    }
+
+    async fn update_nso_source(
+        &self,
+        id: &str,
+        update: UpdateNsoSource,
+    ) -> Result<NsoSource, ProviderError> {
+        let current = self.get_nso_source(id).await?;
+        let now = format_datetime(&Utc::now());
+
+        let name = update.name.unwrap_or(current.name);
+        let api_resource_id = update.api_resource_id.unwrap_or(current.api_resource_id);
+
+        sqlx::query(
+            "UPDATE nso_sources SET name = ?, api_resource_id = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(&name)
+        .bind(&api_resource_id)
+        .bind(&now)
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| ProviderError::Database(e.to_string()))?;
+
+        self.get_nso_source(id).await
+    }
+
+    async fn delete_nso_source(&self, id: &str) -> Result<(), ProviderError> {
+        self.delete_by_id("nso_sources", "id", id, "NSO source").await
     }
 
     // === NetStacks-Crawler Sources (Phase 22) ===

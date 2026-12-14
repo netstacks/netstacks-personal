@@ -39,6 +39,9 @@ import SearchField from './SearchField';
 import { useSessionSelection, SessionSelectionProvider } from '../hooks/useSessionSelection';
 import { downloadFile } from '../lib/formatters';
 import { showToast } from './Toast';
+import { getSettings } from '../hooks/useSettings';
+import { getCurrentMode } from '../api/client';
+import { openNso } from './nso/nsoEvents';
 import { confirmDialog } from './ConfirmDialog';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useHostnameFormatter } from '../hooks/useHostnameFormatter';
@@ -1641,6 +1644,10 @@ function SessionPanelContent({
     }
     if (isSessionConnected(sessionId) && onDisconnect) {
       items.push({ id: 'disconnect', label: 'Disconnect', action: () => handleDisconnectSession(sessionId) });
+    }
+    if (ctxSession !== undefined && getSettings()['integrations.nsoEnabled'] === true && getCurrentMode() !== 'enterprise') {
+      const device = { name: ctxSession.name, host: ctxSession.host };
+      items.push({ id: 'nso', label: 'Show in Cisco NSO...', action: () => openNso({ view: 'devices', device }) });
     }
     items.push(
       { id: 'favorite-divider', label: '', divider: true, action: () => {} },

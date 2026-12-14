@@ -28,6 +28,7 @@ import SettingRow from './settings/SettingRow';
 import NetBoxSourceDialog from './NetBoxSourceDialog';
 import NetBoxImportDialog from './NetBoxImportDialog';
 import SmtpSettingsSection from './SmtpSettingsSection';
+import NsoSettingsSection from './nso/NsoSettingsSection';
 import SecureCRTImportDialog from './SecureCRTImportDialog';
 import ApiResourcePicker from './ApiResourcePicker'
 import { listApiResources } from '../api/quickActions'
@@ -754,6 +755,8 @@ export default function IntegrationsTab() {
           </div>
         )}
       </SettingsSection>
+
+      <NsoSettingsSection />
 
       <SettingsSection
         title="NetStacks-Crawler Sources"

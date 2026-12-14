@@ -133,6 +133,8 @@ import ConnectionDetailsOverlay from './components/ConnectionDetailsOverlay'
 import ContextMenu, { getDeviceMenuItems, type MenuItem } from './components/ContextMenu'
 import { ToastContainer, showToast } from './components/Toast'
 import { ConfirmDialogHost, confirmDialog } from './components/ConfirmDialog'
+import NsoDialogHost from './components/nso/NsoDialog'
+import { openNso } from './components/nso/nsoEvents'
 import UpdateChecker from './components/UpdateChecker'
 import type { Connection } from './types/topology'
 import { loadPanelSettings, savePanelSettings, PANEL_SETTINGS_CHANGED, type PanelSettings } from './api/panelSettings'
@@ -6463,6 +6465,11 @@ def main(command: str = "show version"):
     run: () => openApiClient(),
   })
   useCommand({
+    id: 'tools.nso', label: 'Cisco NSO…', category: 'tools',
+    when: () => getSettings()['integrations.nsoEnabled'] === true && !isEnterprise,
+    run: () => openNso(),
+  })
+  useCommand({
     id: 'tools.api-new-request', label: 'API Client: New Request', category: 'tools',
     run: () => handleOpenApiRequestTab({}),
   })
@@ -9002,6 +9009,9 @@ def main(command: str = "show version"):
 
       {/* Confirmation dialog host (imperative API: confirmDialog({...})) */}
       <ConfirmDialogHost />
+
+      {/* Cisco NSO window (opened with openNso(); only when NSO is enabled) */}
+      <NsoDialogHost />
 
       {/* First-run onboarding wizard (SP2) — standalone only: it writes AI
           and integration config to the local agent. */}

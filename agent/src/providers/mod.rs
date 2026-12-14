@@ -449,6 +449,27 @@ pub trait DataProvider: Send + Sync {
     /// Delete a LibreNMS source
     async fn delete_librenms_source(&self, id: &str) -> Result<(), ProviderError>;
 
+    // === Cisco NSO Sources ===
+
+    /// List all NSO sources
+    async fn list_nso_sources(&self) -> Result<Vec<NsoSource>, ProviderError>;
+
+    /// Get an NSO source by ID
+    async fn get_nso_source(&self, id: &str) -> Result<NsoSource, ProviderError>;
+
+    /// Create a new NSO source
+    async fn create_nso_source(&self, source: NewNsoSource) -> Result<NsoSource, ProviderError>;
+
+    /// Update an existing NSO source
+    async fn update_nso_source(
+        &self,
+        id: &str,
+        update: UpdateNsoSource,
+    ) -> Result<NsoSource, ProviderError>;
+
+    /// Delete an NSO source
+    async fn delete_nso_source(&self, id: &str) -> Result<(), ProviderError>;
+
     // === NetStacks-Crawler Sources (Phase 22) ===
 
     /// List all NetStacks-Crawler sources

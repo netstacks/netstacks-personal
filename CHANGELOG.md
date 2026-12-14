@@ -16,6 +16,17 @@ git log, not here.
 This section accumulates changes since the last published release. It will
 become the entry for the next tagged version.
 
+### Added
+- Cisco NSO (optional, off by default): connect to your own NSO server with your
+  own NSO login. Turn it on under Settings → Integrations → Cisco NSO and add a
+  server that points at an API Resource with Basic auth. The NSO window (command
+  palette *Cisco NSO…*, or *Show in Cisco NSO...* on a session) lists NSO's
+  devices, imports them as sessions, and runs the actions NSO offers for a device
+  such as check-sync, compare-config and sync-from. The Services view builds its
+  forms from the YANG models on the NSO server, so every service, field and
+  action comes from NSO; each change can be dry-run to see the device commands
+  before it is committed. The AI assistant gets NSO tools while the feature is on.
+
 ## [0.3.8] - 2026-12-14
 
 ## [0.3.9] - 2026-12-14

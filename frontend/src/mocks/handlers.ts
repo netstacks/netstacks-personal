@@ -20,6 +20,7 @@ import type { SmtpConfig } from '../api/smtp'
 import type { LspPluginListItem } from '../lsp/types'
 import type { UserPluginInput } from '../lsp/installationApi'
 import type { LibreNmsSource } from '../api/librenms'
+import type { NsoSource } from '../api/nso'
 import type { MappedKey } from '../api/mappedKeys'
 import type { McpServer } from '../api/mcp'
 import type { NetStacksCrawlerSource } from '../api/netstacksCrawler'
@@ -367,6 +368,7 @@ export const handlers = [
   ...collection('mcp/servers', [] as McpServer[], () => ({ args: [], url: null, enabled: true, connected: false, tools: [] })),
   http.get(`${API}/task-approvals`, () => HttpResponse.json<PendingInteraction[]>([])),
   ...collection('librenms-sources', [] as LibreNmsSource[]),
+  ...collection('nso-sources', [] as NsoSource[]),
   ...collection('netstacks-crawler-sources', [] as NetStacksCrawlerSource[]),
 
   // Sidebar panels (topology, changes, agents, workspaces)

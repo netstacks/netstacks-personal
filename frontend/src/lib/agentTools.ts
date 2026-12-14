@@ -1151,6 +1151,60 @@ export const LIBRENMS_TOOLS: AgentTool[] = [
 ];
 
 // ============================================
+// Cisco NSO Tools
+// ============================================
+
+const nsoSourceIdParam = {
+  type: 'string',
+  description: 'The NSO source ID (from list_integration_sources)',
+} as const;
+
+export const nsoListDevicesToolDefinition: AgentTool = {
+  name: 'nso_list_devices',
+  description: 'List the devices a Cisco NSO server manages: name, management address and port, NED id and type, authgroup and admin state. Never returns device configuration.',
+  parameters: {
+    type: 'object',
+    properties: { source_id: nsoSourceIdParam },
+    required: ['source_id'],
+  },
+};
+
+export const nsoGetModelToolDefinition: AgentTool = {
+  name: 'nso_get_model',
+  description: 'Read Cisco NSO\'s YANG model. Without "path": list the services NSO has loaded (their keypaths). With "path" (a keypath with YANG prefixes, e.g. /l3vpn:vpn/l3vpn or /ncs:devices/device{ce0}): return the fields under it (name, type, keys, mandatory, enum values, defaults), the actions it offers, the keys of existing list entries, and the RESTCONF path to use with nso_restconf. Call this before building any payload: never guess field names.',
+  parameters: {
+    type: 'object',
+    properties: {
+      source_id: nsoSourceIdParam,
+      path: { type: 'string', description: 'Keypath to describe. Omit to list services.' },
+    },
+    required: ['source_id'],
+  },
+};
+
+export const nsoRestconfToolDefinition: AgentTool = {
+  name: 'nso_restconf',
+  description: 'Send one RESTCONF request to a Cisco NSO server. GET reads data (use ?fields= or ?depth= to keep responses small; never GET a whole device config tree without them). POST on an action path runs it (e.g. /data/tailf-ncs:devices/device=ce0/check-sync). POST/PUT/PATCH/DELETE on data change NSO and push configuration to devices: ALWAYS send the edit first with dry_run set, show the user the result, and only then repeat it without dry_run. Paths are relative to the RESTCONF root, use module names (not prefixes), and list keys go after "=" percent-encoded; nso_get_model returns the right path.',
+  parameters: {
+    type: 'object',
+    properties: {
+      source_id: nsoSourceIdParam,
+      method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], description: 'HTTP method' },
+      path: { type: 'string', description: 'Path relative to the RESTCONF root, e.g. /data/tailf-ncs:devices/device=ce0/check-sync' },
+      body: { type: 'object', description: 'JSON body (RFC 7951). For an action with parameters: {"input": {...}}.' },
+      dry_run: { type: 'string', enum: ['native', 'cli', 'xml'], description: 'Preview an edit without committing: native = device commands, cli = NSO diff.' },
+    },
+    required: ['source_id', 'method', 'path'],
+  },
+};
+
+export const NSO_TOOLS: AgentTool[] = [
+  nsoListDevicesToolDefinition,
+  nsoGetModelToolDefinition,
+  nsoRestconfToolDefinition,
+];
+
+// ============================================
 // NetStacks-Crawler Tools
 // ============================================
 
@@ -1632,6 +1686,7 @@ export function getToolByName(name: string): AgentTool | undefined {
     NEIGHBOR_DISCOVERY_TOOLS.find(tool => tool.name === name) ||
     NETBOX_TOPOLOGY_TOOLS.find(tool => tool.name === name) ||
     LIBRENMS_TOOLS.find(tool => tool.name === name) ||
+    NSO_TOOLS.find(tool => tool.name === name) ||
     NETSTACKS_CRAWLER_TOOLS.find(tool => tool.name === name) ||
     MOP_TOOLS.find(tool => tool.name === name) ||
     REMOTE_FILE_TOOLS.find(tool => tool.name === name);
@@ -1654,6 +1709,7 @@ export type ToolCategory =
   | 'topology-enrichment'
   | 'netbox'
   | 'librenms'
+  | 'nso'
   | 'netstacks-crawler'
   | 'mop'
   | 'memory'
@@ -1730,6 +1786,10 @@ export const TOOL_CATEGORIES: Record<ToolCategory, { label: string; description:
   'librenms': {
     label: 'LibreNMS Integration',
     description: 'Query LibreNMS for devices and L2 neighbor links',
+  },
+  'nso': {
+    label: 'Cisco NSO Integration',
+    description: 'Query Cisco NSO devices, models and services, and make changes with a dry-run first',
   },
   'netstacks-crawler': {
     label: 'NetStacks-Crawler Integration',
@@ -1839,6 +1899,9 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
   { name: 'librenms_search_device_by_ip', category: 'librenms', description: 'Find a LibreNMS device by IP address', shortDescription: 'Search by IP', effect: 'read' },
   { name: 'librenms_get_device_link_stats', category: 'librenms', description: 'Get L2 links for a device WITH per-port utilization, errors, speed, oper status', shortDescription: 'Link port stats', effect: 'read' },
   { name: 'librenms_import_topology', category: 'librenms', description: 'Bulk-import devices + L2 links from LibreNMS into a topology', shortDescription: 'Import topology', effect: 'write' },
+  { name: 'nso_list_devices', category: 'nso', description: 'List the devices a Cisco NSO server manages', shortDescription: 'List NSO devices', effect: 'read' },
+  { name: 'nso_get_model', category: 'nso', description: 'Read NSO\'s service list and YANG models', shortDescription: 'Read NSO model', effect: 'read' },
+  { name: 'nso_restconf', category: 'nso', description: 'Send a RESTCONF request to Cisco NSO (GET counts as a read)', shortDescription: 'NSO RESTCONF request', effect: 'http' },
 
   // NetStacks-Crawler Tools
   { name: 'netstacks_crawler_list_devices', category: 'netstacks-crawler', description: 'List all NetStacks-Crawler devices', shortDescription: 'List devices', effect: 'read' },
@@ -1953,6 +2016,8 @@ export interface ToolAvailability {
   hasNetBoxTopology?: boolean; // netbox_get_neighbors, netbox_import_topology
   // LibreNMS integration tools
   hasLibreNms?: boolean; // librenms_* tools
+  // Cisco NSO tools (NSO enabled in settings and a server configured)
+  hasNso?: boolean; // nso_* tools
   // NetStacks-Crawler integration tools
   hasNetStacksCrawler?: boolean; // netstacks_crawler_* tools
   // MOP creation tools
@@ -2069,13 +2134,18 @@ export function getAvailableTools(availability: ToolAvailability, disabledTools:
     tools.push(...LIBRENMS_TOOLS);
   }
 
+  // Include Cisco NSO tools when NSO is enabled and a server is configured
+  if (availability.hasNso) {
+    tools.push(...NSO_TOOLS);
+  }
+
   // Include NetStacks-Crawler tools when a Crawler source is configured
   if (availability.hasNetStacksCrawler) {
     tools.push(...NETSTACKS_CRAWLER_TOOLS);
   }
 
   // Include integration sources discovery tool when any integration or MCP servers are available
-  if (availability.hasNetBoxTopology || availability.hasLibreNms || availability.hasNetStacksCrawler || availability.hasMcpServers) {
+  if (availability.hasNetBoxTopology || availability.hasLibreNms || availability.hasNso || availability.hasNetStacksCrawler || availability.hasMcpServers) {
     tools.push(listIntegrationSourcesToolDefinition);
   }
 

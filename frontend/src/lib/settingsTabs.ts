@@ -52,7 +52,7 @@ export const SETTINGS_TABS: readonly SettingsTabEntry[] = [
   { tab: 'sessionLogs', label: 'Session Logs', keywords: ['log', 'session', 'capture', 'output', 'transcript'], available: standaloneOnly },
   // Workspace defaults use the admin-only global /settings route on the Controller.
   { tab: 'workspaces', label: 'Workspaces', keywords: ['workspace', 'git', 'accounts', 'github', 'gitlab', 'ai', 'tool', 'auto-launch', 'terminal', 'explorer', 'default'], available: standaloneOnly },
-  { tab: 'integrations', label: 'Integrations', keywords: ['integration', 'netbox', 'netstacksCrawler', 'librenms'], available: a => !a.isEnterprise && a.hasFeature('local_integrations') },
+  { tab: 'integrations', label: 'Integrations', keywords: ['integration', 'netbox', 'netstacksCrawler', 'librenms', 'nso', 'cisco nso'], available: a => !a.isEnterprise && a.hasFeature('local_integrations') },
   // Troubleshooting recorder settings are localStorage-only (no Controller
   // backing), like its sibling local-recording tabs.
   { tab: 'troubleshooting', label: 'Troubleshooting', keywords: ['troubleshoot', 'recording', 'session', 'capture'], available: a => !a.isEnterprise && a.hasFeature('local_session_recording') },

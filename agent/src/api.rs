@@ -2048,7 +2048,7 @@ pub struct GetNetBoxTokenResponse {
 /// known cloud-metadata or unspecified addresses (SSRF mitigation).
 /// RFC1918 addresses are intentionally allowed — NetBox/LibreNMS instances
 /// are commonly deployed on private networks.
-fn validate_proxy_url(url: &str) -> Result<(), ApiError> {
+pub(crate) fn validate_proxy_url(url: &str) -> Result<(), ApiError> {
     let trimmed = url.trim();
     let after_scheme = if let Some(rest) = trimmed.strip_prefix("https://") {
         rest

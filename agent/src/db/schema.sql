@@ -240,6 +240,16 @@ CREATE TABLE IF NOT EXISTS netbox_sources (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Cisco NSO sources (user-side NSO integration over RESTCONF / JSON-RPC)
+-- NSO URL + username/password live on the linked api_resources row.
+CREATE TABLE IF NOT EXISTS nso_sources (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    api_resource_id TEXT NOT NULL REFERENCES api_resources(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- LibreNMS sources (Phase 22 - AI Neighbor Discovery)
 -- API URL + credentials live on the linked api_resources row.
 CREATE TABLE IF NOT EXISTS librenms_sources (

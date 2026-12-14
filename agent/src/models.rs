@@ -1339,6 +1339,33 @@ pub struct UpdateLibreNmsSource {
     pub api_resource_id: Option<String>,
 }
 
+// === Cisco NSO Sources ===
+
+/// Cisco NSO source configuration. The NSO base URL, username/password and
+/// TLS settings live on the linked API Resource.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NsoSource {
+    pub id: String,
+    pub name: String,
+    pub api_resource_id: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Request to create a new NSO source
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NewNsoSource {
+    pub name: String,
+    pub api_resource_id: String,
+}
+
+/// Request to update an NSO source (all fields optional for partial updates)
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct UpdateNsoSource {
+    pub name: Option<String>,
+    pub api_resource_id: Option<String>,
+}
+
 /// LibreNMS device from API
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LibreNmsDevice {

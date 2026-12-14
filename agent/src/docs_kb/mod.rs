@@ -30,6 +30,11 @@ pub static DOCS: &[KbDoc] = &[
         content: include_str!("crawler-netdisco.md"),
     },
     KbDoc {
+        slug: "nso",
+        title: "Cisco NSO: devices, actions and service forms",
+        content: include_str!("nso.md"),
+    },
+    KbDoc {
         slug: "enrichment",
         title: "Enrichment: sources and token matchers",
         content: include_str!("enrichment.md"),
