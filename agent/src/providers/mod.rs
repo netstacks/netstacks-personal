@@ -470,6 +470,38 @@ pub trait DataProvider: Send + Sync {
     /// Delete an NSO source
     async fn delete_nso_source(&self, id: &str) -> Result<(), ProviderError>;
 
+    // === NSO device links ===
+
+    /// List session ↔ NSO device links, optionally filtered by session and/or source
+    async fn list_nso_device_links(
+        &self,
+        session_id: Option<&str>,
+        source_id: Option<&str>,
+    ) -> Result<Vec<NsoDeviceLink>, ProviderError>;
+
+    /// Link a session to an NSO device
+    async fn create_nso_device_link(
+        &self,
+        link: NewNsoDeviceLink,
+    ) -> Result<NsoDeviceLink, ProviderError>;
+
+    /// Change a link's device name or method
+    async fn update_nso_device_link(
+        &self,
+        id: &str,
+        update: UpdateNsoDeviceLink,
+    ) -> Result<NsoDeviceLink, ProviderError>;
+
+    /// Remove a link
+    async fn delete_nso_device_link(&self, id: &str) -> Result<(), ProviderError>;
+
+    /// Upsert or clear one session's link on one NSO source
+    async fn set_session_nso_link(
+        &self,
+        session_id: &str,
+        req: SetSessionNsoLink,
+    ) -> Result<Option<NsoDeviceLink>, ProviderError>;
+
     // === NetStacks-Crawler Sources (Phase 22) ===
 
     /// List all NetStacks-Crawler sources

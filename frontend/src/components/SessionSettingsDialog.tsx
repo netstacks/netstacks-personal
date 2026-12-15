@@ -36,6 +36,11 @@ import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 import DialogFooter from './DialogFooter';
 import Tooltip from './Tooltip';
 import ModalFrame from './ModalFrame';
+import SessionNsoTab, { saveSessionNsoLinks, type SessionNsoLinks } from './nso/SessionNsoTab';
+import { listNsoSources } from '../api/nso';
+import { listNsoLinks } from '../api/nsoLinks';
+import { getSettings } from '../hooks/useSettings';
+import { showToast } from './Toast';
 interface SessionSettingsDialogProps {
   isOpen: boolean;
   session: Session | null;  // null = create mode, session = edit mode
@@ -54,7 +59,7 @@ interface SessionSettingsDialogProps {
   onSaveAndOpenConsole?: (session: Session) => void;
 }
 
-export type SessionSettingsTab = 'general' | 'ssh' | 'console' | 'terminal' | 'context' | 'memory';
+export type SessionSettingsTab = 'general' | 'ssh' | 'console' | 'terminal' | 'context' | 'memory' | 'nso';
 
 // Font family options for terminal
 const FONT_FAMILY_OPTIONS = [
@@ -172,6 +177,10 @@ function SessionSettingsDialog({
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const hasAITools = useCapabilitiesStore((s) => s.hasFeature('local_ai_tools'));
+  // Cisco NSO links (sourceId → device name); saved with the session.
+  const [nsoAvailable, setNsoAvailable] = useState(false);
+  const [nsoInitial, setNsoInitial] = useState<SessionNsoLinks>({});
+  const [nsoLinks, setNsoLinks] = useState<SessionNsoLinks>({});
 
   const isEditing = !!session;
   const selectedProfile = profiles.find((p) => p.id === selectedProfileId) ?? null;
@@ -333,10 +342,26 @@ function SessionSettingsDialog({
         setJumpDependents(null);
       }
 
+      // Cisco NSO: the tab shows only when NSO is on and a server is set up.
+      setNsoAvailable(false);
+      setNsoInitial({});
+      setNsoLinks({});
+      if (session && !isEnterprise && getSettings()['integrations.nsoEnabled'] === true) {
+        Promise.all([listNsoSources(), listNsoLinks({ sessionId: session.id })])
+          .then(([sources, existing]) => {
+            const initial: SessionNsoLinks = {};
+            for (const src of sources) initial[src.id] = existing.find(l => l.nso_source_id === src.id)?.nso_device_name ?? null;
+            setNsoInitial(initial);
+            setNsoLinks(initial);
+            setNsoAvailable(sources.length > 0);
+          })
+          .catch(() => setNsoAvailable(false));
+      }
+
       // Focus name input after a short delay
       setTimeout(() => nameInputRef.current?.focus(), 50);
     }
-  }, [isOpen, session, defaultFolderId, initialTab]);
+  }, [isOpen, session, defaultFolderId, initialTab, isEnterprise]);
 
   // Dirty-state guard — snapshot the loaded session (or create-mode
   // defaults) and prompt before discarding edits on close.
@@ -369,6 +394,7 @@ function SessionSettingsDialog({
     consoleProtocol: session.console_protocol || 'ssh',
     consoleProfileId: session.console_profile_id || '',
     consoleLegacySsh: session.console_legacy_ssh || false,
+    nsoLinks: nsoInitial,
   } : {
     name: '', host: '', port: 22, folderId: defaultFolderId || null,
     selectedProfileId: '', protocol: 'ssh' as Protocol, jumpSelection: '',
@@ -380,7 +406,8 @@ function SessionSettingsDialog({
     fontFamily: null as string | null,
     consoleHost: '', consolePort: '' as number | '', consoleProtocol: 'ssh' as Protocol,
     consoleProfileId: '', consoleLegacySsh: false,
-  }, [session, defaultFolderId]);
+    nsoLinks: nsoInitial,
+  }, [session, defaultFolderId, nsoInitial]);
 
   const currentSnapshot = {
     name, host, port, folderId, selectedProfileId, protocol, jumpSelection,
@@ -388,6 +415,7 @@ function SessionSettingsDialog({
     localEcho, fontSizeOverride, cliFlavor, autoCommands, sftpStartPath,
     terminalTheme, fontFamily,
     consoleHost, consolePort, consoleProtocol, consoleProfileId, consoleLegacySsh,
+    nsoLinks,
   };
 
   const { confirmDiscard, reset: resetDirty } = useDirtyGuard(currentSnapshot, {
@@ -479,6 +507,11 @@ function SessionSettingsDialog({
         savedSession = await updateSession(session.id, sessionData);
       } else {
         savedSession = await createSession(sessionData);
+      }
+
+      if (nsoAvailable) {
+        const failed = await saveSessionNsoLinks(savedSession.id, nsoInitial, nsoLinks);
+        if (failed.length > 0) showToast(`Session saved, but the NSO link was not: ${failed.map(f => f.error).join('; ')}`, 'warning');
       }
 
       // Mark snapshot clean before invoking the close — otherwise the
@@ -592,6 +625,7 @@ function SessionSettingsDialog({
     { id: 'terminal', label: 'Terminal' },
     ...(hasAITools ? [{ id: 'context' as SessionSettingsTab, label: 'Context', requiresSession: true }] : []),
     ...(hasAITools ? [{ id: 'memory' as SessionSettingsTab, label: 'Device Memory', requiresSession: true }] : []),
+    ...(nsoAvailable ? [{ id: 'nso' as SessionSettingsTab, label: 'NSO', requiresSession: true }] : []),
   ];
 
   const availableTabs = tabs.filter(tab => !tab.requiresSession || isEditing);
@@ -1298,6 +1332,13 @@ function SessionSettingsDialog({
               currentUser={selectedProfile?.username || 'Unknown'}
               initialExpandedId={initialContextId}
             />
+          </div>
+        )}
+
+        {/* Cisco NSO links (only for existing sessions) */}
+        {activeTab === 'nso' && isEditing && session && nsoAvailable && (
+          <div className="settings-tab-content">
+            <SessionNsoTab session={session} value={nsoLinks} onChange={setNsoLinks} />
           </div>
         )}
 

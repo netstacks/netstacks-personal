@@ -16,6 +16,8 @@ git log, not here.
 This section accumulates changes since the last published release. It will
 become the entry for the next tagged version.
 
+## [0.3.12] - 2026-12-14
+
 ### Added
 - Cisco NSO (optional, off by default): connect to your own NSO server with your
   own NSO login. Turn it on under Settings → Integrations → Cisco NSO and add a
@@ -26,6 +28,21 @@ become the entry for the next tagged version.
   forms from the YANG models on the NSO server, so every service, field and
   action comes from NSO; each change can be dry-run to see the device commands
   before it is committed. The AI assistant gets NSO tools while the feature is on.
+- Cisco NSO tab: NSO now opens as a tab in the main window (one per NSO server)
+  with Devices, Services and an Explorer for NSO's whole data model. Each device
+  has a **Live** console that runs commands through the live-status exec actions
+  its NED offers, a live state browser, its NED RPCs and NSO actions with forms
+  built from their YANG input, and the configuration stored in NSO. Nothing is
+  hard-coded: what a device offers is read from NSO, and NSO's access rules
+  decide what you may run.
+- Sessions can be linked to their NSO devices (Session settings → NSO, Link to
+  session…, Auto-link all…, or Import as sessions…). Linked sessions show an NSO
+  badge, and a linked device opens its SSH session or console in one click.
+- An **NSO Services** panel in the left sidebar lists services and instances,
+  and an **NSO** item on the left of the status bar shows each server's state.
+- AI: new `nso_device_capabilities` and `nso_live_exec` tools. NSO requests other
+  than GET (including live exec) are refused unless AI Config Mode is on, and
+  still need approval in Auto mode.
 
 ## [0.3.8] - 2026-12-14
 

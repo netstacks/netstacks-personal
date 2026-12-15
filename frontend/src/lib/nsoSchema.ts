@@ -85,7 +85,7 @@ const PRIMITIVES = new Set([
   'union', 'identityref', 'instance-identifier', 'leafref',
 ])
 
-function infoText(info: NsoSchemaNode['info']): string {
+export function infoText(info: NsoSchemaNode['info']): string {
   if (!info) return ''
   if (typeof info === 'string') return info
   return typeof info.string === 'string' ? info.string : ''
@@ -192,10 +192,10 @@ function buildField(node: NsoSchemaNode, parentPrefix: string, types: Map<string
     case 'leaf':
     case 'key':
       if (!isConfig(node)) return null
-      return { ...base, kind: 'leaf', ...leafTyping(node, types), isLeafref: node.is_leafref === true || !!node.leafref_target, leafrefTarget: typeof node.leafref_target === 'string' ? node.leafref_target : undefined }
+      return { ...base, kind: 'leaf', ...leafTyping(node, types), isLeafref: node.is_leafref === true || !!leafrefTargetOf(node), leafrefTarget: leafrefTargetOf(node) }
     case 'leaf-list':
       if (!isConfig(node)) return null
-      return { ...base, kind: 'leaf-list', ...leafTyping(node, types), isLeafref: node.is_leafref === true || !!node.leafref_target, leafrefTarget: typeof node.leafref_target === 'string' ? node.leafref_target : undefined }
+      return { ...base, kind: 'leaf-list', ...leafTyping(node, types), isLeafref: node.is_leafref === true || !!leafrefTargetOf(node), leafrefTarget: leafrefTargetOf(node) }
     case 'container': {
       if (!isConfig(node)) return null
       const children = buildFields(node.children, prefix, types, [])
@@ -244,11 +244,36 @@ function listKeys(node: NsoSchemaNode): string[] {
 }
 
 /** The root schema node, whether NSO sent `data` as one node or as a child array. */
+/** Where a leafref points: NSO 6.x sends `leafref_targets` (a list), older releases `leafref_target`. */
+export function leafrefTargetOf(node: NsoSchemaNode): string | undefined {
+  if (typeof node.leafref_target === 'string' && node.leafref_target) return node.leafref_target
+  const many = node.leafref_targets
+  return Array.isArray(many) && typeof many[0] === 'string' ? many[0] : undefined
+}
+
 export function schemaRoot(schema: NsoSchemaResult): NsoSchemaNode | null {
   const d = schema.data
   if (!d) return null
   if (Array.isArray(d)) return d.length === 1 && d[0].children ? d[0] : { kind: 'container', name: '', children: d }
   return d
+}
+
+/**
+ * YANG prefix -> XML namespace for every node in a schema tree. NED schemas
+ * mounted under a device carry their own modules, which NSO's global prefix
+ * map does not list; the namespace is how their module names are found.
+ */
+export function collectPrefixNamespaces(root: NsoSchemaNode | null): Map<string, string> {
+  const out = new Map<string, string>()
+  const walk = (node: NsoSchemaNode) => {
+    const q = node.qname ?? ''
+    const i = q.indexOf(':')
+    if (i > 0 && typeof node.namespace === 'string' && !out.has(q.slice(0, i))) out.set(q.slice(0, i), node.namespace)
+    for (const c of node.children ?? []) walk(c)
+    for (const c of node.cases ?? []) walk(c)
+  }
+  if (root) walk(root)
+  return out
 }
 
 /**
@@ -515,9 +540,78 @@ function quoteKey(key: string): string {
   return /[\s"{}\\]/.test(key) || key === '' ? `"${key.replace(/(["\\])/g, '\\$1')}"` : key
 }
 
+/**
+ * Split the key group of the last list entry off a keypath:
+ * `/l3vpn:vpn/l3vpn{acme}` -> base `/l3vpn:vpn/l3vpn`, keys [`acme`].
+ * `keys` is null when the keypath does not end in a key group.
+ */
+export function splitInstanceKeypath(keypath: string): { base: string; keys: string[] | null } {
+  const kp = keypath.trim()
+  if (!kp.endsWith('}')) return { base: kp, keys: null }
+  let start = -1
+  let quoted = false
+  for (let i = 0; i < kp.length; i++) {
+    const ch = kp[i]
+    if (quoted) {
+      if (ch === '\\') i++
+      else if (ch === '"') quoted = false
+    } else if (ch === '"') quoted = true
+    else if (ch === '{') start = i
+    else if (ch === '}' && i !== kp.length - 1) start = -1
+  }
+  if (start < 0) return { base: kp, keys: null }
+  return { base: kp.slice(0, start), keys: splitKeys(kp.slice(start + 1, -1)) }
+}
+
 /** `base` plus the keys of one list entry: `/l3vpn:vpn/l3vpn` + [`acme`] -> `/l3vpn:vpn/l3vpn{acme}`. */
 export function keypathWithKeys(base: string, keys: string[]): string {
   return `${base}{${keys.map(quoteKey).join(' ')}}`
+}
+
+/**
+ * Convert an instance-identifier (`/x:svc[x:name='acme']`, as NSO reports in
+ * `service-list`) to a keypath (`/x:svc{acme}`). Keypaths pass through.
+ */
+export function instanceIdToKeypath(id: string): string {
+  let out = ''
+  let keys: string[] = []
+  let i = 0
+  const flush = () => {
+    if (keys.length > 0) out = keypathWithKeys(out, keys)
+    keys = []
+  }
+  while (i < id.length) {
+    const ch = id[i]
+    if (ch === '[') {
+      const eq = id.indexOf('=', i)
+      let j = eq + 1
+      while (id[j] === ' ') j++
+      const q = id[j]
+      let value: string
+      if (q === "'" || q === '"') {
+        const end = id.indexOf(q, j + 1)
+        value = id.slice(j + 1, end)
+        i = id.indexOf(']', end) + 1
+      } else {
+        const end = id.indexOf(']', j)
+        value = id.slice(j, end).trim()
+        i = end + 1
+      }
+      keys.push(value)
+      continue
+    }
+    flush()
+    if (ch === '{') {
+      const end = id.indexOf('}', i)
+      out += id.slice(i, end + 1)
+      i = end + 1
+      continue
+    }
+    out += ch
+    i++
+  }
+  flush()
+  return out
 }
 
 /**

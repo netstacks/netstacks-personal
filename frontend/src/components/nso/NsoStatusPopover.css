@@ -1,0 +1,40 @@
+/* Status bar NSO popover — same shape as the Tunnels popover */
+.nso-status-popover {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  width: 360px;
+  max-height: 400px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  z-index: 1000;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+.nso-status-popover-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+.nso-status-popover-list { flex: 1; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; }
+.nso-status-popover-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.nso-status-popover-item:hover { background: var(--bg-hover); }
+.nso-status-popover-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-secondary); }
+.nso-status-popover-dot.ok { background: #4ec9b0; }
+.nso-status-popover-dot.checking { background: #dcdcaa; }
+.nso-status-popover-dot.failed { background: #f14c4c; }
+.nso-status-popover-info { flex: 1; min-width: 0; }
+.nso-status-popover-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nso-status-popover-meta { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nso-status-popover-empty { padding: 16px; text-align: center; color: var(--text-secondary); }
+.nso-status-popover-footer { padding: 8px; border-top: 1px solid var(--border-color); }
+.nso-status-popover-footer button { width: 100%; }

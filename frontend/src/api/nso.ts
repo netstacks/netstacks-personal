@@ -7,15 +7,23 @@
 import { getClient, getCurrentMode } from './client'
 import { sharedAsync } from '../lib/inflight'
 import {
-  keypathToRestconf, keypathWithKeys, prefixResolver,
+  collectPrefixNamespaces, keypathToRestconf, keypathWithKeys, prefixResolver, schemaRoot,
   type NsoSchemaResult,
 } from '../lib/nsoSchema'
 import type { CliFlavor, Protocol } from './sessions'
+import { matchDevicesForSession } from '../lib/nsoDevice'
+import { dataRoots, type DataRoot } from '../lib/nsoBrowse'
+import { formatNsoText } from '../lib/nsoFormat'
 
 export interface NsoSource {
   id: string
   name: string
   api_resource_id: string
+  /** The NSO server's own SSH CLI and Web UI; unset ones default from the API Resource (see lib/nsoAccess). */
+  cli_host?: string | null
+  cli_port?: number | null
+  cli_profile_id?: string | null
+  webui_url?: string | null
   created_at: string
   updated_at: string
 }
@@ -63,17 +71,20 @@ export const listNsoSources = sharedAsync('nso:sources', async (): Promise<NsoSo
   return data
 })
 
-export async function createNsoSource(name: string, api_resource_id: string): Promise<NsoSource> {
+export type NsoSourceAccessUpdate = { cli_host?: string; cli_port?: number; cli_profile_id?: string; webui_url?: string }
+
+export async function createNsoSource(name: string, api_resource_id: string, access: NsoSourceAccessUpdate = {}): Promise<NsoSource> {
   if (getCurrentMode() === 'enterprise') throw new Error(NOT_IN_ENTERPRISE)
   try {
-    const { data } = await getClient().http.post('/nso-sources', { name, api_resource_id })
+    const { data } = await getClient().http.post('/nso-sources', { name, api_resource_id, ...access })
     return data
   } catch (err) {
     throw apiError(err, 'Failed to create NSO source')
   }
 }
 
-export async function updateNsoSource(id: string, update: { name?: string; api_resource_id?: string }): Promise<NsoSource> {
+/** Access fields: an empty string (port 0) clears the value. */
+export async function updateNsoSource(id: string, update: { name?: string; api_resource_id?: string } & NsoSourceAccessUpdate): Promise<NsoSource> {
   if (getCurrentMode() === 'enterprise') throw new Error(NOT_IN_ENTERPRISE)
   try {
     const { data } = await getClient().http.put(`/nso-sources/${id}`, update)
@@ -144,18 +155,79 @@ function unwrap<T>(r: NsoJsonRpcResult | undefined, what: string): T {
 
 // === Model (YANG) ===
 
-const prefixMaps = new Map<string, Promise<(prefix: string) => string>>()
+const prefixMaps = new Map<string, Promise<Record<string, string>>>()
 
-/** prefix -> module name lookup for one NSO source (cached for the app run). */
-export function nsoModuleResolver(sourceId: string): Promise<(prefix: string) => string> {
+/** module name -> YANG prefix for one NSO source (cached for the app run). */
+export function nsoModulePrefixes(sourceId: string): Promise<Record<string, string>> {
   let p = prefixMaps.get(sourceId)
   if (!p) {
     p = nsoJsonRpc(sourceId, [{ method: 'get_module_prefix_map' }])
-      .then(([r]) => prefixResolver(unwrap<Record<string, string>>(r, 'the module list')))
+      .then(([r]) => unwrap<Record<string, string>>(r, 'the module list'))
     p.catch(() => prefixMaps.delete(sourceId))
     prefixMaps.set(sourceId, p)
   }
   return p
+}
+
+/** prefix -> module name lookup for one NSO source (cached for the app run). */
+export function nsoModuleResolver(sourceId: string): Promise<(prefix: string) => string> {
+  return nsoModulePrefixes(sourceId).then(prefixResolver)
+}
+
+const nedModuleMaps = new Map<string, Promise<Map<string, string>>>()
+
+/**
+ * namespace -> module name for the modules of one NED, read from NSO's
+ * `devices/ned-ids` (cached for the app run).
+ */
+export function nsoNedModules(sourceId: string, nedKey: string): Promise<Map<string, string>> {
+  const cacheKey = `${sourceId}\n${nedKey}`
+  let p = nedModuleMaps.get(cacheKey)
+  if (!p) {
+    p = nsoRestconf(sourceId, {
+      method: 'GET',
+      path: `/data/tailf-ncs:devices/ned-ids/ned-id=${encodeURIComponent(nedKey)}/module?fields=name;namespace`,
+    }).then(res => {
+      if (!res.ok) throw new Error(res.error || `NSO returned HTTP ${res.status}`)
+      const body = (res.data ?? {}) as Record<string, unknown>
+      const list = body['tailf-ncs:module'] ?? body.module
+      const map = new Map<string, string>()
+      for (const m of Array.isArray(list) ? list : []) {
+        const o = m as { name?: unknown; namespace?: unknown }
+        if (typeof o.name === 'string' && typeof o.namespace === 'string') map.set(o.namespace, o.name)
+      }
+      return map
+    })
+    p.catch(() => nedModuleMaps.delete(cacheKey))
+    nedModuleMaps.set(cacheKey, p)
+  }
+  return p
+}
+
+/**
+ * prefix -> module name for paths below one device: NED prefixes resolve
+ * through the namespaces in `schemas` and the NED's module table; NSO's own
+ * prefixes (ncs, ...) through the global prefix map.
+ */
+export async function nsoDeviceModuleResolver(
+  sourceId: string,
+  nedKey: string | null,
+  schemas: (NsoSchemaResult | null)[],
+): Promise<(prefix: string) => string> {
+  const [global, nedModules] = await Promise.all([
+    nsoModuleResolver(sourceId),
+    nedKey ? nsoNedModules(sourceId, nedKey).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+  ])
+  const nsOf = new Map<string, string>()
+  for (const s of schemas) {
+    if (!s) continue
+    for (const [prefix, ns] of collectPrefixNamespaces(schemaRoot(s))) if (!nsOf.has(prefix)) nsOf.set(prefix, ns)
+  }
+  return prefix => {
+    const ns = nsOf.get(prefix)
+    const ned = ns ? nedModules.get(ns) : undefined
+    return ned ?? global(prefix)
+  }
 }
 
 export interface NsoServicePoint {
@@ -220,6 +292,35 @@ export async function getNsoModel(sourceId: string, keypath: string, opts: { lev
   return { schema, instances }
 }
 
+/** Key tuples of a list's entries (e.g. a service's instances). */
+export async function listNsoInstances(sourceId: string, keypath: string): Promise<string[][]> {
+  const [r] = await nsoJsonRpc(sourceId, [{ method: 'get_list_keys', params: { path: keypath, chunk_size: 500 } }])
+  const keys = (unwrap<{ keys?: unknown } | null>(r, 'the instances') ?? {}).keys
+  return Array.isArray(keys) ? keys.map(k => (Array.isArray(k) ? k.map(String) : [String(k)])) : []
+}
+
+export interface NsoYangModule { name: string; namespace: string }
+
+/** Every YANG module NSO has loaded (name + namespace), for the model explorer. */
+export async function listNsoYangModules(sourceId: string): Promise<NsoYangModule[]> {
+  const res = await nsoRestconf(sourceId, { method: 'GET', path: '/data/ietf-yang-library:modules-state/module?fields=name;namespace' })
+  if (!res.ok) throw new Error(res.error || `NSO returned HTTP ${res.status}`)
+  const body = (res.data ?? {}) as Record<string, unknown>
+  const list = body['ietf-yang-library:module'] ?? body.module
+  return (Array.isArray(list) ? list : [])
+    .filter((m): m is NsoYangModule => !!m && typeof (m as NsoYangModule).name === 'string' && typeof (m as NsoYangModule).namespace === 'string')
+    .map(m => ({ name: m.name, namespace: m.namespace }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The top-level nodes a module defines (get_schema by namespace; a bare `/` is not accepted). */
+export async function getNsoModuleRoots(sourceId: string, namespace: string): Promise<NsoSchemaResult> {
+  const [r] = await nsoJsonRpc(sourceId, [
+    { method: 'get_schema', params: { namespace, levels: 1, insert_values: false, evaluate_when_entries: false } },
+  ])
+  return unwrap<NsoSchemaResult>(r, 'the module')
+}
+
 const leafrefCache = new Map<string, Promise<string[]>>()
 
 /**
@@ -261,6 +362,8 @@ export interface NsoDevice {
   /** cli, netconf, generic or snmp */
   nedType: string | null
   nedId: string | null
+  /** Full ned-id as NSO keys it (`cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76`). */
+  nedKey: string | null
   /** Transport for CLI NEDs (ssh or telnet). */
   cliProtocol: string | null
   adminState: string | null
@@ -278,6 +381,7 @@ export function parseNsoDevice(raw: unknown): NsoDevice | null {
   if (!name) return null
   let nedType: string | null = null
   let nedId: string | null = null
+  let nedKey: string | null = null
   let cliProtocol: string | null = null
   const deviceType = d['device-type']
   if (deviceType && typeof deviceType === 'object') {
@@ -288,6 +392,7 @@ export function parseNsoDevice(raw: unknown): NsoDevice | null {
         const id = str(b['ned-id'])
         // "cisco-ios-cli-6.77:cisco-ios-cli-6.77" -> "cisco-ios-cli-6.77"
         nedId = id ? id.slice(id.indexOf(':') + 1) : null
+        nedKey = id
         cliProtocol = str(b.protocol)
       }
       break
@@ -303,6 +408,7 @@ export function parseNsoDevice(raw: unknown): NsoDevice | null {
     description: str(d.description),
     nedType,
     nedId,
+    nedKey,
     cliProtocol,
     adminState: str(state['admin-state']),
   }
@@ -361,15 +467,13 @@ export function nsoDeviceKeypath(name: string): string {
   return keypathWithKeys('/ncs:devices/device', [name])
 }
 
-/** Find the NSO device behind a session: by name first, then by management address. */
+/**
+ * Find the NSO device behind a session: by name first, then by management
+ * address, then by short name. When several tie, the first one.
+ */
 export function matchNsoDevice(devices: NsoDevice[], hint: { name?: string; host?: string }): NsoDevice | null {
-  const name = hint.name?.trim().toLowerCase()
-  const host = hint.host?.trim().toLowerCase()
-  const short = (s: string) => s.split('.')[0]
-  return (name ? devices.find(d => d.name.toLowerCase() === name) : undefined)
-    ?? (host ? devices.find(d => d.address.toLowerCase() === host || d.name.toLowerCase() === host) : undefined)
-    ?? (name ? devices.find(d => short(d.name.toLowerCase()) === short(name)) : undefined)
-    ?? null
+  const m = matchDevicesForSession(devices, { name: hint.name ?? '', host: hint.host ?? '' })
+  return m.best ?? m.candidates[0] ?? null
 }
 
 // === Actions ===
@@ -378,8 +482,13 @@ export function matchNsoDevice(devices: NsoDevice[], hint: { name?: string; host
  * Run a YANG action at a keypath (for example a device's `check-sync`).
  * `input` is the RFC 7951 object for the action's input parameters.
  */
-export async function runNsoAction(sourceId: string, actionKeypath: string, input?: Record<string, unknown>): Promise<NsoRestconfResponse> {
-  const moduleOf = await nsoModuleResolver(sourceId)
+export async function runNsoAction(
+  sourceId: string,
+  actionKeypath: string,
+  input?: Record<string, unknown>,
+  resolver?: (prefix: string) => string,
+): Promise<NsoRestconfResponse> {
+  const moduleOf = resolver ?? await nsoModuleResolver(sourceId)
   const path = `/data${keypathToRestconf(actionKeypath, moduleOf)}`
   return nsoRestconf(sourceId, {
     method: 'POST',
@@ -395,7 +504,12 @@ export function renderNsoOutput(res: NsoRestconfResponse): string {
   const blocks: string[] = []
   const walk = (v: unknown, label: string) => {
     if (typeof v === 'string') {
-      if (v.includes('\n')) blocks.push(label ? `# ${label}\n${v.trimEnd()}` : v.trimEnd())
+      // XML or JSON embedded in a string field is shown pretty-printed.
+      const formatted = formatNsoText(v)
+      if (v.includes('\n') || formatted.language !== 'plaintext') {
+        const body = formatted.language === 'plaintext' ? v.trimEnd() : formatted.text
+        blocks.push(label ? `# ${label}\n${body}` : body)
+      }
       return
     }
     if (Array.isArray(v)) {
@@ -413,4 +527,101 @@ export function renderNsoOutput(res: NsoRestconfResponse): string {
   }
   walk(res.data, '')
   return blocks.length > 0 ? blocks.join('\n\n') : JSON.stringify(res.data, null, 2)
+}
+
+// === Data browser (Explorer) ===
+
+/** The top-level data nodes NSO holds, like the root of NSO's web UI config editor. */
+export async function listNsoDataRoots(sourceId: string): Promise<DataRoot[]> {
+  const [res, prefixes] = await Promise.all([
+    nsoRestconf(sourceId, { method: 'GET', path: '/data?depth=1' }),
+    nsoModulePrefixes(sourceId),
+  ])
+  if (!res.ok) throw new Error(res.error || `NSO returned HTTP ${res.status}`)
+  return dataRoots(res.data, prefixes)
+}
+
+/** One node of NSO's data: its schema one level down, with current values filled in. */
+export async function getNsoNode(sourceId: string, keypath: string): Promise<NsoSchemaResult> {
+  const [r] = await nsoJsonRpc(sourceId, [
+    { method: 'get_schema', params: { path: keypath, levels: 1, insert_values: true, evaluate_when_entries: true } },
+  ])
+  if (!r?.ok && /not.found|not_found/i.test(r?.error ?? '')) throw new Error(`NSO has nothing at ${keypath}.`)
+  if (!r?.ok && /invalid.path|invalid_params|Invalid parameters/i.test(r?.error ?? '')) throw new Error(`${keypath} is not a path in NSO's model. Write it as a keypath with YANG prefixes, e.g. /ncs:devices/device{name}.`)
+  return unwrap<NsoSchemaResult>(r, 'this node')
+}
+
+/** One page of a list's entries, with the given leaves as columns (keys first). */
+export async function queryNsoList(
+  sourceId: string, keypath: string, columns: string[], offset = 1, chunk = 100,
+): Promise<{ rows: string[][]; total: number | null }> {
+  const [r] = await nsoJsonRpc(sourceId, [{ method: 'query', params: {
+    path: keypath, selection: columns, chunk_size: chunk, initial_offset: offset, result_as: 'string', include_total: true,
+  } }])
+  const res = unwrap<{ results?: unknown; total_number_of_results?: unknown } | null>(r, 'the list entries') ?? {}
+  const rows = Array.isArray(res.results)
+    ? res.results.map(row => (Array.isArray(row) ? row.map(v => (v === null || v === undefined ? '' : String(v))) : [String(row)]))
+    : []
+  return { rows, total: typeof res.total_number_of_results === 'number' ? res.total_number_of_results : null }
+}
+
+export type NsoShowFormat = 'cli' | 'xml' | 'json'
+
+/** NSO's configuration below a keypath, as CLI text, XML, or (pretty-printed) JSON. Empty when there is none. */
+export async function showNsoConfig(sourceId: string, keypath: string, format: NsoShowFormat): Promise<string> {
+  const [r] = await nsoJsonRpc(sourceId, [{ method: 'show_config', params: { path: keypath, result_as: format } }])
+  const res = unwrap<{ config?: unknown; data?: unknown } | null>(r, 'the configuration') ?? {}
+  if (format === 'json') {
+    const data = res.data
+    return data && typeof data === 'object' && Object.keys(data).length ? JSON.stringify(data, null, 2) : ''
+  }
+  return typeof res.config === 'string' ? res.config : ''
+}
+
+// === Service overlay ===
+
+/**
+ * A device's configuration, or one section of it, with NSO's service metadata
+ * (backpointers and refcounts). `section` is a RESTCONF path below the
+ * device's `config`, e.g. `junos:configuration/interfaces`.
+ */
+export async function getNsoDeviceConfigMeta(sourceId: string, device: string, section?: string): Promise<unknown> {
+  const res = await nsoRestconf(sourceId, { method: 'GET', path: `${nsoDevicePath(device)}/config${section ? `/${section}` : ''}?with-service-meta-data=true` })
+  if (!res.ok) throw new Error(res.error || `NSO returned HTTP ${res.status}`)
+  return res.data
+}
+
+export interface NsoConfigSection {
+  /** The first word of its Set lines. */
+  label: string
+  /** RESTCONF path below the device's `config`. */
+  restconf: string
+  /** Set-path prefix of the section's parent (for a section read on its own). */
+  base: string[]
+}
+
+/**
+ * The top-level sections of a device's configuration, read from NSO. When
+ * the NED puts everything under one root (Junos `configuration`), the
+ * sections are that root's children.
+ */
+export async function listNsoDeviceConfigSections(sourceId: string, device: string): Promise<NsoConfigSection[]> {
+  const top = await nsoRestconf(sourceId, { method: 'GET', path: `${nsoDevicePath(device)}/config?depth=1` })
+  if (!top.ok) throw new Error(top.error || `NSO returned HTTP ${top.status}`)
+  const unwrap = (d: unknown) => {
+    const o = (d ?? {}) as Record<string, unknown>
+    const k = Object.keys(o)
+    return k.length === 1 && o[k[0]] && typeof o[k[0]] === 'object' && !Array.isArray(o[k[0]]) ? (o[k[0]] as Record<string, unknown>) : o
+  }
+  const keys = Object.keys(unwrap(top.data)).filter(k => !k.startsWith('@'))
+  const localName = (k: string) => k.slice(k.indexOf(':') + 1)
+  if (keys.length === 1) {
+    const root = keys[0]
+    const inner = await nsoRestconf(sourceId, { method: 'GET', path: `${nsoDevicePath(device)}/config/${root}?depth=1` })
+    if (inner.ok) {
+      const kids = Object.keys(unwrap(inner.data)).filter(k => !k.startsWith('@'))
+      if (kids.length > 0) return kids.map(k => ({ label: localName(k), restconf: `${root}/${k}`, base: [localName(root)] }))
+    }
+  }
+  return keys.map(k => ({ label: localName(k), restconf: k, base: [] }))
 }

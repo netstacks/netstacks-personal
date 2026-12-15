@@ -41,6 +41,12 @@ async function connect(host: string, profile?: string): Promise<QuickConnectInfo
 }
 
 describe('Quick Connect without saving', () => {
+  it('pre-fills the host and port it was opened with', () => {
+    render(<QuickConnectDialog isOpen onClose={() => {}} onConnect={vi.fn()} initialHost="nso.example.net" initialPort={2024} />)
+    expect(screen.getByLabelText('Host')).toHaveValue('nso.example.net')
+    expect(screen.getByLabelText('Port')).toHaveValue(2024)
+  })
+
   it('standalone: hands back the whole target and the tab never opens a local shell', async () => {
     const info = await connect('r1.lab', 'p1')
     expect(info).toEqual({ host: 'r1.lab', port: 2222, profile_id: 'p1', username: 'admin' })

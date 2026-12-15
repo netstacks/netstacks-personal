@@ -1,0 +1,24 @@
+{
+ "junos-rpc:output": {
+  "software-information": {
+   "host-name": "junos-1",
+   "product-model": "mx10008",
+   "product-name": "jnp10008",
+   "junos-version": "25.2R1.9",
+   "package-information": [
+    {
+     "name": "os-kernel",
+     "comment": "JUNOS OS Kernel 64-bit  [20250603.72f4182_builder_bsd15_252]"
+    },
+    {
+     "name": "os-libs-compat32",
+     "comment": "JUNOS OS libs compat32 [20250603.72f4182_builder_bsd15_252]"
+    },
+    {
+     "name": "os-libs",
+     "comment": "JUNOS OS libs [20250603.72f4182_builder_bsd15_252]"
+    }
+   ]
+  }
+ }
+}

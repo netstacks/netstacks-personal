@@ -15,7 +15,7 @@
 //!   read methods are allowed and they run in a read transaction.
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -25,7 +25,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 use crate::api::{ApiError, AppState};
-use crate::models::{NewNsoSource, NsoSource, UpdateNsoSource};
+use crate::models::{
+    NewNsoDeviceLink, NewNsoSource, NsoDeviceLink, NsoSource, SetSessionNsoLink, UpdateNsoDeviceLink,
+    UpdateNsoSource,
+};
 
 const YANG_JSON: &str = "application/yang-data+json";
 
@@ -100,6 +103,59 @@ pub async fn delete_nso_source(
 ) -> Result<StatusCode, ApiError> {
     state.provider.delete_nso_source(&id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// === Device links (session ↔ NSO device) ===
+
+#[derive(Debug, Deserialize)]
+pub struct NsoLinkFilter {
+    pub session_id: Option<String>,
+    pub source_id: Option<String>,
+}
+
+pub async fn list_nso_links(
+    State(state): State<Arc<AppState>>,
+    Query(filter): Query<NsoLinkFilter>,
+) -> Result<Json<Vec<NsoDeviceLink>>, ApiError> {
+    Ok(Json(
+        state
+            .provider
+            .list_nso_device_links(filter.session_id.as_deref(), filter.source_id.as_deref())
+            .await?,
+    ))
+}
+
+pub async fn create_nso_link(
+    State(state): State<Arc<AppState>>,
+    Json(link): Json<NewNsoDeviceLink>,
+) -> Result<(StatusCode, Json<NsoDeviceLink>), ApiError> {
+    let created = state.provider.create_nso_device_link(link).await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+pub async fn update_nso_link(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(update): Json<UpdateNsoDeviceLink>,
+) -> Result<Json<NsoDeviceLink>, ApiError> {
+    Ok(Json(state.provider.update_nso_device_link(&id, update).await?))
+}
+
+pub async fn delete_nso_link(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    state.provider.delete_nso_device_link(&id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Upsert or clear (`nso_device_name: null`) one session's link on one NSO source.
+pub async fn set_session_nso_link(
+    State(state): State<Arc<AppState>>,
+    Path(session_id): Path<String>,
+    Json(req): Json<SetSessionNsoLink>,
+) -> Result<Json<Option<NsoDeviceLink>>, ApiError> {
+    Ok(Json(state.provider.set_session_nso_link(&session_id, req).await?))
 }
 
 // === Client ===

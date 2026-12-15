@@ -1,0 +1,1814 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{xr-1}",
+  "prefix": "ncs",
+  "types": {
+   "http://tail-f.com/ns/ncs:t414884486": [
+    {
+     "leaf_type": [
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "http://tail-f.com/ns/ncs:t414884486",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "http://tail-f.com/ns/ncs:t1138427815": [
+    {
+     "name": "http://tail-f.com/ns/ncs:t1138427815",
+     "enumeration": [
+      {
+       "label": "reject"
+      },
+      {
+       "label": "accept"
+      }
+     ]
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "http://tail-f.com/ns/ncs:trace-output": [
+    {
+     "bits": [
+      "file",
+      "external"
+     ],
+     "size": 32
+    }
+   ],
+   "http://tail-f.com/ns/ncs:trace-flag": [
+    {
+     "name": "http://tail-f.com/ns/ncs:trace-flag",
+     "enumeration": [
+      {
+       "label": "false",
+       "info": "Trace is disabled"
+      },
+      {
+       "label": "raw",
+       "info": "Raw, unformatted data"
+      },
+      {
+       "label": "pretty",
+       "info": "Pretty-printed data"
+      }
+     ]
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "http://tail-f.com/ns/ncs:t1512165894": [
+    {
+     "name": "http://tail-f.com/ns/ncs:t1512165894",
+     "range": {
+      "value": [
+       [
+        "1",
+        "4294967"
+       ]
+      ]
+     }
+    },
+    {
+     "name": "uint32"
+    }
+   ],
+   "http://tail-f.com/ns/ncs:node-name": [
+    {
+     "name": "http://tail-f.com/ns/ncs:node-name"
+    },
+    {
+     "name": "urn:ietf:params:xml:ns:yang:ietf-inet-types:domain-name",
+     "min-length": {
+      "value": 1
+     },
+     "max-length": {
+      "value": 253
+     },
+     "pattern": {
+      "value": "((([a-zA-Z0-9_]([a-zA-Z0-9\\-_]){0,61})?[a-zA-Z0-9]\\.)*([a-zA-Z0-9_]([a-zA-Z0-9\\-_]){0,61})?[a-zA-Z0-9]\\.?)|\\."
+     }
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "urn:ietf:params:xml:ns:yang:ietf-inet-types:port-number": [
+    {
+     "name": "urn:ietf:params:xml:ns:yang:ietf-inet-types:port-number",
+     "range": {
+      "value": [
+       [
+        "0",
+        "65535"
+       ]
+      ]
+     }
+    },
+    {
+     "name": "uint16"
+    }
+   ],
+   "urn:ietf:params:xml:ns:yang:ietf-inet-types:host": [
+    {
+     "union": [
+      [
+       {
+        "name": "urn:ietf:params:xml:ns:yang:ietf-inet-types:ip-address"
+       },
+       {
+        "name": "ip-address"
+       }
+      ],
+      [
+       {
+        "name": "urn:ietf:params:xml:ns:yang:ietf-inet-types:domain-name",
+        "min-length": {
+         "value": 1
+        },
+        "max-length": {
+         "value": 253
+        },
+        "pattern": {
+         "value": "((([a-zA-Z0-9_]([a-zA-Z0-9\\-_]){0,61})?[a-zA-Z0-9]\\.)*([a-zA-Z0-9_]([a-zA-Z0-9\\-_]){0,61})?[a-zA-Z0-9]\\.?)|\\."
+        }
+       },
+       {
+        "name": "string"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "data": {
+  "contains_when_statement": true,
+  "kind": "list-entry",
+  "name": "device",
+  "qname": "ncs:device",
+  "info": {
+   "string": "The list of managed devices"
+  },
+  "access": {
+   "create": true,
+   "read": true,
+   "update": true,
+   "delete": true,
+   "execute": false
+  },
+  "leafrefGroups": [
+   [
+    "authgroup"
+   ],
+   [
+    "device-profile"
+   ],
+   [
+    "device-group"
+   ]
+  ],
+  "leafref_groups": [
+   [
+    "authgroup"
+   ],
+   [
+    "device-profile"
+   ],
+   [
+    "device-group"
+   ]
+  ],
+  "flags": [
+   "CS_CHILD_READ_ONLY",
+   "CS_CHILD_READ_WRITE"
+  ],
+  "children": [
+   {
+    "kind": "key",
+    "name": "name",
+    "qname": "ncs:name",
+    "info": {
+     "string": "A string uniquely identifying the managed device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": false,
+     "delete": false,
+     "execute": false
+    },
+    "type": {
+     "name": "string",
+     "primitive": true
+    }
+   },
+   {
+    "kind": "leaf",
+    "name": "created",
+    "qname": "ncs:created",
+    "info": {
+     "string": "When the device was created"
+    },
+    "config": false,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "name": "date-and-time",
+     "primitive": true
+    },
+    "readonly": true
+   },
+   {
+    "kind": "leaf",
+    "name": "last-modified",
+    "qname": "ncs:last-modified",
+    "info": {
+     "string": "When the device configuration was last modified"
+    },
+    "config": false,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "name": "date-and-time",
+     "primitive": true
+    },
+    "readonly": true
+   },
+   {
+    "kind": "leaf",
+    "name": "last-connected",
+    "qname": "ncs:last-connected",
+    "info": {
+     "string": "When the device was last successfully connected"
+    },
+    "config": false,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "name": "date-and-time",
+     "primitive": true
+    },
+    "readonly": true
+   },
+   {
+    "kind": "leaf",
+    "name": "last-in-sync",
+    "qname": "ncs:last-in-sync",
+    "info": {
+     "string": "When the device was last in sync"
+    },
+    "config": false,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "name": "date-and-time",
+     "primitive": true
+    },
+    "readonly": true
+   },
+   {
+    "kind": "list",
+    "name": "rename-history",
+    "qname": "ncs:rename-history",
+    "info": {
+     "string": "This device was renamed from the original name in 'from'\nto it's current name in 'to'. The leaf 'when' records the\ntime at which this rename was made."
+    },
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "config": false,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "choice",
+    "name": "address-choice",
+    "qname": "ncs:address-choice",
+    "cases": [
+     {
+      "kind": "case",
+      "name": "device",
+      "qname": "ncs:device",
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "address",
+        "qname": "ncs:address",
+        "info": {
+         "string": "IP address or host name for the management interface"
+        },
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "urn:ietf:params:xml:ns:yang:ietf-inet-types",
+         "name": "host"
+        }
+       },
+       {
+        "kind": "leaf",
+        "name": "port",
+        "qname": "ncs:port",
+        "info": {
+         "string": "Port for the management interface"
+        },
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "urn:ietf:params:xml:ns:yang:ietf-inet-types",
+         "name": "port-number"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "case",
+      "name": "lsa-device",
+      "qname": "ncs:lsa-device",
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "lsa-remote-node",
+        "qname": "ncs:lsa-remote-node",
+        "info": {
+         "string": "Setting lsa-remote-node indicates that this device is the same\nas the cluster node. When set the address and port of the\ncluster node is used for this device."
+        },
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "is_leafref": true,
+        "leafref_targets": [
+         "/ncs:cluster/remote-node/name"
+        ],
+        "when_targets": [
+         "/ncs:devices/device/device-type/netconf/ned-id"
+        ],
+        "type": {
+         "namespace": "http://tail-f.com/ns/ncs",
+         "name": "node-name"
+        },
+        "flags": [
+         "CS_IS_LEAFREF"
+        ],
+        "deps": [
+         "/ncs:cluster/remote-node",
+         "/ncs:devices/device/device-type/netconf/ned-id"
+        ]
+       }
+      ]
+     }
+    ],
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "local-user",
+    "qname": "ncs:local-user",
+    "info": {
+     "string": "The local user is used when setting up a device\nconnection for call home connections."
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "name": "string",
+     "primitive": true
+    }
+   },
+   {
+    "kind": "container",
+    "name": "ssh",
+    "qname": "ncs:ssh",
+    "info": {
+     "string": "SSH connection configuration"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "description",
+    "qname": "ncs:description",
+    "info": {
+     "string": "Free form textual description"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "name": "string",
+     "primitive": true
+    }
+   },
+   {
+    "kind": "container",
+    "name": "location",
+    "qname": "ncs:location",
+    "info": {
+     "string": "Physical location of devices in the group"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "authgroup",
+    "qname": "ncs:authgroup",
+    "info": {
+     "string": "Authentication credentials for the device"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "is_leafref": true,
+    "leafref_targets": [
+     "/ncs:devices/authgroups/group/name"
+    ],
+    "type": {
+     "name": "string",
+     "primitive": true
+    },
+    "flags": [
+     "CS_IS_LEAFREF"
+    ],
+    "deps": [
+     "/ncs:devices/authgroups/group"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "device-type",
+    "qname": "ncs:device-type",
+    "info": {
+     "string": "Management protocol for the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "auto-configure",
+    "qname": "ncs:auto-configure",
+    "info": {
+     "string": "Auto configure the device.\nAutomatically selects a suitable Network Element Driver\nfrom the currently loaded packages and then provisions the\ndevice by performing required steps like fetching host keys\nand devices synchronization in the committed transaction.\n\nDepending on the authentication method of the device, it\nmight be required to configure settings\nbelow /devices/device/ned-settings for NCS to establish\na connection."
+    },
+    "presence": true,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "device-profile",
+    "qname": "ncs:device-profile",
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "is_leafref": true,
+    "leafref_targets": [
+     "/ncs:devices/profiles/profile/name"
+    ],
+    "type": {
+     "name": "string",
+     "primitive": true
+    },
+    "flags": [
+     "CS_IS_LEAFREF"
+    ],
+    "deps": [
+     "/ncs:devices/profiles/profile"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "connect-timeout",
+    "qname": "ncs:connect-timeout",
+    "info": {
+     "string": "Timeout in seconds for new connections"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "units": "seconds",
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "t1512165894"
+    }
+   },
+   {
+    "kind": "leaf",
+    "name": "read-timeout",
+    "qname": "ncs:read-timeout",
+    "info": {
+     "string": "Timeout in seconds used when reading data"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "units": "seconds",
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "t1512165894"
+    }
+   },
+   {
+    "kind": "leaf",
+    "name": "write-timeout",
+    "qname": "ncs:write-timeout",
+    "info": {
+     "string": "Timeout in seconds used when writing data"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "units": "seconds",
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "t1512165894"
+    }
+   },
+   {
+    "kind": "choice",
+    "name": "wait-for-lock-choice",
+    "qname": "ncs:wait-for-lock-choice",
+    "cases": [
+     {
+      "kind": "case",
+      "name": "no-wait-for-lock",
+      "qname": "ncs:no-wait-for-lock",
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "no-wait-for-lock",
+        "qname": "ncs:no-wait-for-lock",
+        "info": {
+         "string": "The action can't be performed while the device is being\ncommitted to (or waiting in the commit queue). This is to avoid\ngetting inconsistent data when reading the configuration.\nThis specifies that the action should not wait for device lock,\ninstead, it should immediately fail if the device is being locked."
+        },
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        }
+       }
+      ]
+     },
+     {
+      "kind": "case",
+      "name": "wait-for-lock",
+      "qname": "ncs:wait-for-lock",
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "container",
+        "name": "wait-for-lock",
+        "qname": "ncs:wait-for-lock",
+        "info": {
+         "string": "The action can't be performed while the device is being\ncommitted to (or waiting in the commit queue). This is to avoid\ngetting inconsistent data when reading the configuration.\nThis specifies a timeout to wait for a device lock to be placed\nin the commit queue. The lock will be automatically released once\nthe action has been executed."
+        },
+        "presence": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "flags": [
+         "CS_CHILD_READ_WRITE"
+        ]
+       }
+      ]
+     }
+    ],
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "ssh-keep-alive",
+    "qname": "ncs:ssh-keep-alive",
+    "info": {
+     "string": "Controls SSH keep alive settings"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "ssh-algorithms",
+    "qname": "ncs:ssh-algorithms",
+    "info": {
+     "string": "Supported (allowed) algorithms that should be used during\nSSH algorithm negotiations."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "ned-keep-alive",
+    "qname": "ncs:ned-keep-alive",
+    "info": {
+     "string": "Controls NED keep alive settings"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "connect-retries",
+    "qname": "ncs:connect-retries",
+    "info": {
+     "string": "Retry connect on transient errors"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "trace",
+    "qname": "ncs:trace",
+    "info": {
+     "string": "Trace the southbound communication to devices"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "trace-flag"
+    }
+   },
+   {
+    "kind": "leaf",
+    "name": "trace-output",
+    "qname": "ncs:trace-output",
+    "info": {
+     "string": "Trace data output mode."
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "trace-output"
+    }
+   },
+   {
+    "kind": "container",
+    "name": "ned-settings",
+    "qname": "ncs:ned-settings",
+    "info": {
+     "string": "Control which device capabilities NCS uses"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "commit-queue",
+    "qname": "ncs:commit-queue",
+    "info": {
+     "string": "Control settings for the commit queue"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "session-limits",
+    "qname": "ncs:session-limits",
+    "info": {
+     "string": "Parameters for limiting concurrent access to the device."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "session-pool",
+    "qname": "ncs:session-pool",
+    "info": {
+     "string": "Control how sessions to related devices can be pooled."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "no-overwrite",
+    "qname": "ncs:no-overwrite",
+    "info": {
+     "string": "Control settings for no-overwrite sync check"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "lsa",
+    "qname": "ncs:lsa",
+    "info": {
+     "string": "Control settings that apply to the communication between this node\nand the LSA node the setting applies to. These settings do not\npropagate further in the LSA cluster and are ignored if set on a\ndevice that is not an LSA node."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "out-of-sync-commit-behaviour",
+    "qname": "ncs:out-of-sync-commit-behaviour",
+    "info": {
+     "string": "Specifies the behaviour of a commit operation involving a\ndevice that is out of sync with NCS. Value accept assumes that\nthe device's sync state is unknown and it is cleared on commit.\nThe default behaviour is to reject such commits."
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "t1138427815"
+    }
+   },
+   {
+    "kind": "choice",
+    "name": "choice-lsa",
+    "qname": "ncs:choice-lsa",
+    "cases": [
+     {
+      "kind": "case",
+      "name": "use-lsa",
+      "qname": "ncs:use-lsa",
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "use-lsa",
+        "qname": "ncs:use-lsa",
+        "info": {
+         "string": "Handle the LSA nodes as such. This is the default."
+        },
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        }
+       }
+      ]
+     },
+     {
+      "kind": "case",
+      "name": "no-lsa",
+      "qname": "ncs:no-lsa",
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "no-lsa",
+        "qname": "ncs:no-lsa",
+        "info": {
+         "string": "Do not handle any of the LSA nodes as such. These nodes\nwill be handled as any other device. This has the same\nresult as adding the commit flag 'no-lsa' to every commit."
+        },
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        }
+       }
+      ]
+     }
+    ],
+    "default": "use-lsa",
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "confirm-network-state",
+    "qname": "ncs:confirm-network-state",
+    "info": {
+     "string": "Control settings for confirm-network-state sync check"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "active-settings",
+    "qname": "ncs:active-settings",
+    "info": {
+     "string": "Show all active settings for the device"
+    },
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "list",
+    "name": "live-status-protocol",
+    "qname": "ncs:live-status-protocol",
+    "info": {
+     "string": "Additional protocols for the live-tree (read-only)"
+    },
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "key": [
+     "name"
+    ],
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "leafrefGroups": [
+     [
+      "authgroup"
+     ]
+    ],
+    "leafref_groups": [
+     [
+      "authgroup"
+     ]
+    ],
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "state",
+    "qname": "ncs:state",
+    "info": {
+     "string": "Show states for the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "source",
+    "qname": "ncs:source",
+    "info": {
+     "string": "How the device was added to NCS"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "list",
+    "name": "capability",
+    "qname": "ncs:capability",
+    "info": {
+     "string": "A list of capabilities supported by the device"
+    },
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "config": false,
+    "key": [
+     "uri"
+    ],
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "list",
+    "name": "module",
+    "qname": "ncs:module",
+    "info": {
+     "string": "This is a list of the YANG modules implemented by the device\nthat are also supported by the NED for the device.\n\nThis list is populated the first time NCS connects to the\ndevice."
+    },
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "config": false,
+    "key": [
+     "name"
+    ],
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "platform",
+    "qname": "ncs:platform",
+    "info": {
+     "string": "Contains vendor-specific information for\nidentifying the system platform.\n\nNEDs MAY augment this container with more device-specific\nnodes."
+    },
+    "mandatory": true,
+    "config": false,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "config",
+    "qname": "ncs:config",
+    "info": {
+     "string": "NCS copy of the device configuration"
+    },
+    "is_mount_point": true,
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "leafrefGroups": [
+     [
+      "cisco-ios-xr:apply-group"
+     ],
+     [
+      "cisco-ios-xr:exclude-group"
+     ]
+    ],
+    "leafref_groups": [
+     [
+      "cisco-ios-xr:apply-group"
+     ],
+     [
+      "cisco-ios-xr:exclude-group"
+     ]
+    ],
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "live-status",
+    "qname": "ncs:live-status",
+    "info": {
+     "string": "Status data fetched from the device"
+    },
+    "is_mount_point": true,
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc",
+    "qname": "ncs:rpc",
+    "info": {
+     "string": "RPCs from the device"
+    },
+    "is_mount_point": true,
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    }
+   },
+   {
+    "kind": "container",
+    "name": "notifications",
+    "qname": "ncs:notifications",
+    "info": {
+     "string": "Notifications from the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "when_targets": [
+     "/ncs:devices/device/device-type/cli",
+     "/ncs:devices/device/device-type/generic",
+     "/ncs:devices/device/device-type/netconf"
+    ],
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ],
+    "deps": [
+     "/ncs:devices/device/device-type/cli",
+     "/ncs:devices/device/device-type/generic",
+     "/ncs:devices/device/device-type/netconf"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "telemetry",
+    "qname": "ncs:telemetry",
+    "info": {
+     "string": "Telemetry from the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "when_targets": [
+     "/ncs:devices/device/device-type/cli",
+     "/ncs:devices/device/device-type/generic",
+     "/ncs:devices/device/device-type/netconf"
+    ],
+    "flags": [
+     "CS_CHILD_READ_ONLY",
+     "CS_CHILD_READ_WRITE"
+    ],
+    "deps": [
+     "/ncs:devices/device/capability",
+     "/ncs:devices/device/capability/uri",
+     "/ncs:devices/device/device-type/cli",
+     "/ncs:devices/device/device-type/generic",
+     "/ncs:devices/device/device-type/netconf"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "services",
+    "qname": "ncs:services",
+    "mandatory": true,
+    "config": false,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "leaf-list",
+    "name": "device-group",
+    "qname": "ncs:device-group",
+    "info": {
+     "string": "Device groups the device is a member of"
+    },
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "is_leafref": true,
+    "leafref_targets": [
+     "/ncs:devices/device-group/name"
+    ],
+    "type": {
+     "namespace": "http://tail-f.com/ns/ncs",
+     "name": "t414884486"
+    },
+    "readonly": true,
+    "flags": [
+     "CS_IS_LEAFREF"
+    ],
+    "deps": [
+     "/ncs:devices/device-group"
+    ]
+   },
+   {
+    "kind": "leaf",
+    "name": "snmp-notification-address",
+    "qname": "ncs:snmp-notification-address",
+    "info": {
+     "string": "Notification address if different from device address"
+    },
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "type": {
+     "namespace": "urn:ietf:params:xml:ns:yang:ietf-inet-types",
+     "name": "host"
+    }
+   },
+   {
+    "kind": "container",
+    "name": "alarm-summary",
+    "qname": "al:alarm-summary",
+    "info": {
+     "string": "A summary of all active alarms per device."
+    },
+    "namespace": "http://tail-f.com/ns/ncs-alarms",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ]
+   },
+   {
+    "kind": "action",
+    "name": "migrate",
+    "qname": "ncs:migrate",
+    "info": {
+     "string": "Migrate the device to a new NED type"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "copy-capabilities",
+    "qname": "ncs:copy-capabilities",
+    "info": {
+     "string": "Note: this action overwrites existing list of capabilities.\n\nThis action copies the list of capabilities and the list of modules\nfrom another device or profile. When used on a device, this action\nis only intended to be used for pre-provisioning: it is not possible\nto override capabilities and modules provided by the\nNED implementation using this action."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "find-capabilities",
+    "qname": "ncs:find-capabilities",
+    "info": {
+     "string": "This action overwrites existing list of capabilities.\n\nThis action is only intended to be used for\npre-provisioning: it is not possible to override\ncapabilities and modules provided by the NED implementation\nusing this action.\n\nThis action populates the list of capabilities based on the\nconfigured ned-id for the device, if possible.  NCS will\nlook up the package corresponding to the ned-id and add all\nthe modules from these packages to the list of device\ncapabilities and list of modules.  It is the responsibility\nof the caller to verify that the automatically populated\nlist of capabilities matches actual device capabilities.\nThe list of capabilities can then be fine-tuned using\nadd-capability and capability/remove actions.\n\nCurrently this approach works only for CLI and generic\ndevices."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "add-capability",
+    "qname": "ncs:add-capability",
+    "info": {
+     "string": "This action adds a capability to the list of capabilities.\n\nThis action is only intended to be used for\npre-provisioning.  It is not possible to override\ncapabilities and modules provided by the NED implementation\nusing this action.\n\nIf a uri is specified, then it is parsed as a YANG\ncapability string, and module, revision, feature and\ndeviation parameters are derived from the string.\n\nIf a module is specified, then the namespace is looked up\nin the list of loaded namespaces and a capability string is\nconstructed automatically.  If a module is specified and\nthe attempt to look it up failed, then the action does\nnothing.\n\nIf a module is specified or can be derived from the\ncapability string, then the module is also added/replaced\nin the list of modules."
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "apply-template",
+    "qname": "ncs:apply-template",
+    "info": {
+     "string": "Take a named template and apply it here"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    },
+    "leafrefGroups": [
+     [
+      "template-name"
+     ]
+    ],
+    "leafref_groups": [
+     [
+      "template-name"
+     ]
+    ],
+    "flags": [
+     "CLI_CONFIGURE_MODE"
+    ]
+   },
+   {
+    "kind": "action",
+    "name": "instantiate-from-other-device",
+    "qname": "ncs:instantiate-from-other-device",
+    "info": {
+     "string": "Instantiate the config for the device from existing device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    },
+    "leafrefGroups": [
+     [
+      "device-name"
+     ]
+    ],
+    "leafref_groups": [
+     [
+      "device-name"
+     ]
+    ],
+    "flags": [
+     "CLI_CONFIGURE_MODE"
+    ]
+   },
+   {
+    "kind": "action",
+    "name": "compare-config",
+    "qname": "ncs:compare-config",
+    "info": {
+     "string": "Compare the actual device config with the NCS copy"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "sync-from",
+    "qname": "ncs:sync-from",
+    "info": {
+     "string": "Synchronize the config by pulling from the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "sync-to",
+    "qname": "ncs:sync-to",
+    "info": {
+     "string": "Synchronize the config by pushing to the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "check-sync",
+    "qname": "ncs:check-sync",
+    "info": {
+     "string": "Check if the NCS config is in sync with the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "check-yang-modules",
+    "qname": "ncs:check-yang-modules",
+    "info": {
+     "string": "Check if NCS and the device have compatible YANG modules"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "connect",
+    "qname": "ncs:connect",
+    "info": {
+     "string": "Connect to the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "disconnect",
+    "qname": "ncs:disconnect",
+    "info": {
+     "string": "Close all sessions to the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "ping",
+    "qname": "ncs:ping",
+    "info": {
+     "string": "ICMP ping the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "delete-config",
+    "qname": "ncs:delete-config",
+    "info": {
+     "string": "Delete the config in NCS without deleting it on the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "scp-to",
+    "qname": "ncs:scp-to",
+    "info": {
+     "string": "Secure copy file to the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "scp-from",
+    "qname": "ncs:scp-from",
+    "info": {
+     "string": "Secure copy file to the device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "rename",
+    "qname": "ncs:rename",
+    "info": {
+     "string": "Rename this device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   },
+   {
+    "kind": "action",
+    "name": "load-native-config",
+    "qname": "ncs:load-native-config",
+    "info": {
+     "string": "Load configuration data in native format"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    },
+    "flags": [
+     "CLI_CONFIGURE_MODE"
+    ],
+    "deps": [
+     "/ncs:devices/device/device-type/cli",
+     "/ncs:devices/device/device-type/generic",
+     "/ncs:devices/device/device-type/netconf"
+    ]
+   },
+   {
+    "kind": "action",
+    "name": "clear-trace",
+    "qname": "ncs:clear-trace",
+    "info": {
+     "string": "Clear the trace file for this device"
+    },
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": false,
+     "update": false,
+     "delete": false,
+     "execute": true
+    }
+   }
+  ]
+ }
+}

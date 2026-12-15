@@ -1176,6 +1176,15 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
         .route("/nso-sources/:id/test", post(nso::test_nso_source))
         .route("/nso-sources/:id/restconf", post(nso::nso_restconf))
         .route("/nso-sources/:id/jsonrpc", post(nso::nso_jsonrpc))
+        .route(
+            "/nso-links",
+            get(nso::list_nso_links).post(nso::create_nso_link),
+        )
+        .route(
+            "/nso-links/:id",
+            put(nso::update_nso_link).delete(nso::delete_nso_link),
+        )
+        .route("/sessions/:id/nso-link", put(nso::set_session_nso_link))
         // Netdisco Sources (Phase 22)
         .route(
             "/netstacks-crawler-sources",

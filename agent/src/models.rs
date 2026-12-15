@@ -1348,15 +1348,37 @@ pub struct NsoSource {
     pub id: String,
     pub name: String,
     pub api_resource_id: String,
+    /// SSH CLI of the NSO server itself (ncs_cli); host defaults to the API Resource's host.
+    #[serde(default)]
+    pub cli_host: Option<String>,
+    #[serde(default)]
+    pub cli_port: Option<i64>,
+    /// Credential profile for that SSH login; without one the app asks.
+    #[serde(default)]
+    pub cli_profile_id: Option<String>,
+    /// NSO's Web UI; defaults to the API Resource's base URL.
+    #[serde(default)]
+    pub webui_url: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
 /// Request to create a new NSO source
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct NewNsoSource {
     pub name: String,
     pub api_resource_id: String,
+    /// SSH CLI of the NSO server itself (ncs_cli); host defaults to the API Resource's host.
+    #[serde(default)]
+    pub cli_host: Option<String>,
+    #[serde(default)]
+    pub cli_port: Option<i64>,
+    /// Credential profile for that SSH login; without one the app asks.
+    #[serde(default)]
+    pub cli_profile_id: Option<String>,
+    /// NSO's Web UI; defaults to the API Resource's base URL.
+    #[serde(default)]
+    pub webui_url: Option<String>,
 }
 
 /// Request to update an NSO source (all fields optional for partial updates)
@@ -1364,6 +1386,59 @@ pub struct NewNsoSource {
 pub struct UpdateNsoSource {
     pub name: Option<String>,
     pub api_resource_id: Option<String>,
+    /// For these, an empty string (port 0) clears the value.
+    #[serde(default)]
+    pub cli_host: Option<String>,
+    #[serde(default)]
+    pub cli_port: Option<i64>,
+    #[serde(default)]
+    pub cli_profile_id: Option<String>,
+    #[serde(default)]
+    pub webui_url: Option<String>,
+}
+
+/// A NetStacks session linked to one device on one NSO source.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NsoDeviceLink {
+    pub id: String,
+    pub session_id: String,
+    pub nso_source_id: String,
+    /// NSO's list key for /devices/device.
+    pub nso_device_name: String,
+    /// How the link was made: manual, import or match.
+    pub link_method: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+fn default_nso_link_method() -> String {
+    "manual".to_string()
+}
+
+/// Request to create an NSO device link
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NewNsoDeviceLink {
+    pub session_id: String,
+    pub nso_source_id: String,
+    pub nso_device_name: String,
+    #[serde(default = "default_nso_link_method")]
+    pub link_method: String,
+}
+
+/// Request to change an NSO device link
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct UpdateNsoDeviceLink {
+    pub nso_device_name: Option<String>,
+    pub link_method: Option<String>,
+}
+
+/// Set (or clear, with `nso_device_name: null`) a session's link on one NSO source.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetSessionNsoLink {
+    pub nso_source_id: String,
+    pub nso_device_name: Option<String>,
+    #[serde(default = "default_nso_link_method")]
+    pub link_method: String,
 }
 
 /// LibreNMS device from API

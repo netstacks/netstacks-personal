@@ -164,6 +164,7 @@ async fn run_migrations(pool: &SqlitePool) -> Result<(), DbError> {
     migrate_scripts_provenance(pool).await?;
     migrate_credential_profile_jump_host(pool).await?;
     migrate_jump_session_id_columns(pool).await?;
+    migrate_nso_source_access(pool).await?;
     migrate_topology_folders(pool).await?;
     migrate_git_accounts_table(pool).await?;
     migrate_lsp_plugin_tables(pool).await?;
@@ -628,6 +629,19 @@ async fn migrate_scripts_provenance(pool: &SqlitePool) -> Result<(), DbError> {
             .execute(pool)
             .await
             .map_err(|e| DbError::Migration(format!("Failed to add scripts.approved: {}", e)))?;
+    }
+    Ok(())
+}
+
+/// Add the NSO server's own SSH CLI and Web UI settings to `nso_sources`.
+async fn migrate_nso_source_access(pool: &SqlitePool) -> Result<(), DbError> {
+    for (column, ty) in [("cli_host", "TEXT"), ("cli_port", "INTEGER"), ("cli_profile_id", "TEXT"), ("webui_url", "TEXT")] {
+        if !column_exists(pool, "nso_sources", column).await? {
+            sqlx::query(&format!("ALTER TABLE nso_sources ADD COLUMN {column} {ty}"))
+                .execute(pool)
+                .await
+                .map_err(|e| DbError::Migration(format!("Failed to add nso_sources.{column}: {e}")))?;
+        }
     }
     Ok(())
 }

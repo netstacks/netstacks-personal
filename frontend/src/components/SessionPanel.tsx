@@ -42,6 +42,7 @@ import { showToast } from './Toast';
 import { getSettings } from '../hooks/useSettings';
 import { getCurrentMode } from '../api/client';
 import { openNso } from './nso/nsoEvents';
+import { useNsoSessionLinks } from './nso/useNsoSessionLinks';
 import { confirmDialog } from './ConfirmDialog';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useHostnameFormatter } from '../hooks/useHostnameFormatter';
@@ -353,6 +354,17 @@ function SessionPanelContent({
       return new Set();
     }
   });
+  const nsoLinks = useNsoSessionLinks();
+  const nsoBadge = (sessionId: string) => {
+    const l = nsoLinks.get(sessionId);
+    if (!l || l.length === 0) return null;
+    return (
+      <Tooltip label={l.map(x => `${x.sourceName}: ${x.device}`).join('\n')}>
+        <span className="session-item-nso">NSO</span>
+      </Tooltip>
+    );
+  };
+
   useEffect(() => {
     const handler = (e: StorageEvent) => {
       if (e.key !== 'session-panel-favorites') return;
@@ -1423,6 +1435,7 @@ function SessionPanelContent({
             {isFavorite(session.id) ? Icons.starFilled : Icons.star}
           </button></Tooltip>
           <span className="session-item-name">{formatName(session.name)}</span>
+          {nsoBadge(session.id)}
           {hasConsoleAccess(session) && (
             <Tooltip label={`Console: ${session.console_host}:${session.console_port}`}><span className="session-item-console">
               {Icons.console}
@@ -1647,7 +1660,12 @@ function SessionPanelContent({
     }
     if (ctxSession !== undefined && getSettings()['integrations.nsoEnabled'] === true && getCurrentMode() !== 'enterprise') {
       const device = { name: ctxSession.name, host: ctxSession.host };
-      items.push({ id: 'nso', label: 'Show in Cisco NSO...', action: () => openNso({ view: 'devices', device }) });
+      const linked = nsoLinks.get(ctxSession.id)?.[0];
+      items.push({
+        id: 'nso',
+        label: 'Show in Cisco NSO...',
+        action: () => openNso(linked ? { sourceId: linked.sourceId, view: 'devices', deviceName: linked.device } : { view: 'devices', device }),
+      });
     }
     items.push(
       { id: 'favorite-divider', label: '', divider: true, action: () => {} },
@@ -1832,6 +1850,7 @@ function SessionPanelContent({
                               {Icons.starFilled}
                             </button></Tooltip>
                             <span className="session-item-name">{formatName(session.name)}</span>
+                            {nsoBadge(session.id)}
                             {hasConsoleAccess(session) && (
                               <Tooltip label={`Console: ${session.console_host}:${session.console_port}`}><span className="session-item-console">
                                 {Icons.console}

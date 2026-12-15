@@ -23,6 +23,7 @@ export interface StatusBarSettings {
   showCommandPalette: boolean;
   showSettings: boolean;
   showScratchpad: boolean;
+  showNso: boolean;
 
   // Theme
   theme: StatusBarTheme;
@@ -53,6 +54,7 @@ export const DEFAULT_STATUS_BAR_SETTINGS: StatusBarSettings = {
   showCommandPalette: true,
   showSettings: true,
   showScratchpad: true,
+  showNso: true,
   // macOS status bars are neutral (no colored fill); elsewhere the bar follows the accent.
   theme: getPlatform() === 'macos' ? 'minimal' : 'accent',
   customColors: {

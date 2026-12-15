@@ -688,3 +688,15 @@ body[data-dragging="true"] * {
 .with-source-list .session-favorite-btn:focus-visible {
   opacity: 1;
 }
+
+.session-item-nso {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  line-height: 14px;
+  flex-shrink: 0;
+}

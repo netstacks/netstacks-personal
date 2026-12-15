@@ -41,7 +41,10 @@ import {
   importLibreNmsTopology,
   type LibreNmsSource,
 } from '../api/librenms';
-import { getNsoModel, listNsoDevices, listNsoServicePoints, listNsoSources, nsoModuleResolver, nsoRestconf } from '../api/nso';
+import { getNsoModel, listNsoDevices, listNsoServicePoints, listNsoSources, nsoModuleResolver, nsoRestconf, runNsoAction } from '../api/nso';
+import { listNsoLinks } from '../api/nsoLinks';
+import { loadNsoDeviceModel } from '../components/nso/workspace/useNsoDeviceModel';
+import { classifyNsoOutput, execInput, type NsoActionRef } from '../lib/nsoDevice';
 import { buildFormModel, keypathToRestconf, schemaActions, summarizeFields } from '../lib/nsoSchema';
 import { NSO_SOURCES_CHANGED_EVENT } from '../components/nso/nsoEvents';
 import {
@@ -1378,6 +1381,8 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
             console_configured?: boolean;
             /** A console tab is open and connected (run_console_command works) */
             console_connected?: boolean;
+            /** The NSO devices this session is linked to */
+            nso_links?: { source_id: string; device: string }[];
           }>;
 
           if (isEnterprise) {
@@ -1420,10 +1425,15 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
             }));
           } else {
             // Personal mode: fetch from local sidecar API
-            const [allSavedSessions, allFolders] = await Promise.all([
+            const [allSavedSessions, allFolders, nsoLinks] = await Promise.all([
               apiListSessions(),
-              apiListFolders()
+              apiListFolders(),
+              getSettings()['integrations.nsoEnabled'] === true ? listNsoLinks().catch(() => []) : Promise.resolve([]),
             ]);
+            const nsoLinksBySession = new Map<string, { source_id: string; device: string }[]>();
+            for (const l of nsoLinks) {
+              nsoLinksBySession.set(l.session_id, [...(nsoLinksBySession.get(l.session_id) ?? []), { source_id: l.nso_source_id, device: l.nso_device_name }]);
+            }
 
             // Build folder name lookup
             const folderMap = new Map<string, Folder>();
@@ -1457,6 +1467,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
               last_connected: s.last_connected_at,
               console_configured: hasConsoleAccess(s),
               console_connected: openConsoleIds.has(s.id),
+              nso_links: nsoLinksBySession.get(s.id),
             }));
           }
 
@@ -2655,6 +2666,70 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
           };
         } catch (err) {
           return toolError('NSO request failed', err);
+        }
+      }
+
+      case 'nso_device_capabilities': {
+        const missing = requireParam(input, 'source_id', 'device');
+        if (missing) return { content: missing, is_error: true };
+        const sourceId = input.source_id as string;
+        try {
+          const device = (await listNsoDevices(sourceId)).find(d => d.name === input.device);
+          if (!device) return { content: `NSO has no device named "${String(input.device)}". Use nso_list_devices.`, is_error: true };
+          const model = await loadNsoDeviceModel(sourceId, device);
+          if (!model.caps || !model.moduleOf) return { content: model.error ?? 'NSO returned nothing for this device', is_error: true };
+          const moduleOf = model.moduleOf;
+          const ref = (a: NsoActionRef) => ({
+            label: a.label, keypath: a.keypath, restconf_path: `/data${keypathToRestconf(a.keypath, moduleOf)}`, allowed: a.allowed,
+            ...(a.description ? { description: a.description.slice(0, 200) } : {}),
+          });
+          const text = JSON.stringify({
+            device: device.name,
+            ned_id: device.nedId,
+            exec: model.caps.execActions.map(a => ({ ...ref(a), command_field: a.commandField })),
+            live_actions: model.caps.liveActions.map(ref),
+            rpcs: model.caps.rpcs.map(ref),
+            device_actions: model.caps.deviceActions.map(ref),
+            state: model.caps.stateNodes.map(n => ({ label: n.label, restconf_path: `/data${keypathToRestconf(n.keypath, moduleOf)}` })),
+            how_to_use: 'Run exec commands with nso_live_exec. Run RPCs and actions with nso_restconf POST on restconf_path with {"input": {...}} (nso_get_model on the keypath shows the inputs). Read state with nso_restconf GET restconf_path?depth=3.',
+          }, null, 2);
+          const MAX = 60_000;
+          return {
+            content: text.length > MAX ? `${text.slice(0, MAX)}\n… (truncated at ${MAX} characters)` : text,
+            is_error: false,
+          };
+        } catch (err) {
+          return toolError('NSO device_capabilities failed', err);
+        }
+      }
+
+      case 'nso_live_exec': {
+        const missing = requireParam(input, 'source_id', 'device', 'action_path', 'command');
+        if (missing) return { content: missing, is_error: true };
+        const sourceId = input.source_id as string;
+        try {
+          const device = (await listNsoDevices(sourceId)).find(d => d.name === input.device);
+          if (!device) return { content: `NSO has no device named "${String(input.device)}". Use nso_list_devices.`, is_error: true };
+          const model = await loadNsoDeviceModel(sourceId, device);
+          const exec = model.caps?.execActions ?? [];
+          const action = exec.find(a => a.keypath === input.action_path);
+          if (!action) {
+            return {
+              content: `"${String(input.action_path)}" is not an exec action of ${device.name}. Valid action_path values: ${exec.map(a => a.keypath).join(', ') || '(none: this NED offers no live exec)'}`,
+              is_error: true,
+            };
+          }
+          const res = await runNsoAction(sourceId, action.keypath, execInput(action, String(input.command)), model.moduleOf ?? undefined);
+          const out = res.ok ? classifyNsoOutput(res.data) : null;
+          const MAX = 60_000;
+          let body = !out ? '' : out.kind === 'text' ? out.text : out.kind === 'tree' ? JSON.stringify(out.value, null, 2) : '(no output)';
+          if (body.length > MAX) body = `${body.slice(0, MAX)}\n… (truncated)`;
+          return {
+            content: `HTTP ${res.status}${res.error ? `: ${res.error}` : ''}${body ? `\n${body}` : ''}`,
+            is_error: !res.ok,
+          };
+        } catch (err) {
+          return toolError('NSO live exec failed', err);
         }
       }
 

@@ -5,8 +5,11 @@ vi.mock('../client', () => ({ getClient: () => ({ http }), getCurrentMode: () =>
 
 import {
   cliFlavorForNed, listNsoDevices, listNsoServicePoints, matchNsoDevice, parseNsoDevice, renderNsoOutput,
-  runNsoAction, terminalEndpoint, type NsoDevice, type NsoRestconfResponse,
+  runNsoAction, terminalEndpoint, nsoDeviceModuleResolver, listNsoYangModules, getNsoModuleRoots, listNsoInstances, type NsoDevice, type NsoRestconfResponse,
 } from '../nso'
+import { keypathToRestconf, type NsoSchemaResult } from '../../lib/nsoSchema'
+import xrLiveStatusJson from '../../lib/__tests__/fixtures/nso/xr-live-status.json'
+import xrNedModules from '../../lib/__tests__/fixtures/nso/xr-ned-modules.json'
 
 const res = (over: Partial<NsoRestconfResponse>): NsoRestconfResponse => ({
   ok: true, status: 200, data: null, text: null, error: null, dry_run: false, dry_run_confirmed: false, ...over,
@@ -14,7 +17,7 @@ const res = (over: Partial<NsoRestconfResponse>): NsoRestconfResponse => ({
 
 const device = (over: Partial<NsoDevice>): NsoDevice => ({
   name: 'ce0', address: '10.0.0.1', port: 22, authgroup: null, description: null,
-  nedType: 'cli', nedId: 'cisco-ios-cli-6.77', cliProtocol: 'ssh', adminState: 'unlocked', ...over,
+  nedType: 'cli', nedId: 'cisco-ios-cli-6.77', nedKey: 'cisco-ios-cli-6.77:cisco-ios-cli-6.77', cliProtocol: 'ssh', adminState: 'unlocked', ...over,
 })
 
 beforeEach(() => {
@@ -124,9 +127,63 @@ describe('renderNsoOutput', () => {
     expect(text).toBe('# ce0\ninterface Gi0/1\n description x\n\n# ce1\nrouter bgp 1\n neighbor 1.1.1.1')
   })
 
+  it('formats XML and JSON embedded in string fields', () => {
+    const xml = renderNsoOutput(res({ data: { 'dry-run-result': { native: { device: [{ name: 'pe01.example.net', data: '<rpc><edit-config><x>1</x></edit-config></rpc>' }] } } } }))
+    expect(xml).toContain('# pe01.example.net\n<rpc>\n  <edit-config>')
+    const json = renderNsoOutput(res({ data: { output: { result: '{"a":{"b":1}}' } } }))
+    expect(json).toContain('  "a": {')
+  })
+
   it('falls back to JSON for short results and reports errors', () => {
     expect(renderNsoOutput(res({ data: { 'tailf-ncs:output': { result: 'in-sync' } } }))).toContain('"result": "in-sync"')
     expect(renderNsoOutput(res({ status: 204 }))).toBe('Done (NSO returned no output).')
     expect(renderNsoOutput(res({ ok: false, status: 400, error: 'bad' }))).toBe('bad')
+  })
+})
+
+describe('NED module resolution', () => {
+  it('parses nedKey as the full ned-id', () => {
+    expect(parseNsoDevice({ name: 'a', 'device-type': { cli: { 'ned-id': 'x-1.0:x-1.0' } } })!.nedKey).toBe('x-1.0:x-1.0')
+  })
+
+  it('resolves NED prefixes to RESTCONF module names', async () => {
+    http.post.mockImplementation(async (url: string, body: { method?: string; path?: string }) => {
+      if (url.endsWith('/jsonrpc')) return { data: { results: [{ ok: true, result: { 'tailf-ncs': 'ncs' }, error: null }] } }
+      expect(body.path).toBe('/data/tailf-ncs:devices/ned-ids/ned-id=cisco-iosxr-cli-7.76%3Acisco-iosxr-cli-7.76/module?fields=name;namespace')
+      return { data: res({ data: xrNedModules }) }
+    })
+    const moduleOf = await nsoDeviceModuleResolver('src-ned', 'cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76', [xrLiveStatusJson as unknown as NsoSchemaResult])
+    expect(keypathToRestconf('/ncs:devices/device{xr-1}/live-status/cisco-ios-xr-stats:exec/any', moduleOf))
+      .toBe('/tailf-ncs:devices/device=xr-1/live-status/tailf-ned-cisco-ios-xr-stats:exec/any')
+  })
+})
+
+describe('model explorer roots', () => {
+  it('lists YANG modules with their namespaces', async () => {
+    http.post.mockResolvedValue({ data: res({ data: { 'ietf-yang-library:module': [
+      { name: 'tailf-ncs', namespace: 'http://tail-f.com/ns/ncs' }, { name: 'a-mod', namespace: 'urn:a' }, { nope: 1 },
+    ] } }) })
+    expect(await listNsoYangModules('src-y')).toEqual([
+      { name: 'a-mod', namespace: 'urn:a' }, { name: 'tailf-ncs', namespace: 'http://tail-f.com/ns/ncs' },
+    ])
+    expect(http.post.mock.calls[0][1]).toMatchObject({ method: 'GET', path: '/data/ietf-yang-library:modules-state/module?fields=name;namespace' })
+  })
+
+  it('reads a module top level by namespace', async () => {
+    http.post.mockResolvedValue({ data: { results: [{ ok: true, result: { data: { kind: 'module', children: [] } }, error: null }] } })
+    await getNsoModuleRoots('src-y', 'urn:a')
+    expect(http.post.mock.calls[0][1]).toEqual({ calls: [{ method: 'get_schema', params: { namespace: 'urn:a', levels: 1, insert_values: false, evaluate_when_entries: false } }] })
+  })
+})
+
+describe('listNsoInstances', () => {
+  it('reads the key tuples of a list with get_list_keys', async () => {
+    http.post.mockResolvedValue({ data: { results: [{ ok: true, result: { keys: [['acme'], ['beta', '2']] }, error: null }] } })
+    expect(await listNsoInstances('src-i', '/l3vpn:vpn/l3vpn')).toEqual([['acme'], ['beta', '2']])
+    expect(http.post.mock.calls[0][1]).toEqual({ calls: [{ method: 'get_list_keys', params: { path: '/l3vpn:vpn/l3vpn', chunk_size: 500 } }] })
+  })
+  it('throws the NSO error', async () => {
+    http.post.mockResolvedValue({ data: { results: [{ ok: false, result: null, error: 'access denied' }] } })
+    await expect(listNsoInstances('src-i', '/x:y')).rejects.toThrow('access denied')
   })
 })

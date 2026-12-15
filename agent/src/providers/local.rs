@@ -1132,11 +1132,20 @@ impl LibreNmsSourceRow {
 }
 
 /// Internal row type for Cisco NSO sources from SQLite
+/// A trimmed value, or None when blank.
+fn non_empty(v: Option<String>) -> Option<String> {
+    v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
 #[derive(Debug, FromRow)]
 struct NsoSourceRow {
     id: String,
     name: String,
     api_resource_id: String,
+    cli_host: Option<String>,
+    cli_port: Option<i64>,
+    cli_profile_id: Option<String>,
+    webui_url: Option<String>,
     created_at: String,
     updated_at: String,
 }
@@ -1147,10 +1156,52 @@ impl NsoSourceRow {
             id: self.id,
             name: self.name,
             api_resource_id: self.api_resource_id,
+            cli_host: self.cli_host,
+            cli_port: self.cli_port,
+            cli_profile_id: self.cli_profile_id,
+            webui_url: self.webui_url,
             created_at: parse_datetime(&self.created_at)?,
             updated_at: parse_datetime(&self.updated_at)?,
         })
     }
+}
+
+#[derive(Debug, FromRow)]
+struct NsoDeviceLinkRow {
+    id: String,
+    session_id: String,
+    nso_source_id: String,
+    nso_device_name: String,
+    link_method: String,
+    created_at: String,
+    updated_at: String,
+}
+
+impl NsoDeviceLinkRow {
+    fn into_link(self) -> Result<NsoDeviceLink, ProviderError> {
+        Ok(NsoDeviceLink {
+            id: self.id,
+            session_id: self.session_id,
+            nso_source_id: self.nso_source_id,
+            nso_device_name: self.nso_device_name,
+            link_method: self.link_method,
+            created_at: parse_datetime(&self.created_at)?,
+            updated_at: parse_datetime(&self.updated_at)?,
+        })
+    }
+}
+
+fn validate_nso_link_fields(device: &str, method: &str) -> Result<(), ProviderError> {
+    if device.trim().is_empty() {
+        return Err(ProviderError::Validation("NSO device name is required".to_string()));
+    }
+    if !matches!(method, "manual" | "import" | "match") {
+        return Err(ProviderError::Validation(format!(
+            "Link method must be manual, import or match (got '{}')",
+            method
+        )));
+    }
+    Ok(())
 }
 
 /// Internal row type for Netdisco sources from SQLite (Phase 22)
@@ -1991,6 +2042,66 @@ impl LocalDataProvider {
         attempts.next_allowed_at_epoch = 0;
 
         Ok(())
+    }
+}
+
+impl LocalDataProvider {
+    async fn get_nso_device_link(&self, id: &str) -> Result<NsoDeviceLink, ProviderError> {
+        let row: NsoDeviceLinkRow = sqlx::query_as("SELECT * FROM nso_device_links WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|e| ProviderError::Database(e.to_string()))?
+            .ok_or_else(|| ProviderError::NotFound(format!("NSO device link not found: {}", id)))?;
+        row.into_link()
+    }
+
+    /// After a failed write: the error that explains it — a Conflict when
+    /// another link already holds this session or device on the source, or
+    /// NotFound when the session or NSO server does not exist.
+    async fn nso_link_conflict(
+        &self,
+        session_id: &str,
+        source_id: &str,
+        device: &str,
+        except_id: Option<&str>,
+    ) -> Result<Option<ProviderError>, ProviderError> {
+        let others: Vec<NsoDeviceLink> = self
+            .list_nso_device_links(None, Some(source_id))
+            .await?
+            .into_iter()
+            .filter(|l| Some(l.id.as_str()) != except_id)
+            .collect();
+        if let Some(l) = others.iter().find(|l| l.session_id == session_id) {
+            return Ok(Some(ProviderError::Conflict(format!(
+                "Session is already linked to NSO device '{}' on this server",
+                l.nso_device_name
+            ))));
+        }
+        if let Some(l) = others.iter().find(|l| l.nso_device_name == device) {
+            let name: Option<String> = sqlx::query_scalar("SELECT name FROM sessions WHERE id = ?")
+                .bind(&l.session_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|e| ProviderError::Database(e.to_string()))?;
+            return Ok(Some(ProviderError::Conflict(format!(
+                "NSO device '{}' is already linked to session '{}'",
+                device,
+                name.unwrap_or_else(|| l.session_id.clone())
+            ))));
+        }
+        // A foreign key that points nowhere: say which side is missing.
+        for (table, id, what) in [("sessions", session_id, "Session"), ("nso_sources", source_id, "NSO server")] {
+            let exists: Option<i64> = sqlx::query_scalar(&format!("SELECT 1 FROM {table} WHERE id = ?"))
+                .bind(id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|e| ProviderError::Database(e.to_string()))?;
+            if exists.is_none() {
+                return Ok(Some(ProviderError::NotFound(format!("{what} {id} does not exist"))));
+            }
+        }
+        Ok(None)
     }
 }
 
@@ -5226,13 +5337,17 @@ impl DataProvider for LocalDataProvider {
 
         sqlx::query(
             r#"
-            INSERT INTO nso_sources (id, name, api_resource_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO nso_sources (id, name, api_resource_id, cli_host, cli_port, cli_profile_id, webui_url, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(&id)
         .bind(&source.name)
         .bind(&source.api_resource_id)
+        .bind(non_empty(source.cli_host))
+        .bind(source.cli_port.filter(|p| *p > 0))
+        .bind(non_empty(source.cli_profile_id))
+        .bind(non_empty(source.webui_url))
         .bind(&now)
         .bind(&now)
         .execute(&self.pool)
@@ -5252,12 +5367,20 @@ impl DataProvider for LocalDataProvider {
 
         let name = update.name.unwrap_or(current.name);
         let api_resource_id = update.api_resource_id.unwrap_or(current.api_resource_id);
+        let cli_host = match update.cli_host { Some(v) => non_empty(Some(v)), None => current.cli_host };
+        let cli_port = match update.cli_port { Some(p) => Some(p).filter(|p| *p > 0), None => current.cli_port };
+        let cli_profile_id = match update.cli_profile_id { Some(v) => non_empty(Some(v)), None => current.cli_profile_id };
+        let webui_url = match update.webui_url { Some(v) => non_empty(Some(v)), None => current.webui_url };
 
         sqlx::query(
-            "UPDATE nso_sources SET name = ?, api_resource_id = ?, updated_at = ? WHERE id = ?",
+            "UPDATE nso_sources SET name = ?, api_resource_id = ?, cli_host = ?, cli_port = ?, cli_profile_id = ?, webui_url = ?, updated_at = ? WHERE id = ?",
         )
         .bind(&name)
         .bind(&api_resource_id)
+        .bind(&cli_host)
+        .bind(cli_port)
+        .bind(&cli_profile_id)
+        .bind(&webui_url)
         .bind(&now)
         .bind(id)
         .execute(&self.pool)
@@ -5269,6 +5392,130 @@ impl DataProvider for LocalDataProvider {
 
     async fn delete_nso_source(&self, id: &str) -> Result<(), ProviderError> {
         self.delete_by_id("nso_sources", "id", id, "NSO source").await
+    }
+
+    // === NSO device links ===
+
+    async fn list_nso_device_links(
+        &self,
+        session_id: Option<&str>,
+        source_id: Option<&str>,
+    ) -> Result<Vec<NsoDeviceLink>, ProviderError> {
+        let rows: Vec<NsoDeviceLinkRow> = sqlx::query_as(
+            "SELECT * FROM nso_device_links \
+             WHERE (?1 IS NULL OR session_id = ?1) AND (?2 IS NULL OR nso_source_id = ?2) \
+             ORDER BY nso_source_id, nso_device_name",
+        )
+        .bind(session_id)
+        .bind(source_id)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| ProviderError::Database(e.to_string()))?;
+        rows.into_iter().map(|r| r.into_link()).collect()
+    }
+
+    async fn create_nso_device_link(
+        &self,
+        link: NewNsoDeviceLink,
+    ) -> Result<NsoDeviceLink, ProviderError> {
+        let device = link.nso_device_name.trim().to_string();
+        validate_nso_link_fields(&device, &link.link_method)?;
+        let id = Uuid::new_v4().to_string();
+        let now = format_datetime(&Utc::now());
+        let insert = sqlx::query(
+            "INSERT INTO nso_device_links (id, session_id, nso_source_id, nso_device_name, link_method, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&id)
+        .bind(&link.session_id)
+        .bind(&link.nso_source_id)
+        .bind(&device)
+        .bind(&link.link_method)
+        .bind(&now)
+        .bind(&now)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| ProviderError::Database(e.to_string()));
+        if let Err(e) = insert {
+            return Err(self
+                .nso_link_conflict(&link.session_id, &link.nso_source_id, &device, None)
+                .await?
+                .unwrap_or(e));
+        }
+        self.get_nso_device_link(&id).await
+    }
+
+    async fn update_nso_device_link(
+        &self,
+        id: &str,
+        update: UpdateNsoDeviceLink,
+    ) -> Result<NsoDeviceLink, ProviderError> {
+        let current = self.get_nso_device_link(id).await?;
+        let device = update
+            .nso_device_name
+            .map(|d| d.trim().to_string())
+            .unwrap_or(current.nso_device_name);
+        let method = update.link_method.unwrap_or(current.link_method);
+        validate_nso_link_fields(&device, &method)?;
+        let result = sqlx::query(
+            "UPDATE nso_device_links SET nso_device_name = ?, link_method = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(&device)
+        .bind(&method)
+        .bind(format_datetime(&Utc::now()))
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| ProviderError::Database(e.to_string()));
+        if let Err(e) = result {
+            return Err(self
+                .nso_link_conflict(&current.session_id, &current.nso_source_id, &device, Some(id))
+                .await?
+                .unwrap_or(e));
+        }
+        self.get_nso_device_link(id).await
+    }
+
+    async fn delete_nso_device_link(&self, id: &str) -> Result<(), ProviderError> {
+        self.delete_by_id("nso_device_links", "id", id, "NSO device link").await
+    }
+
+    async fn set_session_nso_link(
+        &self,
+        session_id: &str,
+        req: SetSessionNsoLink,
+    ) -> Result<Option<NsoDeviceLink>, ProviderError> {
+        let existing = self
+            .list_nso_device_links(Some(session_id), Some(&req.nso_source_id))
+            .await?
+            .into_iter()
+            .next();
+        match (req.nso_device_name, existing) {
+            (None, Some(link)) => {
+                self.delete_nso_device_link(&link.id).await?;
+                Ok(None)
+            }
+            (None, None) => Ok(None),
+            (Some(device), Some(link)) => self
+                .update_nso_device_link(
+                    &link.id,
+                    UpdateNsoDeviceLink {
+                        nso_device_name: Some(device),
+                        link_method: Some(req.link_method),
+                    },
+                )
+                .await
+                .map(Some),
+            (Some(device), None) => self
+                .create_nso_device_link(NewNsoDeviceLink {
+                    session_id: session_id.to_string(),
+                    nso_source_id: req.nso_source_id,
+                    nso_device_name: device,
+                    link_method: req.link_method,
+                })
+                .await
+                .map(Some),
+        }
     }
 
     // === NetStacks-Crawler Sources (Phase 22) ===
@@ -10863,4 +11110,202 @@ fn local_os_user() -> String {
         .ok()
         .filter(|u| !u.trim().is_empty())
         .unwrap_or_else(|| "local".to_string())
+}
+
+#[cfg(test)]
+mod nso_link_tests {
+    use super::tests::setup_provider;
+    use super::*;
+
+    async fn raw_session(p: &LocalDataProvider, id: &str, name: &str) {
+        sqlx::query("INSERT INTO sessions (id, name, host, username, auth_type) VALUES (?, ?, '10.0.0.1', 'u', 'password')")
+            .bind(id)
+            .bind(name)
+            .execute(&p.pool)
+            .await
+            .unwrap();
+    }
+
+    async fn nso_source(p: &LocalDataProvider, name: &str) -> NsoSource {
+        let res_id = format!("res-{}", name);
+        sqlx::query("INSERT INTO api_resources (id, name, base_url, auth_type) VALUES (?, ?, 'http://nso:8080', 'basic')")
+            .bind(&res_id)
+            .bind(name)
+            .execute(&p.pool)
+            .await
+            .unwrap();
+        p.create_nso_source(NewNsoSource {
+            name: name.to_string(),
+            api_resource_id: res_id,
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn nso_source_access_settings_round_trip() {
+        let p = setup_provider().await;
+        let a = nso_source(&p, "lab").await;
+        assert_eq!((a.cli_host.clone(), a.cli_port, a.cli_profile_id.clone(), a.webui_url.clone()), (None, None, None, None));
+        let u = p
+            .update_nso_source(&a.id, UpdateNsoSource {
+                cli_host: Some("nso-cli.example.net".into()),
+                cli_port: Some(2024),
+                cli_profile_id: Some("prof-1".into()),
+                webui_url: Some("https://nso.example.net:8888".into()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(u.cli_host.as_deref(), Some("nso-cli.example.net"));
+        assert_eq!(u.cli_port, Some(2024));
+        assert_eq!(u.cli_profile_id.as_deref(), Some("prof-1"));
+        assert_eq!(u.webui_url.as_deref(), Some("https://nso.example.net:8888"));
+        // A name-only update keeps them; an empty value (or port 0) clears one.
+        let k = p.update_nso_source(&a.id, UpdateNsoSource { name: Some("lab2".into()), ..Default::default() }).await.unwrap();
+        assert_eq!(k.cli_port, Some(2024));
+        let c = p
+            .update_nso_source(&a.id, UpdateNsoSource { cli_host: Some(String::new()), cli_port: Some(0), ..Default::default() })
+            .await
+            .unwrap();
+        assert_eq!((c.cli_host, c.cli_port), (None, None));
+        assert_eq!(c.webui_url.as_deref(), Some("https://nso.example.net:8888"));
+    }
+
+    fn link(session: &str, source: &str, device: &str) -> NewNsoDeviceLink {
+        NewNsoDeviceLink {
+            session_id: session.to_string(),
+            nso_source_id: source.to_string(),
+            nso_device_name: device.to_string(),
+            link_method: "manual".to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn nso_links_unknown_session_or_source_is_not_found() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        let a = nso_source(&p, "lab").await;
+        let e = p.create_nso_device_link(link("nope", &a.id, "edge-1")).await.unwrap_err();
+        assert!(matches!(e, ProviderError::NotFound(_)), "{e:?}");
+        let e = p.create_nso_device_link(link("s1", "nope", "edge-1")).await.unwrap_err();
+        assert!(matches!(e, ProviderError::NotFound(_)), "{e:?}");
+        let e = p
+            .set_session_nso_link(
+                "nope",
+                SetSessionNsoLink { nso_source_id: a.id.clone(), nso_device_name: Some("edge-1".into()), link_method: "manual".into() },
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(e, ProviderError::NotFound(_)), "{e:?}");
+    }
+
+    #[tokio::test]
+    async fn nso_links_create_and_filter() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        raw_session(&p, "s2", "edge-2").await;
+        let a = nso_source(&p, "lab").await;
+        let b = nso_source(&p, "prod").await;
+        let l1 = p.create_nso_device_link(link("s1", &a.id, "edge-1")).await.unwrap();
+        assert_eq!(l1.link_method, "manual");
+        p.create_nso_device_link(link("s2", &a.id, "edge-2")).await.unwrap();
+        p.create_nso_device_link(link("s1", &b.id, "edge-1")).await.unwrap();
+        assert_eq!(p.list_nso_device_links(None, None).await.unwrap().len(), 3);
+        assert_eq!(p.list_nso_device_links(Some("s1"), None).await.unwrap().len(), 2);
+        assert_eq!(p.list_nso_device_links(None, Some(&a.id)).await.unwrap().len(), 2);
+        assert_eq!(p.list_nso_device_links(Some("s1"), Some(&b.id)).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn nso_links_unique_session_per_source_conflicts() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        let a = nso_source(&p, "lab").await;
+        p.create_nso_device_link(link("s1", &a.id, "edge-1")).await.unwrap();
+        match p.create_nso_device_link(link("s1", &a.id, "other")).await {
+            Err(ProviderError::Conflict(msg)) => assert!(msg.contains("edge-1"), "{}", msg),
+            other => panic!("expected conflict, got {:?}", other.map(|l| l.id)),
+        }
+    }
+
+    #[tokio::test]
+    async fn nso_links_unique_device_per_source_conflicts() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        raw_session(&p, "s2", "edge-2").await;
+        let a = nso_source(&p, "lab").await;
+        p.create_nso_device_link(link("s1", &a.id, "pe1")).await.unwrap();
+        match p.create_nso_device_link(link("s2", &a.id, "pe1")).await {
+            Err(ProviderError::Conflict(msg)) => {
+                assert!(msg.contains("pe1") && msg.contains("edge-1"), "{}", msg)
+            }
+            other => panic!("expected conflict, got {:?}", other.map(|l| l.id)),
+        }
+    }
+
+    #[tokio::test]
+    async fn nso_links_cascade_on_session_delete() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        let a = nso_source(&p, "lab").await;
+        p.create_nso_device_link(link("s1", &a.id, "pe1")).await.unwrap();
+        p.delete_session("s1").await.unwrap();
+        assert!(p.list_nso_device_links(None, None).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn nso_links_cascade_on_source_delete() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        let a = nso_source(&p, "lab").await;
+        p.create_nso_device_link(link("s1", &a.id, "pe1")).await.unwrap();
+        p.delete_nso_source(&a.id).await.unwrap();
+        assert!(p.list_nso_device_links(None, None).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn nso_links_set_session_link_upserts_and_clears() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        let a = nso_source(&p, "lab").await;
+        let set = |dev: Option<&str>| SetSessionNsoLink {
+            nso_source_id: a.id.clone(),
+            nso_device_name: dev.map(String::from),
+            link_method: "match".to_string(),
+        };
+        let first = p.set_session_nso_link("s1", set(Some("pe1"))).await.unwrap().unwrap();
+        assert_eq!(first.nso_device_name, "pe1");
+        assert_eq!(first.link_method, "match");
+        let second = p.set_session_nso_link("s1", set(Some("pe2"))).await.unwrap().unwrap();
+        assert_eq!(second.id, first.id);
+        assert_eq!(second.nso_device_name, "pe2");
+        assert!(p.set_session_nso_link("s1", set(None)).await.unwrap().is_none());
+        assert!(p.list_nso_device_links(Some("s1"), None).await.unwrap().is_empty());
+        // Clearing when nothing is linked is not an error.
+        assert!(p.set_session_nso_link("s1", set(None)).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn nso_links_reject_bad_method_and_blank_device() {
+        let p = setup_provider().await;
+        raw_session(&p, "s1", "edge-1").await;
+        let a = nso_source(&p, "lab").await;
+        let mut bad = link("s1", &a.id, "pe1");
+        bad.link_method = "magic".to_string();
+        assert!(matches!(p.create_nso_device_link(bad).await, Err(ProviderError::Validation(_))));
+        assert!(matches!(
+            p.create_nso_device_link(link("s1", &a.id, "  ")).await,
+            Err(ProviderError::Validation(_))
+        ));
+        let l = p.create_nso_device_link(link("s1", &a.id, "pe1")).await.unwrap();
+        let upd = p
+            .update_nso_device_link(&l.id, UpdateNsoDeviceLink { nso_device_name: Some("pe9".into()), link_method: None })
+            .await
+            .unwrap();
+        assert_eq!(upd.nso_device_name, "pe9");
+        p.delete_nso_device_link(&l.id).await.unwrap();
+        assert!(matches!(p.delete_nso_device_link(&l.id).await, Err(ProviderError::NotFound(_))));
+    }
 }

@@ -1,35 +1,4 @@
-/* Cisco NSO window */
-
-.nso-dialog {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-  width: 92%;
-  max-width: 1100px;
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.nso-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.nso-header h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.nso-header-spacer { flex: 1; }
-.nso-source-select { max-width: 220px; }
+/* Cisco NSO: shared styles for the NSO tab, services editor and forms */
 
 .nso-tabs { display: flex; gap: 2px; }
 
@@ -52,16 +21,6 @@
   border-color: var(--color-border);
 }
 
-.nso-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 12px 16px;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-small);
-}
-
 .nso-split {
   flex: 1;
   min-height: 0;
@@ -69,6 +28,9 @@
   grid-template-columns: minmax(260px, 2fr) 3fr;
   gap: var(--spacing-md);
 }
+
+.nso-split--single { grid-template-columns: 1fr; }
+.nso-split--single .nso-pane--detail { border-left: none; padding-left: 0; }
 
 .nso-pane {
   min-height: 0;
@@ -258,9 +220,9 @@
   flex-direction: column;
   gap: var(--spacing-sm);
   align-items: flex-start;
-  margin-top: auto;
-  padding-top: var(--spacing-md);
-  border-top: 1px solid var(--color-border);
+  padding-bottom: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .nso-manual .form-group { width: 100%; }
@@ -297,8 +259,8 @@
 }
 
 .nso-commit-bar {
-  padding-top: var(--spacing-sm);
-  border-top: 1px solid var(--color-border);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .nso-payload {
@@ -393,3 +355,102 @@
   .nso-split { grid-template-columns: 1fr; }
   .nso-pane--detail { border-left: 0; padding-left: 0; }
 }
+
+/* Resizable split (NsoSplit) */
+.nso-split--resizable { gap: 0; }
+.nso-split--resizable > .nso-pane--detail { border-left: none; padding-left: var(--spacing-md); }
+.nso-split--resizable > .nso-pane--list { padding-right: var(--spacing-sm); }
+.nso-split-handle {
+  cursor: col-resize;
+  position: relative;
+  touch-action: none;
+}
+.nso-split-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+  background: var(--color-border);
+}
+.nso-split-handle:hover::after,
+.nso-split-handle:focus-visible::after { left: 1px; width: 3px; background: var(--color-accent); }
+.nso-split-handle:focus-visible { outline: none; }
+
+/* Services: one sticky editor toolbar; long names never wrap mid-word */
+.nso-editor-toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; background: var(--color-bg-secondary); border-bottom: 1px solid var(--color-border); }
+.nso-editor-toolbar > strong { margin-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
+.nso-toolbar-spacer { flex: 1; }
+.nso-list-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nso-chips--instances { max-height: 132px; overflow-y: auto; }
+.nso-instance-filter { max-width: 280px; }
+.nso-payload { min-height: 50vh; }
+
+/* polish pass */
+
+/* Split divider: a visible grip, highlighted on hover/focus */
+.nso-split-handle { display: flex; align-items: center; justify-content: center; }
+.nso-split-grip {
+  position: relative;
+  z-index: 1;
+  width: 2px;
+  height: 22px;
+  border-radius: 1px;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--text-secondary) 1px, transparent 1.5px);
+  background-size: 2px 7px;
+  background-repeat: repeat-y;
+  opacity: 0.7;
+}
+.nso-split-handle:hover .nso-split-grip,
+.nso-split-handle:focus-visible .nso-split-grip {
+  background-image: radial-gradient(circle, var(--color-accent) 1px, transparent 1.5px);
+  opacity: 1;
+}
+
+/* Live state tables: comfortable cells, sticky header, row bands, numbers right-aligned */
+.nso-live-state .nso-table th,
+.nso-live-state .nso-table td { padding: 6px 10px; }
+.nso-live-state .nso-table thead th { position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--color-border); }
+.nso-live-state .nso-table tbody tr:nth-child(even) td { background: var(--color-bg-tertiary); }
+.nso-live-state .nso-table tbody tr:hover td { background: var(--color-bg-hover); }
+.nso-table td.nso-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Disabled buttons stay readable and say so on hover */
+.nso-workspace .ns-btn:disabled,
+.nso-services-panel .ns-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Inline code views (dry-run, RPC output, payload) size to their content */
+.nso-code-view.nso-code-view--inline { flex: none; min-height: 160px; width: 100%; }
+.nso-output-block > .nso-code-view { border: none; border-radius: 0; }
+.nso-dryrun-note { margin: 6px 8px; }
+.nso-dryrun-device-name {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-secondary);
+  border-top: 1px solid var(--color-border);
+}
+.nso-tree-leaf--block { flex-direction: column; gap: 4px; }
+.nso-tree-leaf--block > .nso-code-view { width: 100%; }
+
+/* Device overview header: admin state and quick actions */
+.nso-overview-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.nso-overview-head .nso-pane-title { margin: 0; }
+
+/* Name/value lists (template variables and the like) */
+.nso-form-pairs { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 2fr) auto; gap: 6px 8px; align-items: center; }
+.nso-form-pairs-row { display: contents; }
+.nso-form-pairs-head { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .03em; }
+.nso-form-refhint { color: var(--color-accent); }
+
+/* Settings: the NSO server's own CLI and Web UI */
+.nso-settings-access { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 8px 12px 4px; margin: 8px 0; }
+.nso-settings-access legend { padding: 0 4px; font-weight: 600; }
+.nso-settings-access .nso-settings-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(80px, 1fr) minmax(0, 2fr); gap: 10px; }

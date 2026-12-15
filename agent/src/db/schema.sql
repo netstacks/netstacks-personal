@@ -246,9 +246,28 @@ CREATE TABLE IF NOT EXISTS nso_sources (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     api_resource_id TEXT NOT NULL REFERENCES api_resources(id) ON DELETE RESTRICT,
+    cli_host TEXT,
+    cli_port INTEGER,
+    cli_profile_id TEXT,
+    webui_url TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Links between NetStacks sessions and Cisco NSO devices. The NSO device is
+-- identified by its list key (name) on one NSO source.
+CREATE TABLE IF NOT EXISTS nso_device_links (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    nso_source_id TEXT NOT NULL REFERENCES nso_sources(id) ON DELETE CASCADE,
+    nso_device_name TEXT NOT NULL,
+    link_method TEXT NOT NULL DEFAULT 'manual' CHECK (link_method IN ('manual','import','match')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (session_id, nso_source_id),
+    UNIQUE (nso_source_id, nso_device_name)
+);
+CREATE INDEX IF NOT EXISTS idx_nso_links_source ON nso_device_links(nso_source_id);
 
 -- LibreNMS sources (Phase 22 - AI Neighbor Discovery)
 -- API URL + credentials live on the linked api_resources row.

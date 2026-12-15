@@ -1,0 +1,26 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{xr-1}/rpc",
+  "prefix": "ncs",
+  "types": {}
+ },
+ "data": {
+  "kind": "container",
+  "name": "rpc",
+  "qname": "ncs:rpc",
+  "info": {
+   "string": "RPCs from the device"
+  },
+  "is_mount_point": true,
+  "mandatory": true,
+  "access": {
+   "create": false,
+   "read": true,
+   "update": true,
+   "delete": false,
+   "execute": false
+  },
+  "children": []
+ }
+}

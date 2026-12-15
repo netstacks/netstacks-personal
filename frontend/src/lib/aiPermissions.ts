@@ -89,6 +89,17 @@ const CONTROLLER_READ_TOOLS: ReadonlySet<string> = new Set([
 const READ_HTTP_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 /**
+ * Cisco NSO tools where only GET reads: any other request changes NSO or a
+ * device, so it is refused unless AI Config Mode is on (and then still needs
+ * approval in Auto). nso_live_exec always POSTs.
+ */
+export const NSO_WRITE_GATED_TOOLS: ReadonlySet<string> = new Set(['nso_restconf', 'nso_live_exec'])
+
+function nsoMethod(tool: string, input: Record<string, unknown>): string {
+  return tool === 'nso_live_exec' ? 'POST' : String(input.method ?? 'GET').toUpperCase()
+}
+
+/**
  * The sidecar's built-in bash deny list (agent/src/tasks/tools/bash_filter.rs),
  * so a command the sidecar will refuse is denied here instead of being put to
  * the user for approval first. The sidecar stays the enforcement point.
@@ -199,6 +210,12 @@ function denyReason(tool: string, input: Record<string, unknown>, ctx: Permissio
   if (tool === 'run_bash') {
     return bashDenyReason(resolveCommandList(input), ctx.bashDeniedCommands)
   }
+  if (NSO_WRITE_GATED_TOOLS.has(tool) && !ctx.configMode) {
+    const method = nsoMethod(tool, input)
+    if (!READ_HTTP_METHODS.has(method)) {
+      return `NSO \`${method}\` requests change NSO or the device. Enable AI Config Mode in Settings → AI to allow them.`
+    }
+  }
   if (DEVICE_COMMAND_TOOLS.has(tool) && !ctx.configMode && !(ctx.enterprise && SERVER_FILTERED_IN_ENTERPRISE.has(tool))) {
     const offender = firstNonReadOnly(resolveCommandList(input), checkDeviceCommand)
     if (offender) {
@@ -218,7 +235,7 @@ function writeReason(tool: string, input: Record<string, unknown>): string | nul
       return offender ? `Not read-only: \`${offender.command}\` (${offender.reason}).` : null
     }
     case 'http': {
-      const method = typeof input.method === 'string' ? input.method.toUpperCase() : 'GET'
+      const method = NSO_WRITE_GATED_TOOLS.has(tool) ? nsoMethod(tool, input) : typeof input.method === 'string' ? input.method.toUpperCase() : 'GET'
       return READ_HTTP_METHODS.has(method) ? null : `${method} request can change the external system.`
     }
     case 'write': {

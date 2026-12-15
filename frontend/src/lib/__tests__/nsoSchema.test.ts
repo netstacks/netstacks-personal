@@ -2,8 +2,23 @@ import { describe, expect, it } from 'vitest'
 import {
   buildEditRequest, buildFormModel, firstInstance, instancePath, jsonToValues, keypathToRestconf, keypathWithKeys,
   missingMandatory, parseKeypath, prefixResolver, schemaActions, summarizeFields, valuesToJson,
-  type NsoSchemaResult, type NsoValues,
+  collectPrefixNamespaces, schemaRoot, splitInstanceKeypath, instanceIdToKeypath,
+  type NsoSchemaNode, type NsoSchemaResult, type NsoValues,
 } from '../nsoSchema'
+import xrLiveStatusJson from './fixtures/nso/xr-live-status.json'
+
+const xrLiveStatus = xrLiveStatusJson as unknown as NsoSchemaResult
+
+function findAction(schema: NsoSchemaResult, name: string): NsoSchemaNode {
+  const walk = (n: NsoSchemaNode): NsoSchemaNode | null => {
+    if (n.kind === 'action' && n.name === name) return n
+    for (const c of n.children ?? []) { const hit = walk(c); if (hit) return hit }
+    return null
+  }
+  const hit = walk(schemaRoot(schema)!)
+  if (!hit) throw new Error(`no action ${name}`)
+  return hit
+}
 
 const moduleOf = prefixResolver({ 'tailf-ncs': 'ncs', l3vpn: 'l3vpn', 'l3vpn-qos': 'qos' })
 
@@ -61,6 +76,13 @@ const model = buildFormModel(schema)!
 const field = (name: string) => model.children!.find(f => f.name === name)!
 
 describe('buildFormModel', () => {
+  it('reads the leafref target from leafref_targets, as NSO 6.x sends it', () => {
+    const f = buildFormModel({ data: { kind: 'container', name: 'in', qname: 'ncs:in', children: [
+      { kind: 'leaf', name: 'template-name', qname: 'ncs:template-name', is_leafref: true, leafref_targets: ['/ncs:devices/template/name'], type: { name: 'string', primitive: true } },
+    ] } })
+    expect(f?.children?.[0].leafrefTarget).toBe('/ncs:devices/template/name')
+  })
+
   it('describes one list entry with keys first and read-only nodes left out', () => {
     expect(model.kind).toBe('list')
     expect(model.keys).toEqual(['name'])
@@ -261,5 +283,36 @@ describe('summarizeFields', () => {
     const summary = summarizeFields(model.children!)
     expect(summary[0]).toEqual({ name: 'name', kind: 'leaf', type: 'string', key: true })
     expect(summary.find(s => s.name === 'topology')).toMatchObject({ enum: ['hub-spoke', 'full-mesh'], default: 'full-mesh' })
+  })
+})
+
+describe('NED schemas (NSO 6.7 fixtures)', () => {
+  it('collects prefix → namespace from a NED schema', () => {
+    const m = collectPrefixNamespaces(schemaRoot(xrLiveStatus))
+    expect(m.get('cisco-ios-xr-stats')).toBe('http://tail-f.com/ned/cisco-ios-xr-stats')
+  })
+
+  it('builds the XR exec/any input form with args', () => {
+    const form = buildFormModel({ meta: xrLiveStatus.meta, data: findAction(xrLiveStatus, 'any') })!
+    const names = form.children!.map(f => f.name)
+    expect(names).toEqual(expect.arrayContaining(['args', 'admin-mode']))
+    expect(names).not.toContain('result')
+  })
+})
+
+describe('splitInstanceKeypath', () => {
+  it('splits the keys of the last list entry off a keypath', () => {
+    expect(splitInstanceKeypath('/l3vpn:vpn/l3vpn{acme}')).toEqual({ base: '/l3vpn:vpn/l3vpn', keys: ['acme'] })
+    expect(splitInstanceKeypath('/x:a{"b }c" d}')).toEqual({ base: '/x:a', keys: ['b }c', 'd'] })
+    expect(splitInstanceKeypath('/l3vpn:vpn/l3vpn')).toEqual({ base: '/l3vpn:vpn/l3vpn', keys: null })
+    expect(splitInstanceKeypath('/ncs:devices/device{ce0}/config')).toEqual({ base: '/ncs:devices/device{ce0}/config', keys: null })
+  })
+})
+
+describe('instanceIdToKeypath', () => {
+  it('turns XPath key predicates into keypath key groups', () => {
+    expect(instanceIdToKeypath("/l3vpn:vpn/l3vpn:l3vpn[l3vpn:name='acme']")).toBe('/l3vpn:vpn/l3vpn:l3vpn{acme}')
+    expect(instanceIdToKeypath('/x:svc[a="one two"][b=\'2\']')).toBe('/x:svc{"one two" 2}')
+    expect(instanceIdToKeypath('/l3vpn:vpn/l3vpn{acme}')).toBe('/l3vpn:vpn/l3vpn{acme}')
   })
 })

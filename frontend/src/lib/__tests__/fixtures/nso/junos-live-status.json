@@ -1,0 +1,108 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{junos-1}/live-status",
+  "prefix": "ncs",
+  "types": {}
+ },
+ "data": {
+  "contains_when_statement": true,
+  "kind": "container",
+  "name": "live-status",
+  "qname": "ncs:live-status",
+  "info": {
+   "string": "Status data fetched from the device"
+  },
+  "is_mount_point": true,
+  "mandatory": true,
+  "config": false,
+  "is_config_false_callpoint": true,
+  "access": {
+   "create": false,
+   "read": true,
+   "update": true,
+   "delete": false,
+   "execute": false
+  },
+  "children": [
+   {
+    "kind": "container",
+    "name": "netconf",
+    "qname": "nm:netconf",
+    "namespace": "urn:ietf:params:xml:ns:netmod:notification",
+    "ned-id": "tailf-ncs-ned:rfc5277-id",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "container",
+      "name": "streams",
+      "qname": "nm:streams",
+      "ned-id": "tailf-ncs-ned:rfc5277-id",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": true,
+       "delete": false,
+       "execute": false
+      },
+      "children": [
+       {
+        "kind": "list",
+        "name": "stream",
+        "qname": "nm:stream",
+        "ned-id": "tailf-ncs-ned:rfc5277-id",
+        "mandatory": true,
+        "min_elements": 0,
+        "max_elements": "unbounded",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "key": [
+         "name"
+        ],
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/capability",
+     "/ncs:devices/device/capability/uri"
+    ]
+   }
+  ],
+  "readonly": true,
+  "flags": [
+   "CS_CHILD_READ_ONLY"
+  ]
+ }
+}

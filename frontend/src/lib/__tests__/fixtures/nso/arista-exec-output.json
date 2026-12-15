@@ -1,0 +1,5 @@
+{
+ "tailf-ned-arista-dcs-stats:output": {
+  "result": "\r\nArista DCS-7260CX3-64-F\r\nHardware version:    11.05\r\nSerial number:       XXXXXXXXXXX\r\nSystem MAC address:  0000.0000.0000\r\n\r\nSoftware image version: 4.23.0F\r\nArchitecture:           i686\r\nInternal build version: 4.23.0F-13614065.4230F\r\nInternal build ID:      158ef907-fbb0-49af-950b-a2a8e86f3d07\r\n\r\nUptime:                 0 weeks, 5 days, 1 hours and 47 minutes\r\nTotal memory:           8171336 kB\r\nFree memory:            6317476 kB\r\n\r\n"
+ }
+}

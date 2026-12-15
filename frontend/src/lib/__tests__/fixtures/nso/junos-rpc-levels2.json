@@ -1,0 +1,6761 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{junos-1}/rpc",
+  "prefix": "ncs",
+  "types": {}
+ },
+ "data": {
+  "contains_when_statement": true,
+  "kind": "container",
+  "name": "rpc",
+  "qname": "ncs:rpc",
+  "info": {
+   "string": "RPCs from the device"
+  },
+  "is_mount_point": true,
+  "mandatory": true,
+  "access": {
+   "create": false,
+   "read": true,
+   "update": true,
+   "delete": false,
+   "execute": false
+  },
+  "children": [
+   {
+    "kind": "container",
+    "name": "rpc-get-ntp-status-information",
+    "qname": "jrpc:rpc-get-ntp-status-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ntp-status-information",
+      "qname": "jrpc:get-ntp-status-information",
+      "info": {
+       "string": "Show internal variables returned by peers"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ntp-associations-information",
+    "qname": "jrpc:rpc-get-ntp-associations-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ntp-associations-information",
+      "qname": "jrpc:get-ntp-associations-information",
+      "info": {
+       "string": "Show status of peers"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-macsec-interface-statistics",
+    "qname": "jrpc:rpc-get-macsec-interface-statistics",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-macsec-interface-statistics",
+      "qname": "jrpc:get-macsec-interface-statistics",
+      "info": {
+       "string": "Show MAC security statistics on this interface"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-macsec-statistics",
+    "qname": "jrpc:rpc-get-macsec-statistics",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-macsec-statistics",
+      "qname": "jrpc:get-macsec-statistics",
+      "info": {
+       "string": "Show MAC Security statistics"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-macsec-connection-interface-information",
+    "qname": "jrpc:rpc-get-macsec-connection-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-macsec-connection-interface-information",
+      "qname": "jrpc:get-macsec-connection-interface-information",
+      "info": {
+       "string": "Show MAC security connections on this interface"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-macsec-connection-information",
+    "qname": "jrpc:rpc-get-macsec-connection-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-macsec-connection-information",
+      "qname": "jrpc:get-macsec-connection-information",
+      "info": {
+       "string": "Show MAC Security connections information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-mka-session-interface-information",
+    "qname": "jrpc:rpc-get-mka-session-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-mka-session-interface-information",
+      "qname": "jrpc:get-mka-session-interface-information",
+      "info": {
+       "string": "Show MKA session on this interface"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-mka-session-information",
+    "qname": "jrpc:rpc-get-mka-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-mka-session-information",
+      "qname": "jrpc:get-mka-session-information",
+      "info": {
+       "string": "Show MKA sessions information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-configuration",
+    "qname": "jrpc:rpc-get-configuration",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-configuration",
+      "qname": "jrpc:get-configuration",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-commit",
+    "qname": "jrpc:rpc-commit",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "commit",
+      "qname": "jrpc:commit",
+      "info": {
+       "string": "Execute commit-full operation"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-evpn-database-information",
+    "qname": "jrpc:rpc-get-evpn-database-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-evpn-database-information",
+      "qname": "jrpc:get-evpn-database-information",
+      "info": {
+       "string": "Show EVPN internal MAC database"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-poe-interface-information",
+    "qname": "jrpc:rpc-get-poe-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-poe-interface-information",
+      "qname": "jrpc:get-poe-interface-information",
+      "info": {
+       "string": "Show Power over Ethernet interfaces"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-ping-l2circuit-virtual-circuit",
+    "qname": "jrpc:rpc-request-ping-l2circuit-virtual-circuit",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-ping-l2circuit-virtual-circuit",
+      "qname": "jrpc:request-ping-l2circuit-virtual-circuit",
+      "info": {
+       "string": "Locate LSP from virtual circuit information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-chassis-pic",
+    "qname": "jrpc:rpc-request-chassis-pic",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-chassis-pic",
+      "qname": "jrpc:request-chassis-pic",
+      "info": {
+       "string": "Change Physical Interface Card status"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-line-card-login",
+    "qname": "jrpc:rpc-request-line-card-login",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-line-card-login",
+      "qname": "jrpc:request-line-card-login",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-power-off",
+    "qname": "jrpc:rpc-request-power-off",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-power-off",
+      "qname": "jrpc:request-power-off",
+      "info": {
+       "string": "Power off the system"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-login-to-other-routing-engine",
+    "qname": "jrpc:rpc-request-login-to-other-routing-engine",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-login-to-other-routing-engine",
+      "qname": "jrpc:request-login-to-other-routing-engine",
+      "info": {
+       "string": "Log in to the other Routing Engine"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-shell-execute",
+    "qname": "jrpc:rpc-request-shell-execute",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-shell-execute",
+      "qname": "jrpc:request-shell-execute",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-set-cli-working-directory",
+    "qname": "jrpc:rpc-set-cli-working-directory",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "set-cli-working-directory",
+      "qname": "jrpc:set-cli-working-directory",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-l2ckt-connection-information",
+    "qname": "jrpc:rpc-get-l2ckt-connection-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-l2ckt-connection-information",
+      "qname": "jrpc:get-l2ckt-connection-information",
+      "info": {
+       "string": "Show the Layer 2 circuit connections"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-address-assignment-pool-statistics",
+    "qname": "jrpc:rpc-get-address-assignment-pool-statistics",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-address-assignment-pool-statistics",
+      "qname": "jrpc:get-address-assignment-pool-statistics",
+      "info": {
+       "string": "Show pool information based on pool name"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-evpn-statistics-information",
+    "qname": "jrpc:rpc-get-evpn-statistics-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-evpn-statistics-information",
+      "qname": "jrpc:get-evpn-statistics-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ethernet-switching-table-interface-information",
+    "qname": "jrpc:rpc-get-ethernet-switching-table-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ethernet-switching-table-interface-information",
+      "qname": "jrpc:get-ethernet-switching-table-interface-information",
+      "info": {
+       "string": "Display MAC table for a specified interface"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ethernet-switching-table-information",
+    "qname": "jrpc:rpc-get-ethernet-switching-table-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ethernet-switching-table-information",
+      "qname": "jrpc:get-ethernet-switching-table-information",
+      "info": {
+       "string": "Show media access control table"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-flow-session-information",
+    "qname": "jrpc:rpc-get-flow-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-flow-session-information",
+      "qname": "jrpc:get-flow-session-information",
+      "info": {
+       "string": "Show session table"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-cos-interface-map-information",
+    "qname": "jrpc:rpc-get-cos-interface-map-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-cos-interface-map-information",
+      "qname": "jrpc:get-cos-interface-map-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-multicast-route-information",
+    "qname": "jrpc:rpc-get-multicast-route-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-multicast-route-information",
+      "qname": "jrpc:get-multicast-route-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-igmp-interface-information",
+    "qname": "jrpc:rpc-get-igmp-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-igmp-interface-information",
+      "qname": "jrpc:get-igmp-interface-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pim-rps-information",
+    "qname": "jrpc:rpc-get-pim-rps-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pim-rps-information",
+      "qname": "jrpc:get-pim-rps-information",
+      "info": {
+       "string": "Show PIM rendezvous points"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pim-statistics-information",
+    "qname": "jrpc:rpc-get-pim-statistics-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pim-statistics-information",
+      "qname": "jrpc:get-pim-statistics-information",
+      "info": {
+       "string": "Show PIM statistics"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pim-join-information",
+    "qname": "jrpc:rpc-get-pim-join-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pim-join-information",
+      "qname": "jrpc:get-pim-join-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pim-neighbors-information",
+    "qname": "jrpc:rpc-get-pim-neighbors-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pim-neighbors-information",
+      "qname": "jrpc:get-pim-neighbors-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pim-interfaces-information",
+    "qname": "jrpc:rpc-get-pim-interfaces-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pim-interfaces-information",
+      "qname": "jrpc:get-pim-interfaces-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-filter-version",
+    "qname": "jrpc:rpc-get-filter-version",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-filter-version",
+      "qname": "jrpc:get-filter-version",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-firewall-filter-information",
+    "qname": "jrpc:rpc-get-firewall-filter-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-firewall-filter-information",
+      "qname": "jrpc:get-firewall-filter-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-firewall-information",
+    "qname": "jrpc:rpc-get-firewall-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-firewall-information",
+      "qname": "jrpc:get-firewall-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-sha1-checksum-information",
+    "qname": "jrpc:rpc-get-sha1-checksum-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-sha1-checksum-information",
+      "qname": "jrpc:get-sha1-checksum-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-lldp-interface-neighbors",
+    "qname": "jrpc:rpc-get-lldp-interface-neighbors",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-lldp-interface-neighbors",
+      "qname": "jrpc:get-lldp-interface-neighbors",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-lldp-neighbors-information",
+    "qname": "jrpc:rpc-get-lldp-neighbors-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-lldp-neighbors-information",
+      "qname": "jrpc:get-lldp-neighbors-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-aaa-module-statistics",
+    "qname": "jrpc:rpc-get-aaa-module-statistics",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-aaa-module-statistics",
+      "qname": "jrpc:get-aaa-module-statistics",
+      "info": {
+       "string": "(Re)authentication, authorization and accounting (AAA) module statistics"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-database-replication-summary-information",
+    "qname": "jrpc:rpc-get-database-replication-summary-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-database-replication-summary-information",
+      "qname": "jrpc:get-database-replication-summary-information",
+      "info": {
+       "string": "Show database replication summary"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-subscribers",
+    "qname": "jrpc:rpc-get-subscribers",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-subscribers",
+      "qname": "jrpc:get-subscribers",
+      "info": {
+       "string": "Show subscriber information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-resource-monitor-fpc-information",
+    "qname": "jrpc:rpc-get-resource-monitor-fpc-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-resource-monitor-fpc-information",
+      "qname": "jrpc:get-resource-monitor-fpc-information",
+      "info": {
+       "string": "Show Line Card Resource utilization for monitoring"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-subscriber-management-summary-information",
+    "qname": "jrpc:rpc-get-subscriber-management-summary-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-subscriber-management-summary-information",
+      "qname": "jrpc:get-subscriber-management-summary-information",
+      "info": {
+       "string": "Show Subscriber management summary"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-fm-ext-state-information",
+    "qname": "jrpc:rpc-get-fm-ext-state-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-fm-ext-state-information",
+      "qname": "jrpc:get-fm-ext-state-information",
+      "info": {
+       "string": "Show extended summary fabric management state"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-fm-state-information",
+    "qname": "jrpc:rpc-get-fm-state-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-fm-state-information",
+      "qname": "jrpc:get-fm-state-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-dhcp-relay-binding-information",
+    "qname": "jrpc:rpc-get-dhcp-relay-binding-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-dhcp-relay-binding-information",
+      "qname": "jrpc:get-dhcp-relay-binding-information",
+      "info": {
+       "string": "Show DHCP relay client binding information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-core-dumps",
+    "qname": "jrpc:rpc-get-system-core-dumps",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-core-dumps",
+      "qname": "jrpc:get-system-core-dumps",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-inter-chassis-control-protocol-information",
+    "qname": "jrpc:rpc-get-inter-chassis-control-protocol-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-inter-chassis-control-protocol-information",
+      "qname": "jrpc:get-inter-chassis-control-protocol-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-vlan-information",
+    "qname": "jrpc:rpc-get-vlan-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-vlan-information",
+      "qname": "jrpc:get-vlan-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-stp-interface-information",
+    "qname": "jrpc:rpc-get-stp-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-stp-interface-information",
+      "qname": "jrpc:get-stp-interface-information",
+      "info": {
+       "string": "Show STP interface parameters"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-chassis-cluster-failover",
+    "qname": "jrpc:rpc-request-chassis-cluster-failover",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-chassis-cluster-failover",
+      "qname": "jrpc:request-chassis-cluster-failover",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-chassis-cluster-failover-reset",
+    "qname": "jrpc:rpc-request-chassis-cluster-failover-reset",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-chassis-cluster-failover-reset",
+      "qname": "jrpc:request-chassis-cluster-failover-reset",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-chassis-cluster-status",
+    "qname": "jrpc:rpc-get-chassis-cluster-status",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-chassis-cluster-status",
+      "qname": "jrpc:get-chassis-cluster-status",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-chassis-cluster-interfaces",
+    "qname": "jrpc:rpc-get-chassis-cluster-interfaces",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-chassis-cluster-interfaces",
+      "qname": "jrpc:get-chassis-cluster-interfaces",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-internal-security-association",
+    "qname": "jrpc:rpc-get-internal-security-association",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-internal-security-association",
+      "qname": "jrpc:get-internal-security-association",
+      "info": {
+       "string": "Show internal security association"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ike-security-associations-information",
+    "qname": "jrpc:rpc-get-ike-security-associations-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ike-security-associations-information",
+      "qname": "jrpc:get-ike-security-associations-information",
+      "info": {
+       "string": "Show IKE security association information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ipsec-statistics-information",
+    "qname": "jrpc:rpc-get-ipsec-statistics-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ipsec-statistics-information",
+      "qname": "jrpc:get-ipsec-statistics-information",
+      "info": {
+       "string": "Show IPSec statistics"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-probe-results",
+    "qname": "jrpc:rpc-get-probe-results",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-probe-results",
+      "qname": "jrpc:get-probe-results",
+      "info": {
+       "string": "Show probe results"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-services-security-associations-information",
+    "qname": "jrpc:rpc-get-services-security-associations-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-services-security-associations-information",
+      "qname": "jrpc:get-services-security-associations-information",
+      "info": {
+       "string": "Show IPSec security association information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pki-crl",
+    "qname": "jrpc:rpc-get-pki-crl",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pki-crl",
+      "qname": "jrpc:get-pki-crl",
+      "info": {
+       "string": "Show certificate revocation list information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pki-ca-certificate",
+    "qname": "jrpc:rpc-get-pki-ca-certificate",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pki-ca-certificate",
+      "qname": "jrpc:get-pki-ca-certificate",
+      "info": {
+       "string": "Show certificate-authority certificate information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pki-local-certificate",
+    "qname": "jrpc:rpc-get-pki-local-certificate",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pki-local-certificate",
+      "qname": "jrpc:get-pki-local-certificate",
+      "info": {
+       "string": "Show router certificate information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pki-certificate-request",
+    "qname": "jrpc:rpc-get-pki-certificate-request",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pki-certificate-request",
+      "qname": "jrpc:get-pki-certificate-request",
+      "info": {
+       "string": "Show PKCS-10 certificate request information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-security-associations-information",
+    "qname": "jrpc:rpc-get-security-associations-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-security-associations-information",
+      "qname": "jrpc:get-security-associations-information",
+      "info": {
+       "string": "Show IPSec security association information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-cos-traffic-control-profile-information",
+    "qname": "jrpc:rpc-get-cos-traffic-control-profile-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-cos-traffic-control-profile-information",
+      "qname": "jrpc:get-cos-traffic-control-profile-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ipv6-nd-information",
+    "qname": "jrpc:rpc-get-ipv6-nd-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ipv6-nd-information",
+      "qname": "jrpc:get-ipv6-nd-information",
+      "info": {
+       "string": "Show IPv6 neighbor cache information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-lfmd-information",
+    "qname": "jrpc:rpc-get-lfmd-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-lfmd-information",
+      "qname": "jrpc:get-lfmd-information",
+      "info": {
+       "string": "Show link-fault-management information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-security-policies-hit-count",
+    "qname": "jrpc:rpc-get-security-policies-hit-count",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-security-policies-hit-count",
+      "qname": "jrpc:get-security-policies-hit-count",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-bfd-session-address",
+    "qname": "jrpc:rpc-clear-bfd-session-address",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-bfd-session-address",
+      "qname": "jrpc:clear-bfd-session-address",
+      "info": {
+       "string": "Clear a BFD session by address"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-bfd-session-discriminator",
+    "qname": "jrpc:rpc-clear-bfd-session-discriminator",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-bfd-session-discriminator",
+      "qname": "jrpc:clear-bfd-session-discriminator",
+      "info": {
+       "string": "Clear a BFD session by discriminator"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-bfd-session-information",
+    "qname": "jrpc:rpc-clear-bfd-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-bfd-session-information",
+      "qname": "jrpc:clear-bfd-session-information",
+      "info": {
+       "string": "Clear BFD sessions"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bfd-session-discriminator",
+    "qname": "jrpc:rpc-get-bfd-session-discriminator",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bfd-session-discriminator",
+      "qname": "jrpc:get-bfd-session-discriminator",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bfd-session-information",
+    "qname": "jrpc:rpc-get-bfd-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bfd-session-information",
+      "qname": "jrpc:get-bfd-session-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bfd-session-address",
+    "qname": "jrpc:rpc-get-bfd-session-address",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bfd-session-address",
+      "qname": "jrpc:get-bfd-session-address",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-interface-optics-diagnostics-information",
+    "qname": "jrpc:rpc-get-interface-optics-diagnostics-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-interface-optics-diagnostics-information",
+      "qname": "jrpc:get-interface-optics-diagnostics-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-mc-ae-interface-information",
+    "qname": "jrpc:rpc-get-mc-ae-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-mc-ae-interface-information",
+      "qname": "jrpc:get-mc-ae-interface-information",
+      "info": {
+       "string": "Show MC-AE configured interface information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-lacp-interface-information",
+    "qname": "jrpc:rpc-get-lacp-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-lacp-interface-information",
+      "qname": "jrpc:get-lacp-interface-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-checksum-information",
+    "qname": "jrpc:rpc-get-checksum-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-checksum-information",
+      "qname": "jrpc:get-checksum-information",
+      "info": {
+       "string": "Calculate MD5 checksum of a file"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-arp-table-information",
+    "qname": "jrpc:rpc-get-arp-table-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-arp-table-information",
+      "qname": "jrpc:get-arp-table-information",
+      "info": {
+       "string": "Show system Address Resolution Protocol table entries"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-pfe-execute",
+    "qname": "jrpc:rpc-request-pfe-execute",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-pfe-execute",
+      "qname": "jrpc:request-pfe-execute",
+      "info": {
+       "string": "Execute a pfe command"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pfe-statistics",
+    "qname": "jrpc:rpc-get-pfe-statistics",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pfe-statistics",
+      "qname": "jrpc:get-pfe-statistics",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-vrrp-information",
+    "qname": "jrpc:rpc-get-vrrp-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-vrrp-information",
+      "qname": "jrpc:get-vrrp-information",
+      "info": {
+       "string": "Show Virtual Router Redundancy Protocol information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-virtual-chassis-port-information",
+    "qname": "jrpc:rpc-get-virtual-chassis-port-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-virtual-chassis-port-information",
+      "qname": "jrpc:get-virtual-chassis-port-information",
+      "info": {
+       "string": "Virtual chassis port information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-virtual-chassis-information",
+    "qname": "jrpc:rpc-get-virtual-chassis-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-virtual-chassis-information",
+      "qname": "jrpc:get-virtual-chassis-information",
+      "info": {
+       "string": "Virtual chassis information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-memory-information",
+    "qname": "jrpc:rpc-get-system-memory-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-memory-information",
+      "qname": "jrpc:get-system-memory-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-license-key-information",
+    "qname": "jrpc:rpc-get-license-key-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-license-key-information",
+      "qname": "jrpc:get-license-key-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-license-summary-information",
+    "qname": "jrpc:rpc-get-license-summary-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-license-summary-information",
+      "qname": "jrpc:get-license-summary-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-commit-information",
+    "qname": "jrpc:rpc-get-commit-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-commit-information",
+      "qname": "jrpc:get-commit-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-idp-security-package-install",
+    "qname": "jrpc:rpc-request-idp-security-package-install",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-idp-security-package-install",
+      "qname": "jrpc:request-idp-security-package-install",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-idp-security-package-download",
+    "qname": "jrpc:rpc-request-idp-security-package-download",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-idp-security-package-download",
+      "qname": "jrpc:request-idp-security-package-download",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-security-local-certificate-enroll-cmpv2",
+    "qname": "jrpc:rpc-request-security-local-certificate-enroll-cmpv2",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-security-local-certificate-enroll-cmpv2",
+      "qname": "jrpc:request-security-local-certificate-enroll-cmpv2",
+      "info": {
+       "string": "Enroll certificate using CMPv2 protocol"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-security-local-certificate-enroll",
+    "qname": "jrpc:rpc-request-security-local-certificate-enroll",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-security-local-certificate-enroll",
+      "qname": "jrpc:request-security-local-certificate-enroll",
+      "info": {
+       "string": "Enroll router certificate with CA online"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-load-pki-ca-certificate",
+    "qname": "jrpc:rpc-load-pki-ca-certificate",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "load-pki-ca-certificate",
+      "qname": "jrpc:load-pki-ca-certificate",
+      "info": {
+       "string": "Load the certificate onto the routing platform"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-generate-pki-certificate-request",
+    "qname": "jrpc:rpc-generate-pki-certificate-request",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "generate-pki-certificate-request",
+      "qname": "jrpc:generate-pki-certificate-request",
+      "info": {
+       "string": "Generate the certificate request in PKCS-10 format"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-generate-pki-key-pair",
+    "qname": "jrpc:rpc-generate-pki-key-pair",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "generate-pki-key-pair",
+      "qname": "jrpc:generate-pki-key-pair",
+      "info": {
+       "string": "Generate RSA, DSA or ECDSA private and public key pair"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-license-delete",
+    "qname": "jrpc:rpc-request-license-delete",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-license-delete",
+      "qname": "jrpc:request-license-delete",
+      "info": {
+       "string": "Delete license keys"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-license-add",
+    "qname": "jrpc:rpc-request-license-add",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-license-add",
+      "qname": "jrpc:request-license-add",
+      "info": {
+       "string": "Add license keys from file, local or from server"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-delete-rescue-configuration",
+    "qname": "jrpc:rpc-request-delete-rescue-configuration",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-delete-rescue-configuration",
+      "qname": "jrpc:request-delete-rescue-configuration",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-save-rescue-configuration",
+    "qname": "jrpc:rpc-request-save-rescue-configuration",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-save-rescue-configuration",
+      "qname": "jrpc:request-save-rescue-configuration",
+      "info": {
+       "string": "Save committed configuration as rescue configuration"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-traceroute",
+    "qname": "jrpc:rpc-traceroute",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "traceroute",
+      "qname": "jrpc:traceroute",
+      "info": {
+       "string": "Trace route to remote host"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-snapshot",
+    "qname": "jrpc:rpc-request-snapshot",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-snapshot",
+      "qname": "jrpc:request-snapshot",
+      "info": {
+       "string": "Archive data and executable areas"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-system-storage-cleanup",
+    "qname": "jrpc:rpc-request-system-storage-cleanup",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-system-storage-cleanup",
+      "qname": "jrpc:request-system-storage-cleanup",
+      "info": {
+       "string": "Clean up temporary files and rotate logs"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-system-reboot",
+    "qname": "jrpc:rpc-request-system-reboot",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-system-reboot",
+      "qname": "jrpc:request-system-reboot",
+      "info": {
+       "string": "Reboot the system"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-reboot",
+    "qname": "jrpc:rpc-request-reboot",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-reboot",
+      "qname": "jrpc:request-reboot",
+      "info": {
+       "string": "Reboot the system"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-package-delete",
+    "qname": "jrpc:rpc-request-package-delete",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-package-delete",
+      "qname": "jrpc:request-package-delete",
+      "info": {
+       "string": "Remove extension or upgrade package"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-request-package-add",
+    "qname": "jrpc:rpc-request-package-add",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "request-package-add",
+      "qname": "jrpc:request-package-add",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-ping",
+    "qname": "jrpc:rpc-ping",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "ping",
+      "qname": "jrpc:ping",
+      "info": {
+       "string": "Ping remote target"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-op-script",
+    "qname": "jrpc:rpc-op-script",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "op-script",
+      "qname": "jrpc:op-script",
+      "info": {
+       "string": "Invoke an operation script"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-firmware-information",
+    "qname": "jrpc:rpc-get-system-firmware-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-firmware-information",
+      "qname": "jrpc:get-system-firmware-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-fpc-error-information",
+    "qname": "jrpc:rpc-get-fpc-error-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-fpc-error-information",
+      "qname": "jrpc:get-fpc-error-information",
+      "info": {
+       "string": "Show ASIC errors on all the FPC's"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-craft-information",
+    "qname": "jrpc:rpc-get-craft-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-craft-information",
+      "qname": "jrpc:get-craft-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-mpls-lsp-information",
+    "qname": "jrpc:rpc-get-mpls-lsp-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-mpls-lsp-information",
+      "qname": "jrpc:get-mpls-lsp-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-mpls-interface-information",
+    "qname": "jrpc:rpc-get-mpls-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-mpls-interface-information",
+      "qname": "jrpc:get-mpls-interface-information",
+      "info": {
+       "string": "Show MPLS interfaces"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-software-list",
+    "qname": "jrpc:rpc-get-system-software-list",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-software-list",
+      "qname": "jrpc:get-system-software-list",
+      "info": {
+       "string": "List all software versions installed"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-users-information",
+    "qname": "jrpc:rpc-get-system-users-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-users-information",
+      "qname": "jrpc:get-system-users-information",
+      "info": {
+       "string": "Show users who are currently logged in"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-uptime-information",
+    "qname": "jrpc:rpc-get-system-uptime-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-uptime-information",
+      "qname": "jrpc:get-system-uptime-information",
+      "info": {
+       "string": "Show time since system and processes started"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-storage",
+    "qname": "jrpc:rpc-get-system-storage",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-storage",
+      "qname": "jrpc:get-system-storage",
+      "info": {
+       "string": "Show local storage data"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-system-alarm-information",
+    "qname": "jrpc:rpc-get-system-alarm-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-system-alarm-information",
+      "qname": "jrpc:get-system-alarm-information",
+      "info": {
+       "string": "Show system alarm status"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-support-information",
+    "qname": "jrpc:rpc-get-support-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-support-information",
+      "qname": "jrpc:get-support-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-software-information",
+    "qname": "jrpc:rpc-get-software-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-software-information",
+      "qname": "jrpc:get-software-information",
+      "info": {
+       "string": "Show software process revision levels"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-snapshot-information",
+    "qname": "jrpc:rpc-get-snapshot-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-snapshot-information",
+      "qname": "jrpc:get-snapshot-information",
+      "info": {
+       "string": "Show snapshot information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-routing-task-replication-state",
+    "qname": "jrpc:rpc-get-routing-task-replication-state",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-routing-task-replication-state",
+      "qname": "jrpc:get-routing-task-replication-state",
+      "info": {
+       "string": "Stateful replication"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-source-nat-rule-sets-information",
+    "qname": "jrpc:rpc-get-source-nat-rule-sets-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-source-nat-rule-sets-information",
+      "qname": "jrpc:get-source-nat-rule-sets-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-service-nat-pool-information",
+    "qname": "jrpc:rpc-get-service-nat-pool-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-service-nat-pool-information",
+      "qname": "jrpc:get-service-nat-pool-information",
+      "info": {
+       "string": "Show NAT pools information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-static-nat-rule-information",
+    "qname": "jrpc:rpc-get-static-nat-rule-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-static-nat-rule-information",
+      "qname": "jrpc:get-static-nat-rule-information",
+      "info": {
+       "string": "Show static NAT rule information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-pki-local-certificate",
+    "qname": "jrpc:rpc-clear-pki-local-certificate",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-pki-local-certificate",
+      "qname": "jrpc:clear-pki-local-certificate",
+      "info": {
+       "string": "Clear local certificate"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-pki-key-pair",
+    "qname": "jrpc:rpc-clear-pki-key-pair",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-pki-key-pair",
+      "qname": "jrpc:clear-pki-key-pair",
+      "info": {
+       "string": "Clear key pair"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-rsvp-session-information",
+    "qname": "jrpc:rpc-clear-rsvp-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-rsvp-session-information",
+      "qname": "jrpc:clear-rsvp-session-information",
+      "info": {
+       "string": "Preempt RSVP session"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-rsvp-session-information",
+    "qname": "jrpc:rpc-get-rsvp-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-rsvp-session-information",
+      "qname": "jrpc:get-rsvp-session-information",
+      "info": {
+       "string": "Show active RSVP sessions"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-rsvp-interface-information",
+    "qname": "jrpc:rpc-get-rsvp-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-rsvp-interface-information",
+      "qname": "jrpc:get-rsvp-interface-information",
+      "info": {
+       "string": "Show RSVP interfaces"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-route-summary-information",
+    "qname": "jrpc:rpc-get-route-summary-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-route-summary-information",
+      "qname": "jrpc:get-route-summary-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-instance-information",
+    "qname": "jrpc:rpc-get-instance-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-instance-information",
+      "qname": "jrpc:get-instance-information",
+      "info": {
+       "string": "Show routing instances information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-forwarding-table-information",
+    "qname": "jrpc:rpc-get-forwarding-table-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-forwarding-table-information",
+      "qname": "jrpc:get-forwarding-table-information",
+      "info": {
+       "string": "Show entries in all forwarding tables"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-route-information",
+    "qname": "jrpc:rpc-get-route-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-route-information",
+      "qname": "jrpc:get-route-information",
+      "info": {
+       "string": "Show routing table information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-route-engine-information",
+    "qname": "jrpc:rpc-get-route-engine-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-route-engine-information",
+      "qname": "jrpc:get-route-engine-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-rip-statistics-information",
+    "qname": "jrpc:rpc-get-rip-statistics-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-rip-statistics-information",
+      "qname": "jrpc:get-rip-statistics-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ospf-database-information",
+    "qname": "jrpc:rpc-get-ospf-database-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ospf-database-information",
+      "qname": "jrpc:get-ospf-database-information",
+      "info": {
+       "string": "Show OSPF link-state database"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ospf-interface-information",
+    "qname": "jrpc:rpc-get-ospf-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ospf-interface-information",
+      "qname": "jrpc:get-ospf-interface-information",
+      "info": {
+       "string": "Show OSPF interface status information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ospf-overview-information",
+    "qname": "jrpc:rpc-get-ospf-overview-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ospf-overview-information",
+      "qname": "jrpc:get-ospf-overview-information",
+      "info": {
+       "string": "Show overview of OSPF information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ospf-neighbor-information",
+    "qname": "jrpc:rpc-get-ospf-neighbor-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ospf-neighbor-information",
+      "qname": "jrpc:get-ospf-neighbor-information",
+      "info": {
+       "string": "Show OSPF neighbor status information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ldp-session-information",
+    "qname": "jrpc:rpc-get-ldp-session-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ldp-session-information",
+      "qname": "jrpc:get-ldp-session-information",
+      "info": {
+       "string": "Show LDP session status"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ldp-neighbor-information",
+    "qname": "jrpc:rpc-get-ldp-neighbor-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ldp-neighbor-information",
+      "qname": "jrpc:get-ldp-neighbor-information",
+      "info": {
+       "string": "Show LDP neighbor status"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-ldp-interface-information",
+    "qname": "jrpc:rpc-get-ldp-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-ldp-interface-information",
+      "qname": "jrpc:get-ldp-interface-information",
+      "info": {
+       "string": "Show LDP interface status"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-l2vpn-connection-information",
+    "qname": "jrpc:rpc-get-l2vpn-connection-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-l2vpn-connection-information",
+      "qname": "jrpc:get-l2vpn-connection-information",
+      "info": {
+       "string": "Show Layer 2 VPN connections information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-l2tp-tunnel-information",
+    "qname": "jrpc:rpc-get-l2tp-tunnel-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-l2tp-tunnel-information",
+      "qname": "jrpc:get-l2tp-tunnel-information",
+      "info": {
+       "string": "Show active L2TP tunnel list"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-isis-database-information",
+    "qname": "jrpc:rpc-get-isis-database-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-isis-database-information",
+      "qname": "jrpc:get-isis-database-information",
+      "info": {
+       "string": "Show IS-IS link-state database"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-isis-overview-information",
+    "qname": "jrpc:rpc-get-isis-overview-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-isis-overview-information",
+      "qname": "jrpc:get-isis-overview-information",
+      "info": {
+       "string": "Show overview of IS-IS information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-isis-interface-information",
+    "qname": "jrpc:rpc-get-isis-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-isis-interface-information",
+      "qname": "jrpc:get-isis-interface-information",
+      "info": {
+       "string": "Show IS-IS interface information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-isis-hostname-information",
+    "qname": "jrpc:rpc-get-isis-hostname-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-isis-hostname-information",
+      "qname": "jrpc:get-isis-hostname-information",
+      "info": {
+       "string": "Show IS-IS hostname database"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-isis-adjacency-information",
+    "qname": "jrpc:rpc-get-isis-adjacency-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-isis-adjacency-information",
+      "qname": "jrpc:get-isis-adjacency-information",
+      "info": {
+       "string": "Show IS-IS adjacency database"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-interface-queue-information",
+    "qname": "jrpc:rpc-get-interface-queue-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-interface-queue-information",
+      "qname": "jrpc:get-interface-queue-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-interface-information",
+    "qname": "jrpc:rpc-get-interface-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-interface-information",
+      "qname": "jrpc:get-interface-information",
+      "info": {
+       "string": "Show interface information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-power-usage-information",
+    "qname": "jrpc:rpc-get-power-usage-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-power-usage-information",
+      "qname": "jrpc:get-power-usage-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pic-information",
+    "qname": "jrpc:rpc-get-pic-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pic-information",
+      "qname": "jrpc:get-pic-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-pic-detail",
+    "qname": "jrpc:rpc-get-pic-detail",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-pic-detail",
+      "qname": "jrpc:get-pic-detail",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-sfb-information",
+    "qname": "jrpc:rpc-get-sfb-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-sfb-information",
+      "qname": "jrpc:get-sfb-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-fpc-information",
+    "qname": "jrpc:rpc-get-fpc-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-fpc-information",
+      "qname": "jrpc:get-fpc-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-firmware-information",
+    "qname": "jrpc:rpc-get-firmware-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-firmware-information",
+      "qname": "jrpc:get-firmware-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-environment-re-information",
+    "qname": "jrpc:rpc-get-environment-re-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-environment-re-information",
+      "qname": "jrpc:get-environment-re-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-environment-information",
+    "qname": "jrpc:rpc-get-environment-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-environment-information",
+      "qname": "jrpc:get-environment-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-chassis-hardware-satellite-information",
+    "qname": "jrpc:rpc-get-chassis-hardware-satellite-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-chassis-hardware-satellite-information",
+      "qname": "jrpc:get-chassis-hardware-satellite-information",
+      "info": {
+       "string": "Show hardware details"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-chassis-inventory",
+    "qname": "jrpc:rpc-get-chassis-inventory",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-chassis-inventory",
+      "qname": "jrpc:get-chassis-inventory",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-alarm-information",
+    "qname": "jrpc:rpc-get-alarm-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-alarm-information",
+      "qname": "jrpc:get-alarm-information",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bridge-interface-mac-table",
+    "qname": "jrpc:rpc-get-bridge-interface-mac-table",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bridge-interface-mac-table",
+      "qname": "jrpc:get-bridge-interface-mac-table",
+      "info": {
+       "string": "Display MAC table for a specified interface"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bridge-mac-table",
+    "qname": "jrpc:rpc-get-bridge-mac-table",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bridge-mac-table",
+      "qname": "jrpc:get-bridge-mac-table",
+      "info": {
+       "string": "Show media access control table"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bridge-instance-information",
+    "qname": "jrpc:rpc-get-bridge-instance-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bridge-instance-information",
+      "qname": "jrpc:get-bridge-instance-information",
+      "info": {
+       "string": "Show bridge domain information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bgp-summary-information",
+    "qname": "jrpc:rpc-get-bgp-summary-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bgp-summary-information",
+      "qname": "jrpc:get-bgp-summary-information",
+      "info": {
+       "string": "Show overview of BGP information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-bgp-neighbor-information",
+    "qname": "jrpc:rpc-get-bgp-neighbor-information",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-bgp-neighbor-information",
+      "qname": "jrpc:get-bgp-neighbor-information",
+      "info": {
+       "string": "Show the BGP neighbor database"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-show",
+    "qname": "jrpc:rpc-file-show",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-show",
+      "qname": "jrpc:file-show",
+      "info": {
+       "string": "Show file contents"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-rename",
+    "qname": "jrpc:rpc-file-rename",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-rename",
+      "qname": "jrpc:file-rename",
+      "info": {
+       "string": "Rename files"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-put",
+    "qname": "jrpc:rpc-file-put",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-put",
+      "qname": "jrpc:file-put",
+      "info": {
+       "string": "Put file onto device with contents inlined"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-list",
+    "qname": "jrpc:rpc-file-list",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-list",
+      "qname": "jrpc:file-list",
+      "info": {
+       "string": "List file information"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-get",
+    "qname": "jrpc:rpc-file-get",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-get",
+      "qname": "jrpc:file-get",
+      "info": {
+       "string": "Get file from device with contents inlined"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-delete",
+    "qname": "jrpc:rpc-file-delete",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-delete",
+      "qname": "jrpc:file-delete",
+      "info": {
+       "string": "Delete files from the system"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-copy",
+    "qname": "jrpc:rpc-file-copy",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-copy",
+      "qname": "jrpc:file-copy",
+      "info": {
+       "string": "Copy files (local or remote)"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-compare",
+    "qname": "jrpc:rpc-file-compare",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-compare",
+      "qname": "jrpc:file-compare",
+      "info": {
+       "string": "Compare files"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-file-archive",
+    "qname": "jrpc:rpc-file-archive",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "file-archive",
+      "qname": "jrpc:file-archive",
+      "info": {
+       "string": "Archives files from the system"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-get-log",
+    "qname": "jrpc:rpc-get-log",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "get-log",
+      "qname": "jrpc:get-log",
+      "info": {
+       "string": "Get contents of log file"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-interfaces-statistics",
+    "qname": "jrpc:rpc-clear-interfaces-statistics",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-interfaces-statistics",
+      "qname": "jrpc:clear-interfaces-statistics",
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-log",
+    "qname": "jrpc:rpc-clear-log",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-log",
+      "qname": "jrpc:clear-log",
+      "info": {
+       "string": "Clear contents of log file"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "rpc-clear-bgp-neighbor",
+    "qname": "jrpc:rpc-clear-bgp-neighbor",
+    "namespace": "urn:juniper-rpc",
+    "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+    "mandatory": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "clear-bgp-neighbor",
+      "qname": "jrpc:clear-bgp-neighbor",
+      "info": {
+       "string": "Clear BGP neighbors"
+      },
+      "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      }
+     }
+    ],
+    "deps": [
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   }
+  ]
+ }
+}

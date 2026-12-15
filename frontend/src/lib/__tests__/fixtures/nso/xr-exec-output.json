@@ -1,0 +1,5 @@
+{
+ "tailf-ned-cisco-ios-xr-stats:output": {
+  "result": "\r\n\rMon Dec 14 22:39:09.378 UTC\r\nCisco IOS XR Software, Version 7.5.2\r\nCopyright (c) 2013-2022 by Cisco Systems, Inc.\r\n\r\nBuild Information:\r\n Built By     : builder\r\n Built On     : Tue Apr 26 18:00:43 PDT 2022\r\n Built Host   : build-host\r\n Workspace    : /auto/srcarchive14/prod/7.5.2/ncs5500/ws\r\n Version      : 7.5.2\r\n Location     : /opt/cisco/XR/packages/\r\n Label        : 7.5.2-v2\r\n\r\ncisco NCS-5500 () processor\r\nSystem uptime is 5 days 1 hour 44 minutes\r\n\r\nRP/0/RP0/CPU0:xr-1#"
+ }
+}

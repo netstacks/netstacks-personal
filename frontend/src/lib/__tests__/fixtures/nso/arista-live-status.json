@@ -1,0 +1,1051 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{arista-1}/live-status",
+  "prefix": "ncs",
+  "types": {
+   "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t1402732135": [
+    {
+     "leaf_type": [
+      {
+       "name": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t269950824",
+       "info": "show argument(s)"
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t1402732135",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t286035149": [
+    {
+     "leaf_type": [
+      {
+       "name": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t686413554",
+       "info": "WORD;;any \"<cmd> [option(s)]\", e.g: any \"show snmp\""
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t286035149",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:t3318518215": [
+    {
+     "union": [
+      [
+       {
+        "name": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:live_ncs_ipv4-prefix",
+        "pattern": {
+         "value": "(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])/(([0-9])|([1-2][0-9])|(3[0-2]))"
+        }
+       },
+       {
+        "name": "string"
+       }
+      ],
+      [
+       {
+        "name": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats:live_ncs_ipv6-prefix",
+        "pattern": {
+         "value": "(([^:]+:){6}(([^:]+:[^:]+)|(.*\\..*)))|((([^:]+:)*[^:]+)?::(([^:]+:)*[^:]+)?)(/.+)"
+        }
+       },
+       {
+        "name": "string"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "data": {
+  "contains_when_statement": true,
+  "kind": "container",
+  "name": "live-status",
+  "qname": "ncs:live-status",
+  "info": {
+   "string": "Status data fetched from the device"
+  },
+  "is_mount_point": true,
+  "mandatory": true,
+  "config": false,
+  "is_config_false_callpoint": true,
+  "access": {
+   "create": false,
+   "read": true,
+   "update": true,
+   "delete": false,
+   "execute": false
+  },
+  "children": [
+   {
+    "kind": "list",
+    "name": "interfaces",
+    "qname": "dcs-stats:interfaces",
+    "namespace": "http://tail-f.com/ned/arista-dcs-stats",
+    "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "config": false,
+    "is_config_false_callpoint": true,
+    "key": [
+     "name"
+    ],
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "meta_data": {
+     "ned-livestats:parser-info": "{'show':'show interfaces','template':'show-interfaces.rpl'}"
+    },
+    "children": [
+     {
+      "kind": "key",
+      "name": "name",
+      "qname": "dcs-stats:name",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": false,
+       "delete": false,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "type",
+      "qname": "dcs-stats:type",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "ip-address",
+      "qname": "dcs-stats:ip-address",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "namespace": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats",
+       "name": "t3318518215"
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "mac-address",
+      "qname": "dcs-stats:mac-address",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "container",
+      "name": "transceiver",
+      "qname": "dcs-stats:transceiver",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": true,
+       "delete": false,
+       "execute": false
+      },
+      "meta_data": {
+       "ned-livestats:parser-info": "{'show':'show interfaces %s transceiver','template':'show-interfaces-transceiver.rpl'}"
+      },
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "temp",
+        "qname": "dcs-stats:temp",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "units": "Celsius",
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "voltage",
+        "qname": "dcs-stats:voltage",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "units": "Volts",
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "bias-current",
+        "qname": "dcs-stats:bias-current",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "units": "mA",
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "optical-tx-power",
+        "qname": "dcs-stats:optical-tx-power",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "units": "dBm",
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "optical-rx-power",
+        "qname": "dcs-stats:optical-rx-power",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "units": "dBm",
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "last-update",
+        "qname": "dcs-stats:last-update",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status/live-status-protocol",
+     "/ncs:devices/device/live-status/live-status-protocol/capability",
+     "/ncs:devices/device/live-status/live-status-protocol/capability/module",
+     "/ncs:devices/device/live-status/module",
+     "/ncs:devices/device/live-status/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "mac",
+    "qname": "dcs-stats:mac",
+    "namespace": "http://tail-f.com/ned/arista-dcs-stats",
+    "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "container",
+      "name": "address-table",
+      "qname": "dcs-stats:address-table",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": true,
+       "delete": false,
+       "execute": false
+      },
+      "children": [
+       {
+        "kind": "container",
+        "name": "interface",
+        "qname": "dcs-stats:interface",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": true,
+         "delete": false,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "list",
+    "name": "mac-address-table",
+    "qname": "dcs-stats:mac-address-table",
+    "namespace": "http://tail-f.com/ned/arista-dcs-stats",
+    "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "config": false,
+    "is_config_false_callpoint": true,
+    "key": [
+     "vlan",
+     "mac-address",
+     "type",
+     "ports"
+    ],
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "meta_data": {
+     "ned-livestats:parser-info": "{'show':'show mac address-table','template':'show-mac-address-table.rpl'}"
+    },
+    "children": [
+     {
+      "kind": "key",
+      "name": "vlan",
+      "qname": "dcs-stats:vlan",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": false,
+       "delete": false,
+       "execute": false
+      },
+      "type": {
+       "name": "uint32",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "key",
+      "name": "mac-address",
+      "qname": "dcs-stats:mac-address",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": false,
+       "delete": false,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "key",
+      "name": "type",
+      "qname": "dcs-stats:type",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "ordered_by": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": false,
+       "delete": false,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "key",
+      "name": "ports",
+      "qname": "dcs-stats:ports",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": false,
+       "delete": false,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "moves",
+      "qname": "dcs-stats:moves",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "last-move",
+      "qname": "dcs-stats:last-move",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status/live-status-protocol",
+     "/ncs:devices/device/live-status/live-status-protocol/capability",
+     "/ncs:devices/device/live-status/live-status-protocol/capability/module",
+     "/ncs:devices/device/live-status/module",
+     "/ncs:devices/device/live-status/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "port-channel",
+    "qname": "dcs-stats:port-channel",
+    "namespace": "http://tail-f.com/ned/arista-dcs-stats",
+    "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "list",
+      "name": "brief",
+      "qname": "dcs-stats:brief",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "name"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "meta_data": {
+       "ned-livestats:parser-info": "{'show':'show port-channel brief','template':'show-port-channel-brief.rpl'}"
+      },
+      "children": [
+       {
+        "kind": "key",
+        "name": "name",
+        "qname": "dcs-stats:name",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "active-ports",
+        "qname": "dcs-stats:active-ports",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     },
+     {
+      "kind": "list",
+      "name": "detailed",
+      "qname": "dcs-stats:detailed",
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "name"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "meta_data": {
+       "ned-livestats:parser-info": "{'show':'show port-channel detailed','template':'show-port-channel-detailed.rpl'}"
+      },
+      "children": [
+       {
+        "kind": "key",
+        "name": "name",
+        "qname": "dcs-stats:name",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "fallback-state",
+        "qname": "dcs-stats:fallback-state",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "container",
+        "name": "active-ports",
+        "qname": "dcs-stats:active-ports",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": true,
+         "delete": false,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       },
+       {
+        "kind": "container",
+        "name": "inactive-ports",
+        "qname": "dcs-stats:inactive-ports",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": true,
+         "delete": false,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "exec",
+    "qname": "dcs-stats:exec",
+    "info": {
+     "string": "Execute commands on device"
+    },
+    "namespace": "http://tail-f.com/ned/arista-dcs-stats",
+    "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "any",
+      "qname": "dcs-stats:any",
+      "info": {
+       "string": "Execute any command on device"
+      },
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "dcs-stats:args",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats",
+         "name": "t286035149"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "dcs-stats:result",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "show",
+      "qname": "dcs-stats:show",
+      "info": {
+       "string": "Execute show commands"
+      },
+      "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "dcs-stats:args",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_arista-dcs-cli-5.32:arista-dcs-cli-5.32#http://tail-f.com/ned/arista-dcs-stats",
+         "name": "t1402732135"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "dcs-stats:result",
+        "ned-id": "arista-dcs-cli-5.32:arista-dcs-cli-5.32",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "internal",
+    "qname": "cnn:internal",
+    "namespace": "http://tail-f.com/ns/ncs-ned/notification/1.0",
+    "ned-id": "tailf-ncs-ned:cli-ned-notification-id",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "container",
+      "name": "streams",
+      "qname": "cnn:streams",
+      "ned-id": "tailf-ncs-ned:cli-ned-notification-id",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": true,
+       "delete": false,
+       "execute": false
+      },
+      "children": [
+       {
+        "kind": "list",
+        "name": "stream",
+        "qname": "cnn:stream",
+        "ned-id": "tailf-ncs-ned:cli-ned-notification-id",
+        "mandatory": true,
+        "min_elements": 0,
+        "max_elements": "unbounded",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "key": [
+         "name"
+        ],
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/capability",
+     "/ncs:devices/device/capability/uri"
+    ]
+   }
+  ],
+  "readonly": true,
+  "flags": [
+   "CS_CHILD_READ_ONLY"
+  ]
+ }
+}

@@ -1,0 +1,129 @@
+/* NSO Services side panel — follows the Sessions panel conventions */
+
+.nso-services-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: var(--spacing-sm);
+  background: var(--color-bg-primary);
+  font-size: var(--font-size-small);
+}
+
+.nso-services-panel-toolbar {
+  display: flex;
+  gap: var(--spacing-xs);
+  align-items: center;
+}
+
+.nso-services-panel-source { max-width: 40%; }
+.nso-services-panel-search { flex: 1; min-width: 0; }
+
+.nso-services-panel-status,
+.nso-services-panel-empty {
+  color: var(--color-text-secondary);
+  text-align: center;
+  padding: var(--spacing-lg);
+  line-height: 1.6;
+}
+
+.nso-services-panel-error {
+  color: var(--color-error);
+  text-align: center;
+  padding: var(--spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  align-items: center;
+}
+
+.nso-services-panel-list,
+.nso-services-panel-instances {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nso-services-panel-list {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nso-services-panel-service {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: var(--row-height);
+  padding: 0 var(--spacing-sm) 0 2px;
+  border-radius: var(--radius-control);
+  background: var(--color-bg-secondary);
+  border: 1px solid transparent;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+  user-select: none;
+}
+.nso-services-panel-service:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border);
+}
+
+.nso-services-panel-twisty {
+  width: 18px;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.nso-services-panel-name,
+.nso-services-panel-instance {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 2px;
+}
+.nso-services-panel-name { font-weight: 500; }
+
+.nso-services-panel-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: rgba(133, 133, 133, 0.25);
+  border-radius: var(--radius-panel);
+  padding: 0 5px;
+  line-height: 16px;
+}
+
+.nso-services-panel-add { opacity: 0; transition: opacity var(--transition-fast); }
+.nso-services-panel-service:hover .nso-services-panel-add,
+.nso-services-panel-add:focus-visible { opacity: 1; }
+
+.nso-services-panel-instances { margin: 2px 0 4px 20px; }
+
+.nso-services-panel-instance {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-control);
+  padding: 3px var(--spacing-sm);
+  font-family: var(--font-mono, monospace);
+}
+.nso-services-panel-instance:hover { background: var(--color-bg-hover); }
+
+.nso-services-panel-note {
+  margin: 2px 0 4px 26px;
+  color: var(--color-text-secondary);
+}
+.nso-services-panel-note.is-error { color: var(--color-error); }

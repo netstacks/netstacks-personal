@@ -29,6 +29,7 @@ const ELEMENT_TOGGLES: { key: FeatureKey; label: string }[] = [
   { key: 'showAIButton', label: 'AI Button' },
   { key: 'showCommandPalette', label: 'Command Palette' },
   { key: 'showScratchpad', label: 'Scratchpad Button' },
+  { key: 'showNso', label: 'Cisco NSO' },
   { key: 'showSettings', label: 'Settings Button' },
   { key: 'showQuickCalls', label: 'Quick Calls' },
 ]

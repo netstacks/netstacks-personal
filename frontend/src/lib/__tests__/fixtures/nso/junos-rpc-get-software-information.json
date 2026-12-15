@@ -1,0 +1,587 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{junos-1}/rpc/jrpc:rpc-get-software-information/get-software-information",
+  "prefix": "ncs",
+  "types": {}
+ },
+ "data": {
+  "kind": "action",
+  "name": "get-software-information",
+  "qname": "jrpc:get-software-information",
+  "info": {
+   "string": "Show software process revision levels"
+  },
+  "namespace": "urn:juniper-rpc",
+  "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+  "mandatory": true,
+  "access": {
+   "create": false,
+   "read": false,
+   "update": false,
+   "delete": false,
+   "execute": true
+  },
+  "children": [
+   {
+    "kind": "choice",
+    "name": "information-detail",
+    "qname": "jrpc:information-detail",
+    "is_action_input": true,
+    "cases": [
+     {
+      "kind": "case",
+      "name": "detail",
+      "qname": "jrpc:detail",
+      "is_action_input": true,
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "detail",
+        "qname": "jrpc:detail",
+        "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+        "is_action_input": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "case",
+      "name": "brief",
+      "qname": "jrpc:brief",
+      "is_action_input": true,
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "brief",
+        "qname": "jrpc:brief",
+        "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+        "is_action_input": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       }
+      ]
+     }
+    ],
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   },
+   {
+    "kind": "choice",
+    "name": "choice-software-info",
+    "qname": "jrpc:choice-software-info",
+    "is_action_output": true,
+    "cases": [
+     {
+      "kind": "case",
+      "name": "software-information",
+      "qname": "jrpc:software-information",
+      "is_action_output": true,
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "container",
+        "name": "software-information",
+        "qname": "jrpc:software-information",
+        "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+        "is_action_output": true,
+        "mandatory": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "children": [
+         {
+          "kind": "leaf",
+          "name": "host-name",
+          "qname": "jrpc:host-name",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "type": {
+           "name": "string",
+           "primitive": true
+          },
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         },
+         {
+          "kind": "leaf",
+          "name": "product-model",
+          "qname": "jrpc:product-model",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "type": {
+           "name": "string",
+           "primitive": true
+          },
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         },
+         {
+          "kind": "leaf",
+          "name": "product-name",
+          "qname": "jrpc:product-name",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "type": {
+           "name": "string",
+           "primitive": true
+          },
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         },
+         {
+          "kind": "leaf",
+          "name": "junos-version",
+          "qname": "jrpc:junos-version",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "type": {
+           "name": "string",
+           "primitive": true
+          },
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         },
+         {
+          "kind": "list",
+          "name": "package-information",
+          "qname": "jrpc:package-information",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "mandatory": true,
+          "min_elements": 0,
+          "max_elements": "unbounded",
+          "ordered_by": true,
+          "key": [
+           "name"
+          ],
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "children": [
+           {
+            "kind": "leaf",
+            "name": "name",
+            "qname": "jrpc:name",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "comment",
+            "qname": "jrpc:comment",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           }
+          ],
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         },
+         {
+          "kind": "list",
+          "name": "version-information",
+          "qname": "jrpc:version-information",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "mandatory": true,
+          "min_elements": 0,
+          "max_elements": "unbounded",
+          "ordered_by": true,
+          "key": [
+           "component"
+          ],
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "children": [
+           {
+            "kind": "leaf",
+            "name": "component",
+            "qname": "jrpc:component",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "major",
+            "qname": "jrpc:major",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "int32",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "minor",
+            "qname": "jrpc:minor",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "int32",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "release-category",
+            "qname": "jrpc:release-category",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "build-number",
+            "qname": "jrpc:build-number",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "int32",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "spin",
+            "qname": "jrpc:spin",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "int32",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "builder",
+            "qname": "jrpc:builder",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "leaf",
+            "name": "build-date",
+            "qname": "jrpc:build-date",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           }
+          ],
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         }
+        ],
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "case",
+      "name": "multi-routing-engine-results",
+      "qname": "jrpc:multi-routing-engine-results",
+      "is_action_output": true,
+      "flags": [
+       "CS_CHILD_READ_WRITE"
+      ],
+      "children": [
+       {
+        "kind": "container",
+        "name": "multi-routing-engine-results",
+        "qname": "jrpc:multi-routing-engine-results",
+        "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+        "is_action_output": true,
+        "mandatory": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "children": [
+         {
+          "kind": "list",
+          "name": "multi-routing-engine-item",
+          "qname": "jrpc:multi-routing-engine-item",
+          "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+          "is_action_output": true,
+          "mandatory": true,
+          "min_elements": 0,
+          "max_elements": "unbounded",
+          "ordered_by": true,
+          "key": [
+           "re-name"
+          ],
+          "access": {
+           "create": false,
+           "read": false,
+           "update": false,
+           "delete": false,
+           "execute": false
+          },
+          "children": [
+           {
+            "kind": "leaf",
+            "name": "re-name",
+            "qname": "jrpc:re-name",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "type": {
+             "name": "string",
+             "primitive": true
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           },
+           {
+            "kind": "container",
+            "name": "software-information",
+            "qname": "jrpc:software-information",
+            "ned-id": "juniper-junos-nc-4.19:juniper-junos-nc-4.19",
+            "is_action_output": true,
+            "mandatory": true,
+            "access": {
+             "create": false,
+             "read": false,
+             "update": false,
+             "delete": false,
+             "execute": false
+            },
+            "flags": [
+             "CS_IS_RESULT"
+            ]
+           }
+          ],
+          "flags": [
+           "CS_IS_RESULT"
+          ]
+         }
+        ],
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     }
+    ],
+    "flags": [
+     "CS_CHILD_READ_WRITE"
+    ]
+   }
+  ]
+ }
+}

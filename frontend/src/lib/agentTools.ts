@@ -1198,10 +1198,40 @@ export const nsoRestconfToolDefinition: AgentTool = {
   },
 };
 
+export const nsoDeviceCapabilitiesToolDefinition: AgentTool = {
+  name: 'nso_device_capabilities',
+  description: 'What one NSO device offers through its NED: live exec commands (live-status exec actions with a command line), other live actions, NED RPCs, NSO device actions (check-sync, sync-from, ...) and live state tables, each with its keypath, RESTCONF path and whether NSO lets this user run it. Call this before nso_live_exec or before running an RPC with nso_restconf; never guess action paths.',
+  parameters: {
+    type: 'object',
+    properties: {
+      source_id: nsoSourceIdParam,
+      device: { type: 'string', description: 'NSO device name (from nso_list_devices, or a session\'s nso_links)' },
+    },
+    required: ['source_id', 'device'],
+  },
+};
+
+export const nsoLiveExecToolDefinition: AgentTool = {
+  name: 'nso_live_exec',
+  description: 'Run one CLI command on a device through NSO\'s live-status exec action (the device\'s NED sends it as typed). Use action_path from nso_device_capabilities "exec" (usually the one labelled exec/any). Returns NSO\'s output. Needs AI Config Mode, like every NSO request other than GET; prefer read-only show commands.',
+  parameters: {
+    type: 'object',
+    properties: {
+      source_id: nsoSourceIdParam,
+      device: { type: 'string', description: 'NSO device name' },
+      action_path: { type: 'string', description: 'keypath of an exec action from nso_device_capabilities' },
+      command: { type: 'string', description: 'The command line, e.g. "show version"' },
+    },
+    required: ['source_id', 'device', 'action_path', 'command'],
+  },
+};
+
 export const NSO_TOOLS: AgentTool[] = [
   nsoListDevicesToolDefinition,
   nsoGetModelToolDefinition,
   nsoRestconfToolDefinition,
+  nsoDeviceCapabilitiesToolDefinition,
+  nsoLiveExecToolDefinition,
 ];
 
 // ============================================
@@ -1901,7 +1931,9 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
   { name: 'librenms_import_topology', category: 'librenms', description: 'Bulk-import devices + L2 links from LibreNMS into a topology', shortDescription: 'Import topology', effect: 'write' },
   { name: 'nso_list_devices', category: 'nso', description: 'List the devices a Cisco NSO server manages', shortDescription: 'List NSO devices', effect: 'read' },
   { name: 'nso_get_model', category: 'nso', description: 'Read NSO\'s service list and YANG models', shortDescription: 'Read NSO model', effect: 'read' },
-  { name: 'nso_restconf', category: 'nso', description: 'Send a RESTCONF request to Cisco NSO (GET counts as a read)', shortDescription: 'NSO RESTCONF request', effect: 'http' },
+  { name: 'nso_restconf', category: 'nso', description: 'Send a RESTCONF request to Cisco NSO (GET counts as a read; anything else needs AI Config Mode)', shortDescription: 'NSO RESTCONF request', effect: 'http' },
+  { name: 'nso_device_capabilities', category: 'nso', description: 'Read what an NSO device\'s NED offers: live commands, RPCs, actions, state', shortDescription: 'NSO device capabilities', effect: 'read' },
+  { name: 'nso_live_exec', category: 'nso', description: 'Run a CLI command on a device through NSO live-status (needs AI Config Mode)', shortDescription: 'NSO live exec', effect: 'http' },
 
   // NetStacks-Crawler Tools
   { name: 'netstacks_crawler_list_devices', category: 'netstacks-crawler', description: 'List all NetStacks-Crawler devices', shortDescription: 'List devices', effect: 'read' },

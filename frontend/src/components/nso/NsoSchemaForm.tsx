@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
+import './nso.css'
 import type { NsoField, NsoValue, NsoValues } from '../../lib/nsoSchema'
-import { getNsoLeafrefValues } from '../../api/nso'
+import { getNsoLeafrefValues, showNsoConfig } from '../../api/nso'
+import { configVariables, pairListOf, referencedEntry } from '../../lib/nsoReferences'
 
 interface FormProps {
   sourceId: string
@@ -34,6 +36,7 @@ export default function NsoSchemaForm({ sourceId, fields, values, onChange, disa
           field={field}
           value={values[field.name]}
           siblings={values}
+          levelFields={fields}
           onChange={v => set(field.name, v)}
           onSiblings={onChange}
           disabled={disabled}
@@ -49,6 +52,8 @@ interface FieldProps {
   field: NsoField
   value: NsoValue
   siblings: NsoValues
+  /** The other fields at this level (to find a name/value list a reference can fill). */
+  levelFields: NsoField[]
   onChange: (v: NsoValue) => void
   onSiblings: (values: NsoValues) => void
   disabled?: boolean
@@ -67,15 +72,41 @@ function FieldLabel({ field, htmlFor }: { field: NsoField; htmlFor?: string }) {
   )
 }
 
-function FieldControl({ sourceId, field, value, onChange, disabled, lockKeys }: FieldProps) {
+function FieldControl({ sourceId, field, value, siblings, levelFields, onChange, onSiblings, disabled, lockKeys }: FieldProps) {
   const id = useId()
+  const [filledFor, setFilledFor] = useState('')
+  const [refHint, setRefHint] = useState<string | null>(null)
+  // A reference next to a name/value list: fill the list from the variables
+  // the referenced entry's configuration uses (template parameters).
+  const pairField = field.leafrefTarget ? levelFields.filter(f => pairListOf(f)) : []
+  const pair = pairField.length === 1 ? { list: pairField[0].name, ...pairListOf(pairField[0])! } : null
+  const fillVariables = async (chosen: string) => {
+    if (!pair || !field.leafrefTarget || !chosen || chosen === filledFor) return
+    setFilledFor(chosen)
+    setRefHint(`Reading the variables ${chosen} uses…`)
+    try {
+      const names = configVariables(await showNsoConfig(sourceId, referencedEntry(field.leafrefTarget, chosen), 'cli'))
+      const rows = Array.isArray(siblings[pair.list]) ? (siblings[pair.list] as NsoValues[]) : []
+      const have = new Set(rows.map(r => r[pair.key]))
+      const add = names.filter(n => !have.has(n)).map(n => ({ [pair.key]: n }))
+      const next: NsoValues = { ...siblings, [field.name]: chosen }
+      if (add.length) next[pair.list] = [...rows, ...add]
+      onSiblings(next)
+      setRefHint(names.length
+        ? `${chosen} uses ${names.length} variable${names.length === 1 ? '' : 's'}: ${names.join(', ')}. Fill in their values in ${pair.list} below.`
+        : `${chosen} uses no variables.`)
+    } catch {
+      setRefHint(null)
+    }
+  }
   switch (field.kind) {
     case 'leaf':
       return (
         <div className="form-group">
           <FieldLabel field={field} htmlFor={id} />
-          <LeafInput id={id} sourceId={sourceId} field={field} value={value} onChange={onChange} disabled={disabled || (lockKeys && field.isKey)} />
+          <LeafInput id={id} sourceId={sourceId} field={field} value={value} onChange={onChange} onCommit={pair ? v => void fillVariables(v) : undefined} disabled={disabled || (lockKeys && field.isKey)} />
           {field.description && <p className="form-hint">{field.description}</p>}
+          {refHint && <p className="form-hint nso-form-refhint" role="status">{refHint}</p>}
         </div>
       )
     case 'leaf-list': {
@@ -119,10 +150,13 @@ interface LeafProps {
   field: NsoField
   value: NsoValue
   onChange: (v: NsoValue) => void
+  /** Called with the value when the user settles on it (blur, or a suggestion picked). */
+  onCommit?: (v: string) => void
   disabled?: boolean
+  ariaLabel?: string
 }
 
-function LeafInput({ id, sourceId, field, value, onChange, disabled }: LeafProps) {
+function LeafInput({ id, sourceId, field, value, onChange, onCommit, disabled, ariaLabel }: LeafProps) {
   const [suggestions, setSuggestions] = useState<string[]>([])
   const listId = `${id}-values`
   if (field.input === 'empty') {
@@ -168,7 +202,12 @@ function LeafInput({ id, sourceId, field, value, onChange, disabled }: LeafProps
         inputMode={field.input === 'number' ? 'numeric' : undefined}
         value={text}
         placeholder={field.default !== undefined ? `Default: ${field.default}` : field.typeName ?? ''}
-        onChange={e => onChange(e.target.value === '' ? undefined : e.target.value)}
+        aria-label={ariaLabel}
+        onChange={e => {
+          onChange(e.target.value === '' ? undefined : e.target.value)
+          if (onCommit && suggestions.includes(e.target.value)) onCommit(e.target.value)
+        }}
+        onBlur={e => { if (onCommit && e.target.value) onCommit(e.target.value) }}
         onFocus={loadSuggestions}
         list={field.leafrefTarget || field.enumValues?.length ? listId : undefined}
         disabled={disabled}
@@ -242,6 +281,45 @@ function ContainerControl({ sourceId, field, value, onChange, disabled }: GroupP
 function ListControl({ sourceId, field, value, onChange, disabled }: GroupProps) {
   const rows = Array.isArray(value) ? (value as NsoValues[]) : []
   const update = (next: NsoValues[]) => onChange(next.length ? next : undefined)
+  const pair = pairListOf(field)
+  if (pair) {
+    const keyField = field.children!.find(c => c.name === pair.key)!
+    const valueField = field.children!.find(c => c.name === pair.value)!
+    const setCell = (i: number, name: string, v: NsoValue) => update(rows.map((r, j) => {
+      if (j !== i) return r
+      const next = { ...r }
+      if (v === undefined) delete next[name]
+      else next[name] = v
+      return next
+    }))
+    return (
+      <fieldset className="nso-form-group">
+        <legend>
+          <span className="nso-form-list-name">{field.name}</span>
+          <span className="nso-form-tag">list{rows.length ? ` · ${rows.length}` : ''}</span>
+          <button type="button" className="ns-btn ns-btn--small ns-btn--ghost" onClick={() => update([...rows, {}])} disabled={disabled}>+ Add</button>
+        </legend>
+        {field.description && <p className="form-hint">{field.description}</p>}
+        {rows.length > 0 && (
+          <div className="nso-form-pairs">
+            <span className="nso-form-pairs-head">{pair.key}</span>
+            <span className="nso-form-pairs-head">{pair.value}</span>
+            <span />
+            {rows.map((row, i) => {
+              const k = typeof row[pair.key] === 'string' ? (row[pair.key] as string) : ''
+              return (
+                <div className="nso-form-pairs-row" key={i}>
+                  <LeafInput id={`${field.name}-${i}-k`} sourceId={sourceId} field={keyField} value={row[pair.key]} onChange={v => setCell(i, pair.key, v)} disabled={disabled} ariaLabel={`${pair.key} ${i + 1}`} />
+                  <LeafInput id={`${field.name}-${i}-v`} sourceId={sourceId} field={valueField} value={row[pair.value]} onChange={v => setCell(i, pair.value, v)} disabled={disabled} ariaLabel={k ? `${pair.value} for ${k}` : `${pair.value} ${i + 1}`} />
+                  <button type="button" className="ns-btn ns-btn--small ns-btn--ghost ns-btn--danger" onClick={() => update(rows.filter((_, j) => j !== i))} disabled={disabled} aria-label={`Remove ${k || `row ${i + 1}`}`}>✕</button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </fieldset>
+    )
+  }
   const title = (row: NsoValues, i: number) => {
     const keys = (field.keys ?? []).map(k => row[k]).filter(v => typeof v === 'string' && v !== '')
     return keys.length ? keys.join(' ') : `New ${field.name} ${i + 1}`

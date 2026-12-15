@@ -1,0 +1,28 @@
+{
+ "tailf-ncs:module": [
+  {
+   "name": "cliparser-extensions-v11",
+   "namespace": "http://tail-f.com/ned/cliparser_v11"
+  },
+  {
+   "name": "ietf-interfaces",
+   "namespace": "urn:ietf:params:xml:ns:yang:ietf-interfaces"
+  },
+  {
+   "name": "ietf-ip",
+   "namespace": "urn:ietf:params:xml:ns:yang:ietf-ip"
+  },
+  {
+   "name": "tailf-ned-cisco-ios-xr",
+   "namespace": "http://tail-f.com/ned/cisco-ios-xr"
+  },
+  {
+   "name": "tailf-ned-cisco-ios-xr-id",
+   "namespace": "http://tail-f.com/ned/cisco-ios-xr-id"
+  },
+  {
+   "name": "tailf-ned-cisco-ios-xr-stats",
+   "namespace": "http://tail-f.com/ned/cisco-ios-xr-stats"
+  }
+ ]
+}

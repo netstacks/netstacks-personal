@@ -1,6 +1,6 @@
 [package]
 name = "netstacks"
-version = "0.3.11"
+version = "0.3.12"
 description = "AI-powered SSH terminal for network engineers"
 authors = ["NetStacks <hello@netstacks.net>"]
 edition = "2021"

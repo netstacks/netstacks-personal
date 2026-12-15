@@ -1,0 +1,2118 @@
+{
+ "meta": {
+  "namespace": "http://tail-f.com/ns/ncs",
+  "keypath": "/ncs:devices/device{xr-1}/live-status",
+  "prefix": "ncs",
+  "types": {
+   "urn:ietf:params:xml:ns:yang:ietf-yang-types:gauge64": [
+    {
+     "name": "urn:ietf:params:xml:ns:yang:ietf-yang-types:gauge64"
+    },
+    {
+     "name": "uint64"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t2769795415": [
+    {
+     "leaf_type": [
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t2769795415",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "urn:ietf:params:xml:ns:yang:ietf-yang-types:phys-address": [
+    {
+     "name": "urn:ietf:params:xml:ns:yang:ietf-yang-types:phys-address"
+    },
+    {
+     "name": "hex-list"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t1875834030": [
+    {
+     "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t1875834030",
+     "range": {
+      "value": [
+       [
+        "1",
+        "2147483647"
+       ]
+      ]
+     }
+    },
+    {
+     "name": "int32"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t1264383784": [
+    {
+     "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t1264383784",
+     "enumeration": [
+      {
+       "label": "up"
+      },
+      {
+       "label": "down"
+      },
+      {
+       "label": "testing"
+      },
+      {
+       "label": "unknown"
+      },
+      {
+       "label": "dormant"
+      },
+      {
+       "label": "not-present"
+      },
+      {
+       "label": "lower-layer-down"
+      }
+     ]
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t3764434": [
+    {
+     "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t3764434",
+     "enumeration": [
+      {
+       "label": "up"
+      },
+      {
+       "label": "down"
+      },
+      {
+       "label": "testing"
+      }
+     ]
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t2076012680": [
+    {
+     "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t2076012680",
+     "enumeration": [
+      {
+       "label": "enabled"
+      },
+      {
+       "label": "disabled"
+      }
+     ]
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t2384427592": [
+    {
+     "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces:t2384427592"
+    },
+    {
+     "name": "identityref"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3290857874": [
+    {
+     "leaf_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3397316911",
+       "info": "crypto key argument(s)"
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3290857874",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3388842588": [
+    {
+     "leaf_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3924734939",
+       "info": "reload argument(s)"
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3388842588",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t2167870321": [
+    {
+     "leaf_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t1578854508",
+       "info": "copy argument(s)"
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t2167870321",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t1261130632": [
+    {
+     "leaf_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t2079711938",
+       "info": "clear argument(s)"
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t1261130632",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t1504649010": [
+    {
+     "leaf_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t269950824",
+       "info": "show argument(s)"
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t1504649010",
+       "leaf-list": true
+      }
+     ]
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3514150322": [
+    {
+     "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3514150322",
+     "info": "WORD;;any \"<cmd> [option(s)]\", e.g: any \"show ppp summary\""
+    },
+    {
+     "name": "string"
+    }
+   ],
+   "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t774448022": [
+    {
+     "leaf_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t3514150322",
+       "info": "WORD;;any \"<cmd> [option(s)]\", e.g: any \"show ppp summary\""
+      },
+      {
+       "name": "string"
+      }
+     ],
+     "list_type": [
+      {
+       "name": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats:t774448022",
+       "leaf-list": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "data": {
+  "contains_when_statement": true,
+  "kind": "container",
+  "name": "live-status",
+  "qname": "ncs:live-status",
+  "info": {
+   "string": "Status data fetched from the device"
+  },
+  "is_mount_point": true,
+  "mandatory": true,
+  "config": false,
+  "is_config_false_callpoint": true,
+  "access": {
+   "create": false,
+   "read": true,
+   "update": true,
+   "delete": false,
+   "execute": false
+  },
+  "children": [
+   {
+    "kind": "list",
+    "name": "inventory",
+    "qname": "cisco-ios-xr-stats:inventory",
+    "info": {
+     "string": "show inventory"
+    },
+    "namespace": "http://tail-f.com/ned/cisco-ios-xr-stats",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "min_elements": 0,
+    "max_elements": "unbounded",
+    "config": false,
+    "is_config_false_callpoint": true,
+    "key": [
+     "name"
+    ],
+    "access": {
+     "create": true,
+     "read": true,
+     "update": true,
+     "delete": true,
+     "execute": false
+    },
+    "meta_data": {
+     "ned-livestats:parser-info": "{'template':'inventory.gili','show':'show inventory'}"
+    },
+    "children": [
+     {
+      "kind": "key",
+      "name": "name",
+      "qname": "cisco-ios-xr-stats:name",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": false,
+       "delete": false,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "descr",
+      "qname": "cisco-ios-xr-stats:descr",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "pid",
+      "qname": "cisco-ios-xr-stats:pid",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "vid",
+      "qname": "cisco-ios-xr-stats:vid",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     },
+     {
+      "kind": "leaf",
+      "name": "sn",
+      "qname": "cisco-ios-xr-stats:sn",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "type": {
+       "name": "string",
+       "primitive": true
+      },
+      "readonly": true
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status/live-status-protocol",
+     "/ncs:devices/device/live-status/live-status-protocol/capability",
+     "/ncs:devices/device/live-status/live-status-protocol/capability/module",
+     "/ncs:devices/device/live-status/module",
+     "/ncs:devices/device/live-status/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "cdp",
+    "qname": "cisco-ios-xr-stats:cdp",
+    "info": {
+     "string": "show cdp"
+    },
+    "namespace": "http://tail-f.com/ned/cisco-ios-xr-stats",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "list",
+      "name": "neighbors",
+      "qname": "cisco-ios-xr-stats:neighbors",
+      "info": {
+       "string": "show cdp neighbors detail"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "local-interface"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "meta_data": {
+       "ned-livestats:parser-info": "{'template':'cdp_neighbors.gili','show':'show cdp neighbors detail'}"
+      },
+      "children": [
+       {
+        "kind": "key",
+        "name": "local-interface",
+        "qname": "cisco-ios-xr-stats:local-interface",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "device-id",
+        "qname": "cisco-ios-xr-stats:device-id",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "hold-time",
+        "qname": "cisco-ios-xr-stats:hold-time",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "capability",
+        "qname": "cisco-ios-xr-stats:capability",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "platform",
+        "qname": "cisco-ios-xr-stats:platform",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "port-id",
+        "qname": "cisco-ios-xr-stats:port-id",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "lldp",
+    "qname": "cisco-ios-xr-stats:lldp",
+    "info": {
+     "string": "show lldp"
+    },
+    "namespace": "http://tail-f.com/ned/cisco-ios-xr-stats",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "list",
+      "name": "neighbors",
+      "qname": "cisco-ios-xr-stats:neighbors",
+      "info": {
+       "string": "show lldp neighbors detail"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "local-interface"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "meta_data": {
+       "ned-livestats:parser-info": "{'template':'lldp_neighbors.gili','show':'show lldp neighbors detail'}"
+      },
+      "children": [
+       {
+        "kind": "key",
+        "name": "local-interface",
+        "qname": "cisco-ios-xr-stats:local-interface",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "parent-interface",
+        "qname": "cisco-ios-xr-stats:parent-interface",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "device-id",
+        "qname": "cisco-ios-xr-stats:device-id",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "time-remaining",
+        "qname": "cisco-ios-xr-stats:time-remaining",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "hold-time",
+        "qname": "cisco-ios-xr-stats:hold-time",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "capability",
+        "qname": "cisco-ios-xr-stats:capability",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "chassis-id",
+        "qname": "cisco-ios-xr-stats:chassis-id",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "port-id",
+        "qname": "cisco-ios-xr-stats:port-id",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "controllers",
+    "qname": "cisco-ios-xr-stats:controllers",
+    "info": {
+     "string": "Interface controller status and configuration"
+    },
+    "namespace": "http://tail-f.com/ned/cisco-ios-xr-stats",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "list",
+      "name": "Optics",
+      "qname": "cisco-ios-xr-stats:Optics",
+      "info": {
+       "string": "OPTICS controller | short name is Op"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "id"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "meta_data": {
+       "ned-livestats:parser-info": "{'template':'controllers-optics.gili','show':'show run all-interfaces | include Optics','show-entry':{'cmd':'show controllers Optics %s','template':'controllers-optics-instance.gili'}}"
+      },
+      "children": [
+       {
+        "kind": "key",
+        "name": "id",
+        "qname": "cisco-ios-xr-stats:id",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "container",
+        "name": "instance",
+        "qname": "cisco-ios-xr-stats:instance",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "presence": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "exec",
+    "qname": "cisco-ios-xr-stats:exec",
+    "info": {
+     "string": "Execute commands on device"
+    },
+    "namespace": "http://tail-f.com/ned/cisco-ios-xr-stats",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "action",
+      "name": "any",
+      "qname": "cisco-ios-xr-stats:any",
+      "info": {
+       "string": "Execute any command on device"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "admin-mode",
+        "qname": "cisco-ios-xr-stats:admin-mode",
+        "info": {
+         "string": "Set to run the action in admin mode"
+        },
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "list",
+        "name": "auto-prompts",
+        "qname": "cisco-ios-xr-stats:auto-prompts",
+        "info": {
+         "string": "One-shot auto-prompts list, used to ignore/reply on questions"
+        },
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "mandatory": true,
+        "min_elements": 0,
+        "max_elements": "unbounded",
+        "ordered_by": true,
+        "key": [
+         "question"
+        ],
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "cisco-ios-xr-stats:args",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t774448022"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "any-hidden",
+      "qname": "cisco-ios-xr-stats:any-hidden",
+      "info": {
+       "string": "Same as 'any' action except that nothing will be logged."
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf",
+        "name": "admin-mode",
+        "qname": "cisco-ios-xr-stats:admin-mode",
+        "info": {
+         "string": "Set to run the action in admin mode"
+        },
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "empty",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "list",
+        "name": "auto-prompts",
+        "qname": "cisco-ios-xr-stats:auto-prompts",
+        "info": {
+         "string": "One-shot auto-prompts list, used to ignore/reply on questions"
+        },
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "mandatory": true,
+        "min_elements": 0,
+        "max_elements": "unbounded",
+        "ordered_by": true,
+        "key": [
+         "question"
+        ],
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "args",
+        "qname": "cisco-ios-xr-stats:args",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "mandatory": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t3514150322"
+        },
+        "suppress_echo": true,
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "show",
+      "qname": "cisco-ios-xr-stats:show",
+      "info": {
+       "string": "Execute show commands (deprecated, use 'any')"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "cisco-ios-xr-stats:args",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t1504649010"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "clear",
+      "qname": "cisco-ios-xr-stats:clear",
+      "info": {
+       "string": "Reset functions (deprecated, use 'any')"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "cisco-ios-xr-stats:args",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t1261130632"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "copy",
+      "qname": "cisco-ios-xr-stats:copy",
+      "info": {
+       "string": "Copy from one file to another (deprecated, use 'any')"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "cisco-ios-xr-stats:args",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t2167870321"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "reload",
+      "qname": "cisco-ios-xr-stats:reload",
+      "info": {
+       "string": "Halt and perform a cold restart (deprecated, use 'any')"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "args",
+        "qname": "cisco-ios-xr-stats:args",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t3388842588"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "action",
+      "name": "crypto",
+      "qname": "cisco-ios-xr-stats:crypto",
+      "info": {
+       "string": "Encryption module (deprecated, use 'any')"
+      },
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "access": {
+       "create": false,
+       "read": false,
+       "update": false,
+       "delete": false,
+       "execute": true
+      },
+      "children": [
+       {
+        "kind": "leaf-list",
+        "name": "key",
+        "qname": "cisco-ios-xr-stats:key",
+        "info": {
+         "string": "Long term key operations"
+        },
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_input": true,
+        "ordered_by": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#http://tail-f.com/ned/cisco-ios-xr-stats",
+         "name": "t3290857874"
+        },
+        "flags": [
+         "CS_IS_PARAM"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "result",
+        "qname": "cisco-ios-xr-stats:result",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "is_action_output": true,
+        "access": {
+         "create": false,
+         "read": false,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "flags": [
+         "CS_IS_RESULT"
+        ]
+       }
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "interfaces",
+    "qname": "if:interfaces",
+    "namespace": "urn:ietf:params:xml:ns:yang:ietf-interfaces",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "list",
+      "name": "interface",
+      "qname": "if:interface",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "name"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "children": [
+       {
+        "kind": "key",
+        "name": "name",
+        "qname": "if:name",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "description",
+        "qname": "if:description",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "type",
+        "qname": "if:type",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t2384427592"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "enabled",
+        "qname": "if:enabled",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "boolean",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "link-up-down-trap-enable",
+        "qname": "if:link-up-down-trap-enable",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t2076012680"
+        },
+        "readonly": true
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "interfaces-state",
+    "qname": "if:interfaces-state",
+    "namespace": "urn:ietf:params:xml:ns:yang:ietf-interfaces",
+    "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "list",
+      "name": "interface",
+      "qname": "if:interface",
+      "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+      "mandatory": true,
+      "min_elements": 0,
+      "max_elements": "unbounded",
+      "config": false,
+      "is_config_false_callpoint": true,
+      "key": [
+       "name"
+      ],
+      "access": {
+       "create": true,
+       "read": true,
+       "update": true,
+       "delete": true,
+       "execute": false
+      },
+      "leafrefGroups": [
+       [
+        "higher-layer-if"
+       ],
+       [
+        "lower-layer-if"
+       ]
+      ],
+      "leafref_groups": [
+       [
+        "higher-layer-if"
+       ],
+       [
+        "lower-layer-if"
+       ]
+      ],
+      "children": [
+       {
+        "kind": "key",
+        "name": "name",
+        "qname": "if:name",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": false,
+         "delete": false,
+         "execute": false
+        },
+        "type": {
+         "name": "string",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "type",
+        "qname": "if:type",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t2384427592"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "admin-status",
+        "qname": "if:admin-status",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t3764434"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "oper-status",
+        "qname": "if:oper-status",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t1264383784"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "last-change",
+        "qname": "if:last-change",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "name": "date-and-time",
+         "primitive": true
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "if-index",
+        "qname": "if:if-index",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t1875834030"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf",
+        "name": "phys-address",
+        "qname": "if:phys-address",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "type": {
+         "namespace": "urn:ietf:params:xml:ns:yang:ietf-yang-types",
+         "name": "phys-address"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "leaf-list",
+        "name": "higher-layer-if",
+        "qname": "if:higher-layer-if",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "is_leafref": true,
+        "leafref_targets": [
+         "/ncs:devices/device/live-status/if:interfaces-state/interface/name"
+        ],
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t2769795415"
+        },
+        "readonly": true,
+        "flags": [
+         "CS_IS_LEAFREF"
+        ],
+        "deps": [
+         "/ncs:devices/device/live-status/if:interfaces-state/interface"
+        ]
+       },
+       {
+        "kind": "leaf-list",
+        "name": "lower-layer-if",
+        "qname": "if:lower-layer-if",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "is_leafref": true,
+        "leafref_targets": [
+         "/ncs:devices/device/live-status/if:interfaces-state/interface/name"
+        ],
+        "type": {
+         "namespace": "_cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76#urn:ietf:params:xml:ns:yang:ietf-interfaces",
+         "name": "t2769795415"
+        },
+        "readonly": true,
+        "flags": [
+         "CS_IS_LEAFREF"
+        ],
+        "deps": [
+         "/ncs:devices/device/live-status/if:interfaces-state/interface"
+        ]
+       },
+       {
+        "kind": "leaf",
+        "name": "speed",
+        "qname": "if:speed",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "units": "bits/second",
+        "type": {
+         "namespace": "urn:ietf:params:xml:ns:yang:ietf-yang-types",
+         "name": "gauge64"
+        },
+        "readonly": true
+       },
+       {
+        "kind": "container",
+        "name": "statistics",
+        "qname": "if:statistics",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "mandatory": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": false,
+         "read": true,
+         "update": true,
+         "delete": false,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       },
+       {
+        "kind": "container",
+        "name": "ipv4",
+        "qname": "ip:ipv4",
+        "namespace": "urn:ietf:params:xml:ns:yang:ietf-ip",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "presence": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ],
+        "deps": [
+         "/ncs:devices/device/live-status-protocol",
+         "/ncs:devices/device/live-status-protocol/capability",
+         "/ncs:devices/device/live-status-protocol/capability/module",
+         "/ncs:devices/device/module",
+         "/ncs:devices/device/module/name"
+        ]
+       },
+       {
+        "kind": "container",
+        "name": "ipv6",
+        "qname": "ip:ipv6",
+        "namespace": "urn:ietf:params:xml:ns:yang:ietf-ip",
+        "ned-id": "cisco-iosxr-cli-7.76:cisco-iosxr-cli-7.76",
+        "presence": true,
+        "config": false,
+        "is_config_false_callpoint": true,
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ],
+        "deps": [
+         "/ncs:devices/device/live-status-protocol",
+         "/ncs:devices/device/live-status-protocol/capability",
+         "/ncs:devices/device/live-status-protocol/capability/module",
+         "/ncs:devices/device/module",
+         "/ncs:devices/device/module/name"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/live-status-protocol",
+     "/ncs:devices/device/live-status-protocol/capability",
+     "/ncs:devices/device/live-status-protocol/capability/module",
+     "/ncs:devices/device/module",
+     "/ncs:devices/device/module/name"
+    ]
+   },
+   {
+    "kind": "container",
+    "name": "internal",
+    "qname": "cnn:internal",
+    "namespace": "http://tail-f.com/ns/ncs-ned/notification/1.0",
+    "ned-id": "tailf-ncs-ned:cli-ned-notification-id",
+    "mandatory": true,
+    "config": false,
+    "is_config_false_callpoint": true,
+    "access": {
+     "create": false,
+     "read": true,
+     "update": true,
+     "delete": false,
+     "execute": false
+    },
+    "children": [
+     {
+      "kind": "container",
+      "name": "streams",
+      "qname": "cnn:streams",
+      "ned-id": "tailf-ncs-ned:cli-ned-notification-id",
+      "mandatory": true,
+      "config": false,
+      "is_config_false_callpoint": true,
+      "access": {
+       "create": false,
+       "read": true,
+       "update": true,
+       "delete": false,
+       "execute": false
+      },
+      "children": [
+       {
+        "kind": "list",
+        "name": "stream",
+        "qname": "cnn:stream",
+        "ned-id": "tailf-ncs-ned:cli-ned-notification-id",
+        "mandatory": true,
+        "min_elements": 0,
+        "max_elements": "unbounded",
+        "config": false,
+        "is_config_false_callpoint": true,
+        "key": [
+         "name"
+        ],
+        "access": {
+         "create": true,
+         "read": true,
+         "update": true,
+         "delete": true,
+         "execute": false
+        },
+        "readonly": true,
+        "flags": [
+         "CS_CHILD_READ_ONLY"
+        ]
+       }
+      ],
+      "readonly": true,
+      "flags": [
+       "CS_CHILD_READ_ONLY"
+      ]
+     }
+    ],
+    "readonly": true,
+    "flags": [
+     "CS_CHILD_READ_ONLY"
+    ],
+    "deps": [
+     "/ncs:devices/device/capability",
+     "/ncs:devices/device/capability/uri"
+    ]
+   }
+  ],
+  "readonly": true,
+  "flags": [
+   "CS_CHILD_READ_ONLY"
+  ]
+ }
+}

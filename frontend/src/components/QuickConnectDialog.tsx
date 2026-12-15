@@ -18,6 +18,8 @@ interface QuickConnectDialogProps {
   onConnect: (session: Session | QuickConnectInfo) => void;
   /** Pre-fill host field (e.g., from topology device) */
   initialHost?: string;
+  /** Pre-fill the port (default 22) */
+  initialPort?: number;
   /** Pre-fill profile ID */
   initialProfileId?: string;
   /** Jump to Settings → Profiles from the "no profiles" state. */
@@ -66,14 +68,14 @@ function QuickConnectDialog(props: QuickConnectDialogProps) {
   return <QuickConnectForm {...props} />;
 }
 
-function QuickConnectForm({ onClose, onConnect, initialHost, initialProfileId, onOpenProfiles }: QuickConnectDialogProps) {
+function QuickConnectForm({ onClose, onConnect, initialHost, initialPort, initialProfileId, onOpenProfiles }: QuickConnectDialogProps) {
   const formatName = useHostnameFormatter()
   // Enterprise connects through the Controller's device-anchored /ws/ssh:
   // the profile is optional (the device's assigned profile applies), there
   // is no local connection history and no local saved sessions.
   const { isEnterprise } = useMode();
   const [host, setHost] = useState(initialHost ?? '');
-  const [port, setPort] = useState(22);
+  const [port, setPort] = useState(initialPort ?? 22);
   const [profileId, setProfileId] = useState(initialProfileId ?? '');
   const [profiles, setProfiles] = useState<ProfileOption[]>([]);
   const [connecting, setConnecting] = useState(false);

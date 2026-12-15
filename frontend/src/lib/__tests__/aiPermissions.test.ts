@@ -179,3 +179,32 @@ describe('permissionContext', () => {
     expect(permissionContext(settings, 'autopilot', runtime).mode).toBe('auto')
   })
 })
+
+describe('Cisco NSO: GET is a read, anything else needs AI Config Mode', () => {
+  const NSO_DENY = 'NSO `POST` requests change NSO or the device. Enable AI Config Mode in Settings → AI to allow them.'
+
+  it('nso_restconf GET runs with Config Mode off', () => {
+    expect(decide('nso_restconf', { source_id: 'a', method: 'GET', path: '/data/x' })).toBe('allow')
+  })
+
+  it('nso_restconf post (any case) is refused with Config Mode off', () => {
+    const v = resolveToolPermission('nso_restconf', { source_id: 'a', method: 'post', path: '/data/x' }, ctx())
+    expect(v).toEqual({ decision: 'deny', reason: NSO_DENY })
+    expect(decide('nso_restconf', { source_id: 'a', method: 'DELETE', path: '/data/x' })).toBe('deny')
+  })
+
+  it('nso_live_exec is refused with Config Mode off', () => {
+    const v = resolveToolPermission('nso_live_exec', { source_id: 'a', device: 'r1', action_path: '/x', command: 'show version' }, ctx())
+    expect(v).toEqual({ decision: 'deny', reason: NSO_DENY })
+  })
+
+  it('with Config Mode on, both still need approval in Auto', () => {
+    expect(decide('nso_restconf', { source_id: 'a', method: 'PATCH', path: '/data/x' }, { configMode: true })).toBe('ask')
+    expect(decide('nso_live_exec', { source_id: 'a', device: 'r1', action_path: '/x', command: 'show version' }, { configMode: true })).toBe('ask')
+  })
+
+  it('nso_device_capabilities is a read', () => {
+    expect(toolEffect('nso_device_capabilities')).toBe('read')
+    expect(decide('nso_device_capabilities', { source_id: 'a', device: 'r1' })).toBe('allow')
+  })
+})

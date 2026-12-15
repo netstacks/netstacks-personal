@@ -21,6 +21,8 @@ import type { LspPluginListItem } from '../lsp/types'
 import type { UserPluginInput } from '../lsp/installationApi'
 import type { LibreNmsSource } from '../api/librenms'
 import type { NsoSource } from '../api/nso'
+import { nsoApiResources, nsoHandlers, nsoSources } from './nso'
+import type { NsoDeviceLink } from '../api/nsoLinks'
 import type { MappedKey } from '../api/mappedKeys'
 import type { McpServer } from '../api/mcp'
 import type { NetStacksCrawlerSource } from '../api/netstacksCrawler'
@@ -368,7 +370,10 @@ export const handlers = [
   ...collection('mcp/servers', [] as McpServer[], () => ({ args: [], url: null, enabled: true, connected: false, tools: [] })),
   http.get(`${API}/task-approvals`, () => HttpResponse.json<PendingInteraction[]>([])),
   ...collection('librenms-sources', [] as LibreNmsSource[]),
-  ...collection('nso-sources', [] as NsoSource[]),
+  ...nsoHandlers,
+  ...collection('nso-sources', nsoSources as NsoSource[]),
+  http.get(`${API}/nso-links`, () => HttpResponse.json<NsoDeviceLink[]>([])),
+  http.put(`${API}/sessions/:id/nso-link`, () => HttpResponse.json(null)),
   ...collection('netstacks-crawler-sources', [] as NetStacksCrawlerSource[]),
 
   // Sidebar panels (topology, changes, agents, workspaces)
@@ -377,7 +382,7 @@ export const handlers = [
   http.get(`${API}/changes`, () => HttpResponse.json<Change[]>([])),
   ...collection('agent-definitions', [] as AgentDefinition[]),
   ...collection('scripts', [] as Script[]),
-  ...collection('api-resources', [] as ApiResource[]),
+  ...collection('api-resources', nsoApiResources as unknown as ApiResource[]),
   ...collection('quick-actions', [] as QuickAction[]),
   ...collection('netbox-sources', [] as NetBoxSource[]),
   http.get(`${API}/workspace/git/accounts`, () => HttpResponse.json(gitAccounts)),

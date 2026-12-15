@@ -252,11 +252,14 @@ export default function ApiResourceDialog({
           auth_flow: authType === 'multi_step' && authFlow.length > 0 ? authFlow : null,
         }
         await updateApiResource(resource!.id, update)
+        // The update returns nothing; hand back the resource as saved (no secrets).
+        createdResource = { ...resource!, name: payload.name, base_url: payload.base_url, auth_type: payload.auth_type ?? resource!.auth_type, test_path: payload.test_path ?? null }
       } else {
         createdResource = await createApiResource(payload)
       }
       notifyApiClientChanged()
       onSave?.()
+      // onSaved: the created or updated resource (the picker closes on it).
       if (createdResource) {
         onSaved?.(createdResource)
       }

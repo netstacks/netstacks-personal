@@ -7,7 +7,7 @@ import type { Clip } from './types/clip'
 import { createPortal } from 'react-dom'
 import './App.css'
 import './components/ContextMenu.css'
-import { getClient } from './api/client'
+import { getClient, getCurrentMode } from './api/client'
 import CommandPalette, { type Command } from './components/CommandPalette'
 import Terminal, { type ConnectionStatus, type TerminalHandle } from './components/Terminal'
 import type { CliFlavor } from './types/enrichment'
@@ -133,8 +133,12 @@ import ConnectionDetailsOverlay from './components/ConnectionDetailsOverlay'
 import ContextMenu, { getDeviceMenuItems, type MenuItem } from './components/ContextMenu'
 import { ToastContainer, showToast } from './components/Toast'
 import { ConfirmDialogHost, confirmDialog } from './components/ConfirmDialog'
-import NsoDialogHost from './components/nso/NsoDialog'
-import { openNso } from './components/nso/nsoEvents'
+import NsoWorkspace, { type NsoFocus } from './components/nso/workspace/NsoWorkspace'
+import NsoServicesPanel from './components/nso/NsoServicesPanel'
+import { listNsoSources } from './api/nso'
+import { openNso, NSO_OPEN_EVENT, NSO_SOURCES_CHANGED_EVENT, OPEN_CONSOLE_EVENT, OPEN_SESSION_SETTINGS_EVENT, type NsoOpenRequest } from './components/nso/nsoEvents'
+import { useNsoStatusStore } from './stores/nsoStatusStore'
+import { loadStatusBarSettings } from './api/statusBarSettings'
 import UpdateChecker from './components/UpdateChecker'
 import type { Connection } from './types/topology'
 import { loadPanelSettings, savePanelSettings, PANEL_SETTINGS_CHANGED, type PanelSettings } from './api/panelSettings'
@@ -191,7 +195,7 @@ import ModalFrame from './components/ModalFrame'
 const isTauri = '__TAURI_INTERNALS__' in window
 
 // Tab type discriminator
-type TabType = 'terminal' | 'document' | 'topology' | 'device-detail' | 'link-detail' | 'mop' | 'sftp-editor' | 'script' | 'api-response' | 'api-request' | 'settings' | 'incident-detail' | 'alert-detail' | 'backup-history' | 'workspace' | 'scratchpad' | 'agent-run' | 'ai-chat'
+type TabType = 'terminal' | 'document' | 'topology' | 'device-detail' | 'link-detail' | 'mop' | 'nso' | 'sftp-editor' | 'script' | 'api-response' | 'api-request' | 'settings' | 'incident-detail' | 'alert-detail' | 'backup-history' | 'workspace' | 'scratchpad' | 'agent-run' | 'ai-chat'
 
 // Status for document tabs
 type DocumentStatus = 'saved' | 'modified' | 'new'
@@ -275,6 +279,9 @@ interface Tab {
   targetHost?: string
   sourceInterfaceName?: string
   targetInterfaceName?: string
+  // Cisco NSO tab (one per NSO server)
+  nsoSourceId?: string
+  nsoFocus?: NsoFocus
   // MOP workspace-specific
   mopPlanId?: string
   mopExecutionId?: string
@@ -425,6 +432,10 @@ function isTopologyTab(tab: Tab): boolean {
 
 function isMopTab(tab: Tab): boolean {
   return tab.type === 'mop'
+}
+
+function isNsoTab(tab: Tab): boolean {
+  return tab.type === 'nso'
 }
 
 function isScriptTab(tab: Tab): boolean {
@@ -883,6 +894,7 @@ function AppContent() {
   const [aiScriptGeneratorOpen, setAiScriptGeneratorOpen] = useState(false)
   const [quickConnectOpen, setQuickConnectOpen] = useState(false)
   const [quickConnectInitialHost, setQuickConnectInitialHost] = useState<string | undefined>(undefined)
+  const [quickConnectInitialPort, setQuickConnectInitialPort] = useState<number | undefined>(undefined)
   const [showAbout, setShowAbout] = useState(false)
   // Scratchpad: `exists` mounts the floating panel and stays true across
   // minimize/restore (the panel keeps its own buffer while mounted) until
@@ -1691,6 +1703,7 @@ function AppContent() {
       case 'agents': return 'Agents'
       case 'sftp': return 'SFTP Browser'
       case 'workspaces': return 'Workspaces'
+      case 'nso-services': return 'NSO Services'
       default: {
         // Check for plugin panel
         const pluginPanel = pluginPanels.find(
@@ -2292,6 +2305,76 @@ ${netboxSourcesList.length > 0 ? `\n### NetBox Sources:\n${netboxSourcesList.map
     setActiveTabId(newTabId)
   }, [tabs])
 
+  // Open (or focus) the Cisco NSO tab for one NSO server, optionally focused
+  // on a section, device or service. One tab per server.
+  const handleOpenNsoTab = useCallback(async (sourceId: string | undefined, focus?: Omit<NsoFocus, 'focusSeq'>) => {
+    let id = sourceId
+    let title = 'Cisco NSO'
+    try {
+      const sources = await listNsoSources()
+      const src = (id ? sources.find(s => s.id === id) : undefined) ?? (id ? undefined : sources[0])
+      if (!src) {
+        showToast('Add an NSO server in Settings → Integrations → Cisco NSO', 'warning')
+        openSettingsTab('integrations')
+        return
+      }
+      id = src.id
+      title = `NSO: ${src.name}`
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not load NSO servers'), 'error')
+      return
+    }
+    const nsoFocus: NsoFocus | undefined = focus ? { ...focus, focusSeq: Date.now() } : undefined
+    const tabId = `nso-${id}`
+    setTabs(prev => prev.some(t => t.id === tabId)
+      ? prev.map(t => t.id === tabId && nsoFocus ? { ...t, nsoFocus } : t)
+      : [...prev, { id: tabId, type: 'nso', title, nsoSourceId: id, nsoFocus, status: 'ready' as DetailStatus }])
+    setActiveTabId(tabId)
+  }, [openSettingsTab])
+
+  // Status bar: NSO servers and their state. One test per server at startup
+  // (and when NSO is turned on); no polling.
+  const nsoOn = appSettings['integrations.nsoEnabled'] === true && !isEnterprise
+  useEffect(() => {
+    if (!nsoOn) return
+    const store = useNsoStatusStore.getState()
+    if (loadStatusBarSettings().showNso) void store.checkAll()
+    else void store.loadSources().catch(() => {})
+    const onSourcesChanged = async () => {
+      const before = new Set(useNsoStatusStore.getState().sources.map(s => s.id))
+      try {
+        const sources = await useNsoStatusStore.getState().loadSources()
+        for (const s of sources) if (!before.has(s.id)) await useNsoStatusStore.getState().check(s.id)
+      } catch { /* the status bar keeps what it had */ }
+    }
+    window.addEventListener(NSO_SOURCES_CHANGED_EVENT, onSourcesChanged)
+    return () => window.removeEventListener(NSO_SOURCES_CHANGED_EVENT, onSourcesChanged)
+  }, [nsoOn])
+
+  // Side panels (NSO Services) follow the server of the NSO tab in front.
+  useEffect(() => {
+    const t = tabs.find(x => x.id === activeTabId)
+    if (t && isNsoTab(t) && t.nsoSourceId) useNsoStatusStore.getState().setActiveSource(t.nsoSourceId)
+  }, [tabs, activeTabId])
+
+  // openNso() from anywhere lands in the NSO tab.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      if (getSettings()['integrations.nsoEnabled'] !== true || getCurrentMode() === 'enterprise') return
+      const req = (e as CustomEvent<NsoOpenRequest>).detail ?? {}
+      const wantsFocus = req.view || req.device || req.deviceName || req.servicePath
+      void handleOpenNsoTab(req.sourceId, wantsFocus ? {
+        section: req.view ?? (req.servicePath ? 'services' : 'devices'),
+        device: req.deviceName,
+        deviceHint: req.device,
+        servicePath: req.servicePath,
+        serviceMode: req.serviceMode,
+      } : undefined)
+    }
+    window.addEventListener(NSO_OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(NSO_OPEN_EVENT, onOpen)
+  }, [handleOpenNsoTab])
+
   // Open (or focus) an agent run as a full main-window tab. The run lives on
   // the backend + the useAgentTasks store, so closing the tab doesn't stop it.
   const handleOpenAgentRunTab = useCallback((taskId: string, title: string) => {
@@ -2636,6 +2719,27 @@ ${netboxSourcesList.length > 0 ? `\n### NetBox Sources:\n${netboxSourcesList.map
     window.addEventListener('netstacks:open-session', handleOpenSession)
     return () => window.removeEventListener('netstacks:open-session', handleOpenSession)
   }, [getEffectiveFontSettings])
+
+  // SSH to a bare host:port (e.g. the NSO server's own CLI): straight to a
+  // tab when a credential profile is given, else Quick Connect pre-filled.
+  useEffect(() => {
+    const handleQuickConnect = (e: Event) => {
+      const d = (e as CustomEvent<{ host: string; port: number; profileId?: string | null; title?: string }>).detail
+      if (!d?.host) return
+      if (d.profileId) {
+        const tab = quickConnectTab({ host: d.host, port: d.port, profile_id: d.profileId }, isEnterprise, `quick-${Date.now()}`)
+        const newTab = d.title ? { ...tab, title: d.title } : tab
+        setTabs(prev => [...prev, newTab])
+        setActiveTabId(newTab.id)
+      } else {
+        setQuickConnectInitialHost(d.host)
+        setQuickConnectInitialPort(d.port)
+        setQuickConnectOpen(true)
+      }
+    }
+    window.addEventListener('netstacks:quick-connect', handleQuickConnect)
+    return () => window.removeEventListener('netstacks:quick-connect', handleQuickConnect)
+  }, [isEnterprise])
 
   // Pop a popped-out terminal window back in as a tab. The popout emits the
   // Tauri 'pop-back-in' event (or postMessage in browser mode) with the same
@@ -5173,12 +5277,10 @@ def main(command: str = "show version"):
 
   // "Open Console" from a tab: open the console if configured, else the
   // settings dialog on the Console tab.
-  const handleOpenConsoleFromTab = useCallback(async (tabId: string) => {
-    const tab = tabs.find(t => t.id === tabId)
-    closeContextMenu()
-    if (!tab?.sessionId) return
+  // Open the console if configured, else the settings dialog on the Console tab.
+  const openConsoleOrSettings = useCallback(async (sessionId: string) => {
     try {
-      const session = await getSession(tab.sessionId)
+      const session = await getSession(sessionId)
       if (hasConsoleAccess(session)) {
         handleOpenConsole(session)
       } else {
@@ -5188,7 +5290,39 @@ def main(command: str = "show version"):
     } catch (err) {
       showToast(getErrorMessage(err, 'Failed to load session for console'), 'error')
     }
-  }, [tabs, closeContextMenu, handleOpenConsole, setSessionSettingsTarget, setSessionSettingsSession])
+  }, [handleOpenConsole, setSessionSettingsTarget, setSessionSettingsSession])
+
+  const handleOpenConsoleFromTab = useCallback(async (tabId: string) => {
+    const tab = tabs.find(t => t.id === tabId)
+    closeContextMenu()
+    if (!tab?.sessionId) return
+    await openConsoleOrSettings(tab.sessionId)
+  }, [tabs, closeContextMenu, openConsoleOrSettings])
+
+  // Console / session settings requests from anywhere (e.g. the NSO tab).
+  useEffect(() => {
+    const onConsole = (e: Event) => {
+      const id = (e as CustomEvent<{ sessionId?: string }>).detail?.sessionId
+      if (id) void openConsoleOrSettings(id)
+    }
+    const onSettings = async (e: Event) => {
+      const detail = (e as CustomEvent<{ sessionId?: string; tab?: SessionSettingsTab }>).detail
+      if (!detail?.sessionId) return
+      try {
+        const session = await getSession(detail.sessionId)
+        setSessionSettingsTarget(detail.tab ? { tab: detail.tab } : null)
+        setSessionSettingsSession(session)
+      } catch (err) {
+        showToast(getErrorMessage(err, 'Failed to load session'), 'error')
+      }
+    }
+    window.addEventListener(OPEN_CONSOLE_EVENT, onConsole)
+    window.addEventListener(OPEN_SESSION_SETTINGS_EVENT, onSettings)
+    return () => {
+      window.removeEventListener(OPEN_CONSOLE_EVENT, onConsole)
+      window.removeEventListener(OPEN_SESSION_SETTINGS_EVENT, onSettings)
+    }
+  }, [openConsoleOrSettings, setSessionSettingsTarget, setSessionSettingsSession])
 
 
   // Handle bulk connect for multiple sessions
@@ -7130,6 +7264,21 @@ def main(command: str = "show version"):
           }}
         />
       )
+    } else if (isNsoTab(tab) && tab.nsoSourceId) {
+      return (
+        <NsoWorkspace
+          sourceId={tab.nsoSourceId}
+          focus={tab.nsoFocus}
+          onTitleChange={(title) => {
+            setTabs(prev => prev.map(t => t.id === tab.id && t.title !== title ? { ...t, title } : t))
+          }}
+          onSourceChange={(nextId, section) => {
+            // One tab per server, side by side: open (or go to) that server's
+            // tab in the same section; this one stays open.
+            void handleOpenNsoTab(nextId, { section })
+          }}
+        />
+      )
     } else if (isMopTab(tab)) {
       return (
         <MopWorkspace
@@ -7299,12 +7448,24 @@ def main(command: str = "show version"):
 
   // Sidebar views, gated once and rendered either as the activity bar
   // (Windows/Linux) or as the macOS source list (SidebarSections).
+  const nsoPanelEnabled = appSettings['integrations.nsoEnabled'] === true && !isEnterprise
   const navItems: SidebarNavItem<ViewType>[] = [
     ...(showSessionsTab ? [{ id: 'sessions' as ViewType, label: 'Sessions', icon: Icons.sessions, testId: 'nav-sessions' }] : []),
     ...(canTopology ? [{ id: 'topology' as ViewType, label: 'Network Topology', icon: Icons.topology, testId: 'nav-topology' }] : []),
     ...(canDocs ? [{ id: 'docs' as ViewType, label: 'Documents', icon: Icons.docs, testId: 'nav-docs' }] : []),
     ...(canChanges && showChangesTab ? [{ id: 'changes' as ViewType, label: 'Changes', icon: Icons.changes, testId: 'nav-changes' }] : []),
     ...(canAgents && showAgentsTab ? [{ id: 'agents' as ViewType, label: 'Agents', icon: Icons.agents, testId: 'nav-agents' }] : []),
+    ...(nsoPanelEnabled ? [{
+      id: 'nso-services' as ViewType,
+      label: 'NSO Services',
+      testId: 'nav-nso-services',
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="24" height="24">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" strokeLinejoin="round" />
+          <path d="M4 7.5L12 12l8-4.5M12 12v9" strokeLinejoin="round" />
+        </svg>
+      ),
+    }] : []),
     ...allPluginPanels.map((pp) => ({
       id: `plugin:${pp.pluginName}:${pp.panel.id}` as ViewType,
       label: pp.panel.label,
@@ -7580,6 +7741,7 @@ def main(command: str = "show version"):
                 rendered and every call failed. Entry points are gated above, so
                 this guard should never be the one that fires — it is here so a
                 path I have not found cannot resurrect the broken panel. */}
+            {activeView === 'nso-services' && nsoPanelEnabled && <NsoServicesPanel />}
             {activeView === 'workspaces' && !isEnterprise && (
               <WorkspacesPanel
                 onOpenWorkspace={openWorkspaceTab}
@@ -8414,6 +8576,8 @@ def main(command: str = "show version"):
         onQuickCallSelect={handleQuickCallSelect}
         onManageQuickCalls={handleManageQuickCalls}
         onManageTunnels={handleManageTunnels}
+        activeSessionId={tabs.find(t => t.id === activeTabId)?.sessionId}
+        onManageNso={() => openSettingsTab('integrations')}
         troubleshootingSession={troubleshootingSession}
         onStartTroubleshootingSession={() => setTroubleshootingDialogOpen(true)}
         onEndTroubleshootingSession={handleEndTroubleshootingSession}
@@ -8552,8 +8716,10 @@ def main(command: str = "show version"):
         onClose={() => {
           setQuickConnectOpen(false)
           setQuickConnectInitialHost(undefined)
+          setQuickConnectInitialPort(undefined)
         }}
         initialHost={quickConnectInitialHost}
+        initialPort={quickConnectInitialPort}
         onOpenProfiles={isEnterprise ? undefined : () => {
           setQuickConnectOpen(false)
           setQuickConnectInitialHost(undefined)
@@ -9010,8 +9176,6 @@ def main(command: str = "show version"):
       {/* Confirmation dialog host (imperative API: confirmDialog({...})) */}
       <ConfirmDialogHost />
 
-      {/* Cisco NSO window (opened with openNso(); only when NSO is enabled) */}
-      <NsoDialogHost />
 
       {/* First-run onboarding wizard (SP2) — standalone only: it writes AI
           and integration config to the local agent. */}

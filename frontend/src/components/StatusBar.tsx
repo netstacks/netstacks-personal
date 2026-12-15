@@ -33,6 +33,9 @@ import { useCapabilitiesStore } from '../stores/capabilitiesStore'
 import type { CertStatus } from '../api/cert'
 import { listMcpServers, connectMcpServer, type McpServer } from '../api/mcp'
 import Tooltip from './Tooltip'
+import NsoStatusPopover from './nso/NsoStatusPopover'
+import { useNsoStatusStore } from '../stores/nsoStatusStore'
+import { useSettings } from '../hooks/useSettings'
 
 const MCP_POLL_INTERVAL_MS = 15000
 
@@ -220,6 +223,10 @@ export interface StatusBarProps {
    *  one or more agents are running — a persistent handle even if its tab is
    *  closed (the run lives on the backend). */
   onOpenAgentRun?: () => void
+  /** Session behind the active tab (the NSO popover shows its linked device). */
+  activeSessionId?: string
+  /** "Manage NSO servers…" in the NSO popover. */
+  onManageNso?: () => void
 }
 
 export default function StatusBar({
@@ -251,6 +258,8 @@ export default function StatusBar({
   onOpenScratchpad,
   scratchpadMinimized = false,
   onOpenAgentRun,
+  activeSessionId,
+  onManageNso,
 }: StatusBarProps) {
   // Shortcut hints follow the user's keybindings (Settings → Keyboard).
   const keybindings = useKeybindings()
@@ -268,6 +277,11 @@ export default function StatusBar({
   const [showSnippetsMenu, setShowSnippetsMenu] = useState(false)
   const [showQuickCallsMenu, setShowQuickCallsMenu] = useState(false)
   const [showTunnelPopover, setShowTunnelPopover] = useState(false)
+  const [showNsoPopover, setShowNsoPopover] = useState(false)
+  const nsoSources = useNsoStatusStore(state => state.sources)
+  const nsoServers = useNsoStatusStore(state => state.servers)
+  const { settings: appSettings } = useSettings()
+  const nsoFailedCount = nsoSources.filter(s => nsoServers[s.id]?.status === 'failed').length
   const tunnels = useTunnelStore(state => state.tunnels)
   const getActiveTunnelCount = useTunnelStore(state => state.getActiveTunnelCount)
   const hasFailedTunnels = useTunnelStore(state => state.hasFailedTunnels)
@@ -756,6 +770,28 @@ export default function StatusBar({
               onAttachTopology={onAttachTroubleshootingTopology}
             />
           </>
+        )}
+        {/* Cisco NSO servers */}
+        {!isEnterprise && appSettings['integrations.nsoEnabled'] === true && settings.showNso && nsoSources.length > 0 && (
+          <div style={{ position: 'relative' }}>
+            <Tooltip label={nsoFailedCount > 0 ? `Cisco NSO: ${nsoFailedCount} server${nsoFailedCount === 1 ? '' : 's'} not reachable` : 'Cisco NSO'}><button
+              className="status-bar-item status-bar-item-btn"
+              onClick={() => setShowNsoPopover(!showNsoPopover)}
+              data-testid="status-bar-nso"
+            >
+              <span>NSO</span>
+              <span className={`status-bar-tunnel-badge ${nsoFailedCount > 0 ? 'error' : ''}`}>
+                {nsoFailedCount > 0 ? nsoFailedCount : nsoSources.length}
+              </span>
+            </button></Tooltip>
+            {showNsoPopover && (
+              <NsoStatusPopover
+                activeSessionId={activeSessionId}
+                onClose={() => setShowNsoPopover(false)}
+                onManage={() => { if (onManageNso) onManageNso(); else onOpenSettings?.() }}
+              />
+            )}
+          </div>
         )}
       </div>
 
