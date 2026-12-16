@@ -173,6 +173,7 @@ async fn run_migrations(pool: &SqlitePool) -> Result<(), DbError> {
     migrate_api_resource_test_path(pool).await?;
     migrate_centralize_api_resources(pool).await?;
     migrate_rename_netdisco_to_netstacks_crawler(pool).await?;
+    migrate_nso_mop_columns(pool).await?;
     migrate_device_memory_tables(pool).await?;
     migrate_task_messages_table(pool).await?;
     migrate_task_interactions_table(pool).await?;
@@ -3609,6 +3610,28 @@ async fn migrate_centralize_api_resources(pool: &SqlitePool) -> Result<(), DbErr
 }
 
 /// Rename netdisco_sources table to netstacks_crawler_sources
+/// NSO steps in MOPs: plan server + device map, execution options, NSO lane,
+/// and per-step NSO request/results.
+async fn migrate_nso_mop_columns(pool: &SqlitePool) -> Result<(), DbError> {
+    let columns = [
+        ("changes", "nso_source_id", "TEXT"),
+        ("changes", "nso_device_map", "TEXT NOT NULL DEFAULT '{}'"),
+        ("mop_executions", "nso_options", "TEXT"),
+        ("mop_execution_devices", "nso_source_id", "TEXT"),
+        ("mop_execution_steps", "nso_spec", "TEXT"),
+        ("mop_execution_steps", "nso_result", "TEXT"),
+    ];
+    for (table, col, col_type) in &columns {
+        if table_exists(pool, table).await? && !column_exists(pool, table, col).await? {
+            let sql = format!("ALTER TABLE {} ADD COLUMN {} {}", table, col, col_type);
+            sqlx::query(&sql).execute(pool).await.map_err(|e| {
+                DbError::Migration(format!("Failed to add {}.{} column: {}", table, col, e))
+            })?;
+        }
+    }
+    Ok(())
+}
+
 async fn migrate_rename_netdisco_to_netstacks_crawler(pool: &SqlitePool) -> Result<(), DbError> {
     if table_exists(pool, "netdisco_sources").await?
         && !table_exists(pool, "netstacks_crawler_sources").await?
@@ -3880,6 +3903,30 @@ mod tests {
         command TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )";
+
+    #[tokio::test]
+    async fn migrate_nso_mop_columns_adds_columns_to_old_tables() {
+        let dir = tempdir().unwrap();
+        let pool = scratch_pool(dir.path(), "nso.db").await;
+        for t in ["changes", "mop_executions", "mop_execution_devices", "mop_execution_steps"] {
+            sqlx::query(&format!("CREATE TABLE {} (id TEXT PRIMARY KEY)", t))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        migrate_nso_mop_columns(&pool).await.unwrap();
+        migrate_nso_mop_columns(&pool).await.unwrap(); // idempotent
+        for (t, c) in [
+            ("changes", "nso_source_id"),
+            ("changes", "nso_device_map"),
+            ("mop_executions", "nso_options"),
+            ("mop_execution_devices", "nso_source_id"),
+            ("mop_execution_steps", "nso_spec"),
+            ("mop_execution_steps", "nso_result"),
+        ] {
+            assert!(column_exists(&pool, t, c).await.unwrap(), "{}.{}", t, c);
+        }
+    }
 
     #[tokio::test]
     async fn migrate_mapped_keys_to_global_dedups_and_is_idempotent() {

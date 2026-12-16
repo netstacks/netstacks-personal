@@ -44,7 +44,8 @@ function Table({ rows }: { rows: Record<string, unknown>[] }) {
 
 function TreeNode({ name, value, depth }: { name: string; value: unknown; depth: number }) {
   const [open, setOpen] = useState(depth < 2)
-  if (typeof value === 'string' && formatNsoText(value).language !== 'plaintext') {
+  // Multi-line text (CLI output, preformatted leaves) keeps its line breaks.
+  if (typeof value === 'string' && (value.includes('\n') || formatNsoText(value).language !== 'plaintext')) {
     return (
       <div className="nso-tree-leaf nso-tree-leaf--block">
         <span className="nso-tree-key">{label(name)}</span>

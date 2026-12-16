@@ -3074,7 +3074,8 @@ export default function TopologyTabEditor({
       <ContextMenu
         position={linkMenu?.position ?? null}
         items={linkMenu ? [
-          {
+          // The Ask AI entries exist only while the app offers AI.
+          ...(!onAskAIAboutElement ? [] : [{
             id: 'link-ask-ai-errors',
             label: 'Ask AI: why is this link erroring?',
             action: () => {
@@ -3090,7 +3091,7 @@ export default function TopologyTabEditor({
               setLinkMenu(null);
             },
           },
-          { id: 'link-divider', label: '', divider: true, action: () => {} },
+          { id: 'link-divider', label: '', divider: true, action: () => {} }]),
           {
             id: 'link-delete',
             label: 'Delete link',

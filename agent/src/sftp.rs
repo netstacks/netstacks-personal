@@ -488,6 +488,16 @@ impl SftpManager {
         self.sessions.write().await.remove(session_id);
     }
 
+    /// How many connections are open.
+    pub async fn session_count(&self) -> usize {
+        self.sessions.read().await.len()
+    }
+
+    /// Drop every connection.
+    pub async fn close_all(&self) {
+        self.sessions.write().await.clear();
+    }
+
     /// List all active session IDs.
     pub async fn _list_sessions(&self) -> Vec<String> {
         self.sessions.read().await.keys().cloned().collect()

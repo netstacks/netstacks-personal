@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import './nso.css'
 import { getNsoModel, nsoModuleResolver, runNsoAction } from '../../api/nso'
 import { buildFormModel, valuesToJson, missingMandatory, type NsoField, type NsoValues } from '../../lib/nsoSchema'
@@ -36,10 +37,12 @@ interface Props {
   onChanged?: () => void
   /** YANG prefix → RESTCONF module name (needed for NED modules); NSO's global map when omitted. */
   moduleOf?: (prefix: string) => string
+  /** Render the input form and the result here (e.g. under a toolbar) instead of under the buttons. */
+  outputSlot?: HTMLElement | null
 }
 
 /** Runs the YANG actions NSO's model declares on a node, with a generated input form when one takes parameters. */
-export default function NsoActionRunner({ sourceId, baseKeypath, targetLabel, actions, pinned = [], onChanged, moduleOf: moduleOfProp }: Props) {
+export default function NsoActionRunner({ sourceId, baseKeypath, targetLabel, actions, pinned = [], onChanged, moduleOf: moduleOfProp, outputSlot }: Props) {
   const [busy, setBusy] = useState<string | null>(null)
   const [pending, setPending] = useState<{ name: string; form: NsoField; values: NsoValues } | null>(null)
   const [output, setOutput] = useState<{ action: string; result: NsoOutputResult } | null>(null)
@@ -91,26 +94,8 @@ export default function NsoActionRunner({ sourceId, baseKeypath, targetLabel, ac
 
   if (actions.length === 0) return null
   const missing = pending ? missingMandatory(pending.form.children ?? [], pending.values) : []
-  return (
-    <div className="nso-actions">
-      <div className="nso-actions-bar">
-        {pinnedActions.map(a => (
-          <button key={a.name} className="ns-btn ns-btn--small" title={a.allowed === false ? 'Not allowed by NSO' : a.description || undefined} onClick={() => void start(a.name)} disabled={busy !== null || a.allowed === false}>
-            {busy === a.name ? `${a.name}…` : a.name}
-          </button>
-        ))}
-        {others.length > 0 && (
-          <>
-            <select className="ns-select nso-actions-menu" aria-label="More NSO actions" value={menuChoice} onChange={e => setMenuChoice(e.target.value)} disabled={busy !== null}>
-              <option value="">More actions…</option>
-              {others.map(a => <option key={a.name} value={a.name} disabled={a.allowed === false}>{a.name}{a.allowed === false ? ' (not allowed)' : ''}</option>)}
-            </select>
-            <button className="ns-btn ns-btn--small" onClick={() => void start(menuChoice)} disabled={busy !== null || menuChoice === ''}>
-              {busy !== null && busy === menuChoice ? 'Running…' : 'Run'}
-            </button>
-          </>
-        )}
-      </div>
+  const details = (
+    <>
       {menuChoice && others.find(a => a.name === menuChoice)?.description && (
         <p className="form-hint">{others.find(a => a.name === menuChoice)?.description}</p>
       )}
@@ -133,6 +118,29 @@ export default function NsoActionRunner({ sourceId, baseKeypath, targetLabel, ac
           <NsoOutputView result={output.result} />
         </div>
       )}
+    </>
+  )
+  return (
+    <div className="nso-actions">
+      <div className="nso-actions-bar">
+        {pinnedActions.map(a => (
+          <button key={a.name} className="ns-btn ns-btn--small" title={a.allowed === false ? 'Not allowed by NSO' : a.description || undefined} onClick={() => void start(a.name)} disabled={busy !== null || a.allowed === false}>
+            {busy === a.name ? `${a.name}…` : a.name}
+          </button>
+        ))}
+        {others.length > 0 && (
+          <>
+            <select className="ns-select nso-actions-menu" aria-label="More NSO actions" value={menuChoice} onChange={e => setMenuChoice(e.target.value)} disabled={busy !== null}>
+              <option value="">More actions…</option>
+              {others.map(a => <option key={a.name} value={a.name} disabled={a.allowed === false}>{a.name}{a.allowed === false ? ' (not allowed)' : ''}</option>)}
+            </select>
+            <button className="ns-btn ns-btn--small" onClick={() => void start(menuChoice)} disabled={busy !== null || menuChoice === ''}>
+              {busy !== null && busy === menuChoice ? 'Running…' : 'Run'}
+            </button>
+          </>
+        )}
+      </div>
+      {outputSlot ? createPortal(details, outputSlot) : details}
     </div>
   )
 }

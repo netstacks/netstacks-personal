@@ -22,7 +22,11 @@ import {
   analysisFromExecution,
   humanizeMopSaveError,
   stepCountLabel,
+  executionHasRun,
+  defaultReviewExecutionId,
+  groupPastedCommands,
 } from '../mopHelpers';
+import type { MopExecution } from '../../../types/mop';
 
 function planStep(over: Partial<MopStep> & Pick<MopStep, 'id' | 'step_type' | 'command'>): MopStep {
   return { order: 1, status: 'pending', execution_source: 'cli', device_scope: 'all', ...over };
@@ -277,3 +281,142 @@ describe('humanizeMopSaveError / stepCountLabel', () => {
     expect(stepCountLabel(2)).toBe('2 steps');
   });
 });
+
+describe('NSO step fields', () => {
+  const nsoStep = planStep({
+    id: 'n1', step_type: 'change', command: '', execution_source: 'nso',
+    nso_kind: 'service', nso_target_label: 'l3vpn {{vpn}}', nso_path: '/l3vpn:vpn/l3vpn', nso_keys: ['acme'],
+    nso_operation: 'replace', nso_body: '{"x":"{{vpn}}"}',
+    nso_request: { method: 'PUT', path: '/data/l3vpn:vpn/l3vpn=acme', body: { 'l3vpn:l3vpn': [{ name: '{{vpn}}' }] } },
+  });
+
+  it('buildExecutionStepsForDevice carries the NSO request, resolving variables', () => {
+    const { execSteps } = buildExecutionStepsForDevice([nsoStep], 'lane', { vpn: 'acme' });
+    expect(execSteps[0]).toMatchObject({
+      execution_source: 'nso', nso_kind: 'service', nso_target_label: 'l3vpn acme',
+      nso_request: { method: 'PUT', path: '/data/l3vpn:vpn/l3vpn=acme', body: { 'l3vpn:l3vpn': [{ name: 'acme' }] } },
+    });
+  });
+
+  it('duplicatePlanStep copies the NSO fields', () => {
+    const out = duplicatePlanStep([nsoStep], 'n1');
+    const copy = out.find(s => s.id !== 'n1')!;
+    expect(copy).toMatchObject({ nso_kind: 'service', nso_keys: ['acme'], nso_operation: 'replace', nso_body: '{"x":"{{vpn}}"}' });
+    expect(copy.nso_request).toEqual(nsoStep.nso_request);
+    expect(copy.nso_request).not.toBe(nsoStep.nso_request);
+  });
+});
+
+import { defaultNsoKind, isReadOnlyNsoAction, nsoServiceLabel, testTerminalKind } from '../mopHelpers'
+
+describe('NSO form helpers', () => {
+  it('defaults a rollback-phase step to the rollback kind', () => {
+    expect(defaultNsoKind('rollback')).toBe('rollback')
+    expect(defaultNsoKind('change')).toBe('service')
+    expect(defaultNsoKind('pre_check')).toBe('check')
+  })
+  it('keeps diagnostic actions and drops state-changing ones', () => {
+    for (const n of ['check-sync', 'compare-config', 'connect', 'ping']) expect(isReadOnlyNsoAction(n)).toBe(true)
+    for (const n of ['sync-to', 'sync-from', 'delete-config', 'migrate', 're-deploy', 'un-deploy', 'reactive-re-deploy', 'apply-template', 'load-native-config', 'rename', 'add-capability', 'copy-capabilities', 'scp-to', 'scp-from', 'disconnect', 'copy-config', 'install', 'update-config']) expect(isReadOnlyNsoAction(n)).toBe(false)
+  })
+  it('labels a service by its last segment and description', () => {
+    expect(nsoServiceLabel({ path: '/l3vpn:vpn/l3vpn:/l3vpn:vpn/l3vpn', description: 'Layer-3 VPN' })).toBe('l3vpn — Layer-3 VPN')
+    expect(nsoServiceLabel({ path: '/a:b/a:svc', description: '' })).toBe('svc')
+  })
+})
+
+describe('defaultReviewExecutionId', () => {
+  const ex = (id: string, status: MopExecution['status'], created: string, started?: string) =>
+    ({ id, status, created_at: created, started_at: started, name: id }) as MopExecution;
+  const list = [
+    ex('new', 'pending', '2026-03-03'),
+    ex('done', 'complete', '2026-03-02', '2026-03-02'),
+    ex('old', 'failed', '2026-03-01', '2026-03-01'),
+  ];
+
+  it('treats pending, never-started executions as not run', () => {
+    expect(executionHasRun(list[0])).toBe(false);
+    expect(executionHasRun(list[1])).toBe(true);
+  });
+
+  it('keeps the open execution when it ran a step', () => {
+    expect(defaultReviewExecutionId(list, 'old', true)).toBe('old');
+  });
+
+  it('falls back to the newest execution that ran when the open one is empty', () => {
+    expect(defaultReviewExecutionId(list, 'new', false)).toBe('done');
+    expect(defaultReviewExecutionId(list, null, false)).toBe('done');
+  });
+
+  it('returns the open id when nothing ran anywhere, null with no open execution', () => {
+    const none = [ex('a', 'pending', '2026-03-03')];
+    expect(defaultReviewExecutionId(none, 'a', false)).toBe('a');
+    expect(defaultReviewExecutionId(none, null, false)).toBeNull();
+  });
+});
+
+describe('groupPastedCommands', () => {
+  it('groups a Cisco/Arista line with its indented continuation into one change step', () => {
+    const text = 'interface Gi0/1\n description uplink\n ip address 10.0.0.1 255.255.255.0\n!\ninterface Gi0/2\n shutdown\nhostname r1';
+    expect(groupPastedCommands(text, 'change')).toEqual([
+      'interface Gi0/1\n description uplink\n ip address 10.0.0.1 255.255.255.0',
+      'interface Gi0/2\n shutdown',
+      'hostname r1',
+    ]);
+  });
+
+  it('groups consecutive Junos set/delete lines into one step', () => {
+    const text = 'set interfaces ge-0/0/0 description x\nset interfaces ge-0/0/0 unit 0\ndelete protocols ospf\n';
+    expect(groupPastedCommands(text, 'change')).toEqual([text.trim()]);
+  });
+
+  it('starts a new Junos group after a non-set line', () => {
+    expect(groupPastedCommands('set a b\nset c d\ncommit\nset e f', 'change'))
+      .toEqual(['set a b\nset c d', 'commit', 'set e f']);
+  });
+
+  it('keeps checks one step per line, ignoring indentation', () => {
+    const text = 'show version\n  show ip route\nset cli screen-length 0';
+    expect(groupPastedCommands(text, 'pre_check')).toEqual(['show version', 'show ip route', 'set cli screen-length 0']);
+    expect(groupPastedCommands(text, 'post_check')).toHaveLength(3);
+  });
+
+  it('dedents a uniformly indented paste and ignores blank lines', () => {
+    expect(groupPastedCommands('\n  router ospf 1\n   network 10.0.0.0\n\n  hostname r1\n', 'change'))
+      .toEqual(['router ospf 1\n network 10.0.0.0', 'hostname r1']);
+  });
+
+  it('returns nothing for blank input', () => {
+    expect(groupPastedCommands('  \n\n', 'change')).toEqual([]);
+  });
+});
+
+import { hasBlankStep } from '../mopHelpers'
+
+describe('hasBlankStep (autosave waits while a new step is unfilled)', () => {
+  const s = (over: Record<string, unknown>) => ({ id: 'x', step_type: 'change', command: '', ...over }) as never
+  it('matches the agent: a command is needed unless an NSO step carries its request', () => {
+    expect(hasBlankStep([s({ command: 'show x' })], {})).toBe(false)
+    expect(hasBlankStep([s({ command: '  ' })], {})).toBe(true)
+    expect(hasBlankStep([s({ execution_source: 'nso', nso_kind: 'check' })], {})).toBe(false)
+    expect(hasBlankStep([s({ execution_source: 'nso', nso_kind: 'config' })], {})).toBe(true)
+    expect(hasBlankStep([], { dev1: [s({ command: '' })] })).toBe(true)
+  })
+})
+
+describe('testTerminalKind', () => {
+  const st = (over: Partial<MopStep>): MopStep => ({ id: 'a', order: 1, step_type: 'change', command: '', status: 'pending', ...over })
+  it('runs CLI steps that have a command, previews NSO steps, and nothing else', () => {
+    expect(testTerminalKind(st({ command: 'show ver' }))).toBe('cli')
+    expect(testTerminalKind(st({ command: '  ' }))).toBeNull()
+    expect(testTerminalKind(st({ execution_source: 'nso', nso_kind: 'service' }))).toBe('nso')
+    expect(testTerminalKind(st({ execution_source: 'nso', nso_kind: 'config', command: 'x' }))).toBe('nso')
+    expect(testTerminalKind(st({ execution_source: 'nso', nso_kind: 'rollback' }))).toBeNull()
+  })
+})
+
+describe('isReadOnlyNsoAction: touch', () => {
+  it('treats touch as state-changing (it re-deploys a service)', () => {
+    expect(isReadOnlyNsoAction('touch')).toBe(false)
+  })
+})

@@ -7,6 +7,7 @@
  * in enterprise mode the Controller has no clip surface, so history is
  * memory-only for the life of the window.
  */
+import { featureOn } from '../features/store'
 import { create } from 'zustand'
 import type { Clip, ClipProvenance } from '../types/clip'
 import { byteLength, countLines, detectLineEnding } from '../lib/clipText'
@@ -61,6 +62,8 @@ export const useClipStore = create<ClipState>((set, get) => ({
   loadError: null,
 
   capture: async (text, provenance) => {
+    // Clipboard history off (Settings → Features): nothing is kept or sent.
+    if (!featureOn('clipboard_history')) return null
     if (getSettings()['clipboard.historyEnabled'] === false) return null
     if (!text || text.trim().length === 0) return null
 

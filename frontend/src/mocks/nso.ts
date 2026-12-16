@@ -300,6 +300,13 @@ const SERVICE_POINTS = [
 const MODULES = ['ietf-interfaces', 'ietf-yang-library', 'junos', 'l3vpn', 'rfs-aaa', 'rfs-bgp', 'rfs-infra', 'srv-interfaces', 'tailf-ncs', 'tailf-ned-arista-dcs', 'tailf-ned-cisco-ios-xr']
   .map(name => ({ name, namespace: `http://example.net/ns/${name}` }))
 
+/** get-modifications' model: its output formats and the reverse option, as NSO 6.7 describes them. */
+const MODS_ACTION_SCHEMA = { meta: {}, data: { kind: 'action', name: 'get-modifications', children: [
+  { kind: 'leaf', name: 'outformat', is_action_input: true },
+  { kind: 'choice', name: 'c-direction', is_action_input: true, cases: [{ kind: 'case', name: 'reverse', children: [{ kind: 'leaf', name: 'reverse', is_action_input: true }] }] },
+  { kind: 'choice', name: 'outformat', is_action_output: true, cases: ['case-xml', 'case-cli', 'case-cli-c'].map(name => ({ kind: 'case', name })) },
+] } }
+
 /** A service list schema in NSO's get_schema shape (prefix = the service module's). */
 function serviceSchema(path: string): unknown {
   const name = path.split('/').pop()!.split(':').pop()!
@@ -320,6 +327,7 @@ function serviceSchema(path: string): unknown {
         { kind: 'leaf-list', name: 'tags', qname: q('tags'), type: { name: 'string', primitive: true } },
         { kind: 'action', name: 're-deploy', qname: 'ncs:re-deploy', info: { string: 'Run the service code again' } },
         { kind: 'action', name: 'check-sync', qname: 'ncs:check-sync', info: { string: 'Check that the devices match the service' } },
+        { kind: 'action', name: 'get-modifications', qname: 'ncs:get-modifications', info: { string: 'Get the data this service created' } },
         { kind: 'container', name: 'modified', qname: 'ncs:modified', config: false, children: [{ kind: 'leaf-list', name: 'devices' }] },
         { kind: 'list', name: 'endpoint', qname: q('endpoint'), key: ['id'], children: [
           { kind: 'key', name: 'id', qname: q('id'), type: { name: 'string', primitive: true } },
@@ -514,6 +522,8 @@ function jsonrpc(sourceId: string, call: Call): { ok: boolean; result: unknown; 
       case 'get_schema':
         if (p.insert_values) return ok(browseSchema(sourceId, String(p.path)))
         if (p.namespace) return ok({ meta: {}, data: { kind: 'module', children: [{ kind: 'container', name: 'settings', qname: 'x:settings', children: [] }, { kind: 'list', name: 'entry', qname: 'x:entry', key: ['name'], children: [] }] } })
+        if (String(p.path).endsWith('/get-modifications')) return ok(MODS_ACTION_SCHEMA)
+        if (/\/(re-deploy|check-sync)$/.test(String(p.path)) && SERVICE_POINTS.some(sp => String(p.path).startsWith(sp.path))) return ok({ meta: {}, data: { kind: 'action', children: [] } })
         if (SERVICE_POINTS.some(sp => String(p.path).startsWith(sp.path))) return ok(serviceSchema(SERVICE_POINTS.find(sp => String(p.path).startsWith(sp.path))!.path))
         return ok(schemaFor(sourceId, String(p.path), Number(p.levels ?? 1)))
       case 'show_config': {
@@ -546,6 +556,28 @@ function jsonrpc(sourceId: string, call: Call): { ok: boolean; result: unknown; 
 const ok = (result: unknown) => ({ ok: true, result, error: null })
 
 type Rc = { method: string; path: string; body?: unknown }
+
+// get-modifications output, shaped like NSO 6.7 (values invented).
+const MODS_CLI_C = [
+  'devices device xr-1', ' config', '  interface GigabitEthernet0/0/0/1', '   description "CUST acme"', '   vrf acme',
+  '   ipv4 address 198.51.100.1 255.255.255.254', '  exit', '  router bgp 65000', '   vrf acme', '    rd 65000:101',
+  '    address-family ipv4 unicast', '     redistribute connected', '    exit', '   exit', '  exit', ' !', '!',
+  'devices device junos-1', ' config', '  configuration interfaces interface et-0/0/3', '   unit 0', '    family inet address 198.51.100.3/31',
+  '   !', '  !', '  configuration routing-instances instance acme', '   instance-type vrf', '   route-distinguisher 65000:101',
+  '   interface et-0/0/3.0', '  !', '  configuration policy-options community acme-rt members [ target:65000:101 ]', ' !', '!',
+  'services rfs-vrf acme-pe1', ' device xr-1', '!',
+].join('\n')
+const MODS_CLI_C_REVERSE = [
+  'devices device xr-1', ' config', '  no interface GigabitEthernet0/0/0/1', '  router bgp 65000', '   no vrf acme', '  exit', ' !', '!',
+  'devices device junos-1', ' config', '  no configuration routing-instances instance acme', '  no configuration policy-options community acme-rt', ' !', '!',
+].join('\n')
+const MODS_CLI = [
+  'devices {', '    device xr-1 {', '        config {', '+           interface GigabitEthernet0/0/0/1 {', '+               description "CUST acme";',
+  '+               vrf acme;', '+           }', '        }', '    }', '    device junos-1 {', '        config {', '            configuration {',
+  '+               routing-instances {', '+                   instance acme {', '+                       instance-type vrf;', '+                   }', '+               }',
+  '            }', '        }', '    }', '}',
+].join('\n')
+const MODS_XML = '<devices xmlns="http://tail-f.com/ns/ncs"><device><name>xr-1</name><config><interface xmlns="http://tail-f.com/ned/cisco-ios-xr"><GigabitEthernet><id>0/0/0/1</id><description>CUST acme</description></GigabitEthernet></interface></config></device></devices>'
 const rc = (status: number, data: unknown, error: string | null = null) =>
   ({ ok: status < 400, status, data, text: null, error, dry_run: false, dry_run_confirmed: false })
 
@@ -594,6 +626,21 @@ function restconf(sourceId: string, req: Rc) {
       for (const part of parts) node = (node as Record<string, unknown>)?.[part.includes(':') && parts.indexOf(part) > 0 ? part.split(':')[1] : part]
       return node === undefined ? rc(404, null) : rc(200, { [parts[parts.length - 1]]: node })
     }
+  }
+  // get-modifications on a service instance, in the format asked for.
+  if (req.method === 'POST' && path.endsWith('/get-modifications')) {
+    const input = ((req.body as { input?: { outformat?: string; reverse?: unknown } } | undefined)?.input) ?? {}
+    const fmt = input.outformat ?? 'cli'
+    const prefix = path.split('/')[2]?.split(':')[0] ?? 'svc'
+    const data = fmt === 'cli-c' ? (input.reverse ? MODS_CLI_C_REVERSE : MODS_CLI_C) : fmt === 'xml' ? MODS_XML : MODS_CLI
+    return rc(200, { [`${prefix}:output`]: { [fmt === 'xml' ? 'result-xml' : fmt]: { 'local-node': { data } } } })
+  }
+  // A pasted transaction (Transaction section): dry-run or commit at /data.
+  if (['PATCH', 'PUT', 'POST'].includes(req.method) && (path === '/data' || path.startsWith('/data/tailf-ncs:devices'))) {
+    if ((req as Rc & { dry_run?: string }).dry_run) {
+      return { ...rc(200, { 'dry-run-result': { native: { device: [{ name: 'xr-1', data: 'interface Loopback100\n description mock transaction\n!' }] } } }), dry_run_confirmed: true }
+    }
+    return rc(204, null)
   }
   // Service instances (config) and their dry-runs/commits.
   const sp = SERVICE_POINTS.find(x => path.startsWith(`/data/${x.path.split('/')[1]}`))

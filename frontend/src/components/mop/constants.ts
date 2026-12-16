@@ -46,6 +46,7 @@ export const STEP_STATUS_COLORS: Record<string, string> = {
   running: '#dcdcaa',
   skipped: '#858585',
   mocked: '#c586c0',
+  awaiting_approval: '#e2a03f',
 };
 export const DEFAULT_STEP_STATUS_COLOR = '#6e7681';
 
@@ -78,8 +79,10 @@ export const EXEC_STATUS_LABELS: Record<string, string> = {
 };
 
 // Capitalize first letter of a string
+/** "awaiting_approval" → "Awaiting approval". */
 export function capitalize(str: string): string {
-  return str.charAt(0).toUpperCase() + str.slice(1);
+  const words = str.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 // Check if execution is finished (terminal status)

@@ -18,15 +18,6 @@ import { getErrorMessage, parseApiError } from './errors';
 
 // === Error helpers ===
 
-/** Agent error codes the MOP UI handles specially (all 409). */
-export const MOP_CONFLICT_CODES = ['INVALID_STATE', 'PHASE_IN_PROGRESS', 'CONFLICT'] as const;
-
-/** True for a 409 state-machine / concurrency rejection from the agent. */
-export function isMopConflictError(err: unknown): boolean {
-  const { status, code } = parseApiError(err);
-  return status === 409 || (!!code && (MOP_CONFLICT_CODES as readonly string[]).includes(code));
-}
-
 /**
  * User-facing message for a MOP API failure. 409 INVALID_STATE /
  * PHASE_IN_PROGRESS get a stable explanation so the UI can show a banner
@@ -79,10 +70,6 @@ export async function createMopExecution(exec: NewMopExecution): Promise<MopExec
 export async function updateMopExecution(id: string, update: UpdateMopExecution): Promise<MopExecution> {
   const res = await getClient().http.put(`/mop-executions/${id}`, update);
   return res.data;
-}
-
-export async function deleteMopExecution(id: string): Promise<void> {
-  await getClient().http.delete(`/mop-executions/${id}`);
 }
 
 // === Execution Control ===
@@ -183,6 +170,24 @@ export async function approveStep(executionId: string, stepId: string): Promise<
   return res.data;
 }
 
+/** Commit an NSO step that dry-ran and waits for approval. 409
+ *  `NSO_DRY_RUN_CHANGED` means NSO now computes a different diff: the step
+ *  carries the new dry-run and needs approving again. */
+export async function commitNsoStep(executionId: string, stepId: string, approvedBy: string): Promise<MopExecutionStep> {
+  const res = await getClient().http.post(
+    `/mop-executions/${executionId}/steps/${stepId}/nso/commit`,
+    { approved_by: approvedBy },
+    { timeout: STEP_HTTP_TIMEOUT_MS },
+  );
+  return res.data;
+}
+
+/** Reject an NSO step's dry-run; the step fails with the reason. */
+export async function rejectNsoStep(executionId: string, stepId: string, reason?: string): Promise<MopExecutionStep> {
+  const res = await getClient().http.post(`/mop-executions/${executionId}/steps/${stepId}/nso/reject`, { reason });
+  return res.data;
+}
+
 export async function skipStep(executionId: string, stepId: string): Promise<MopExecutionStep> {
   const res = await getClient().http.post(`/mop-executions/${executionId}/steps/${stepId}/skip`);
   return res.data;
@@ -227,6 +232,8 @@ export interface PhaseExecutionResult {
   stopped_early: boolean;
   /** commit / write memory failed after the steps ran (last step is marked failed). */
   post_command_error: string | null;
+  /** NSO lane: a step dry-ran and waits for Approve & commit / Reject. */
+  awaiting_approval?: boolean;
 }
 
 export interface ExecutePhaseRequest {
@@ -263,6 +270,9 @@ export interface SnapshotDiff {
   post_snapshot_id: string | null;
   lines_added: string[];
   lines_removed: string[];
+  /** Full config before/after, when the server sends it (enables the side-by-side diff). */
+  pre_text?: string | null;
+  post_text?: string | null;
   has_changes: boolean;
   device_id: string;
   summary?: string;

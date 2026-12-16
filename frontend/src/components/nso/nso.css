@@ -454,3 +454,27 @@
 .nso-settings-access { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 8px 12px 4px; margin: 8px 0; }
 .nso-settings-access legend { padding: 0 4px; font-weight: 600; }
 .nso-settings-access .nso-settings-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(80px, 1fr) minmax(0, 2fr); gap: 10px; }
+
+/* Instance editor: every control in a sticky head above the content. */
+.nso-instance-head { position: sticky; top: 0; z-index: 2; background: var(--color-bg-secondary); border-bottom: 1px solid var(--color-border); padding-bottom: 6px; margin-bottom: 8px; }
+.nso-instance-head .nso-editor-toolbar { position: static; border-bottom: none; }
+.nso-editor-commands { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.nso-editor-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nso-editor-group + .nso-editor-group { padding-left: 16px; border-left: 1px solid var(--color-border); }
+.nso-editor-group-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-secondary); }
+.nso-editor-group .nso-actions, .nso-editor-group .nso-actions-bar { margin: 0; }
+.nso-editor-action-output:empty { display: none; }
+.nso-editor-action-output { margin-bottom: 8px; }
+
+/* get-modifications */
+.nso-mods { display: flex; flex-direction: column; gap: 8px; }
+.nso-mods-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nso-mods-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-text-secondary); cursor: pointer; }
+.nso-mods-filter { width: 180px; }
+.nso-mods-summary { margin: 0; }
+.nso-mods-device { border: 1px solid var(--color-border); border-radius: var(--radius-control); overflow: hidden; }
+.nso-mods-device-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--color-bg-tertiary); border-bottom: 1px solid var(--color-border); }
+.nso-mods-device-head .nso-dryrun-device-name { margin: 0; }
+.nso-mods-other summary { cursor: pointer; font-size: 12px; color: var(--color-text-secondary); }
+.nso-diff-add { background: rgba(var(--color-success-rgb), 0.16); }
+.nso-diff-del { background: rgba(var(--color-error-rgb), 0.16); }

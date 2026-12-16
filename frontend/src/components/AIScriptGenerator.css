@@ -118,9 +118,6 @@
   opacity: 1;
 }
 
-.ai-generating {
-  animation: pulse 1.5s infinite;
-}
 .ai-examples {
   margin-bottom: 16px;
 }
@@ -164,72 +161,6 @@
   font-size: var(--font-size-small);
 }
 
-.ai-result {
-  margin-top: 16px;
-}
-
-.ai-explanation {
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  background: var(--color-bg-secondary);
-  border-radius: var(--radius-control);
-  font-size: var(--font-size-small);
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-}
-
-.ai-explanation strong {
-  color: var(--color-text-primary);
-}
-
-.ai-script-preview {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  overflow: hidden;
-}
-
-.ai-script-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--color-bg-tertiary);
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-size-small);
-  color: var(--color-text-secondary);
-}
-
-.ai-script-icon {
-  display: flex;
-  align-items: center;
-}
-
-.ai-script-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.ai-script-code {
-  margin: 0;
-  padding: 14px;
-  font-family: var(--font-family-mono);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--color-text-primary);
-  overflow-x: auto;
-  max-height: 300px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.ai-result-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 16px;
-  justify-content: flex-end;
-}
-
 .ai-generator-footer {
   padding: 12px 20px;
   border-top: 1px solid var(--color-border);
@@ -248,4 +179,38 @@
   border-radius: var(--radius-control);
   font-family: var(--font-family-mono);
   font-size: 11px;
+}
+
+.ai-generating {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-small);
+}
+
+.ai-generating-hint {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+}
+
+.ai-generating-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: ai-generating-spin 0.8s linear infinite;
+}
+
+@keyframes ai-generating-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-generating-spinner { animation: none; }
 }

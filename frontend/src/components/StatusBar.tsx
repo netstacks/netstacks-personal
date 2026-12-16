@@ -1,3 +1,4 @@
+import { useFeatures, useLocalFeature } from '../features/store'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import './StatusBar.css'
 import { getRemoteAgentHost } from '../api/client'
@@ -35,7 +36,6 @@ import { listMcpServers, connectMcpServer, type McpServer } from '../api/mcp'
 import Tooltip from './Tooltip'
 import NsoStatusPopover from './nso/NsoStatusPopover'
 import { useNsoStatusStore } from '../stores/nsoStatusStore'
-import { useSettings } from '../hooks/useSettings'
 
 const MCP_POLL_INTERVAL_MS = 15000
 
@@ -280,7 +280,6 @@ export default function StatusBar({
   const [showNsoPopover, setShowNsoPopover] = useState(false)
   const nsoSources = useNsoStatusStore(state => state.sources)
   const nsoServers = useNsoStatusStore(state => state.servers)
-  const { settings: appSettings } = useSettings()
   const nsoFailedCount = nsoSources.filter(s => nsoServers[s.id]?.status === 'failed').length
   const tunnels = useTunnelStore(state => state.tunnels)
   const getActiveTunnelCount = useTunnelStore(state => state.getActiveTunnelCount)
@@ -330,7 +329,10 @@ export default function StatusBar({
     }
   }, [switchOrg, queryClient, user?.org_id])
   const capabilities = useCapabilitiesStore(state => state.capabilities)
-  const hasFeature = useCapabilitiesStore(state => state.hasFeature)
+  const featureIsOn = useFeatures()
+  const nsoOn = useLocalFeature('nso')
+  // Tunnels exist only in local mode (the Controller admin manages them in enterprise).
+  const tunnelsOn = useLocalFeature('tunnels')
   const instanceName = capabilities?.instance_name || 'Controller'
 
   // Certificate status (enterprise mode) — derived from auth store cert info.
@@ -415,7 +417,7 @@ export default function StatusBar({
   // Fetch MCP servers with polling — only while the indicator can actually
   // render (standalone mode, status bar enabled, AI tools available), and
   // paused while the window is hidden (refreshes as soon as it is shown).
-  const pollMcp = !isEnterprise && settings.enabled && hasFeature('local_ai_tools')
+  const pollMcp = !isEnterprise && settings.enabled && featureIsOn('ai', 'local_ai_tools')
   useEffect(() => {
     if (!pollMcp) return
     let cancelled = false
@@ -494,7 +496,7 @@ export default function StatusBar({
   }
 
   // Show Quick Look buttons only when NOT in Docs view, setting is enabled, AND docs feature available
-  const showQuickLook = activeView !== 'docs' && settings.showQuickLook && hasFeature('local_docs')
+  const showQuickLook = activeView !== 'docs' && settings.showQuickLook && featureIsOn('docs', 'local_docs')
 
   return (
     <div
@@ -668,7 +670,7 @@ export default function StatusBar({
           </button></Tooltip>
         )}
         {/* MCP Servers indicator (standalone mode only, AI tools required) */}
-        {!isEnterprise && hasFeature('local_ai_tools') && mcpTotal > 0 && (
+        {!isEnterprise && featureIsOn('ai', 'local_ai_tools') && mcpTotal > 0 && (
           <div style={{ position: 'relative' }}>
             <Tooltip label={`MCP Servers: ${mcpConnected}/${mcpTotal} connected`}><button
               ref={mcpBtnRef}
@@ -749,7 +751,7 @@ export default function StatusBar({
           </>
         )}
         {/* Troubleshooting: start button when no session, indicator when active */}
-        {!troubleshootingSession && onStartTroubleshootingSession && hasFeature('local_session_recording') && (
+        {!troubleshootingSession && onStartTroubleshootingSession && featureIsOn('recording', 'local_session_recording') && (
           <>
             <span className="status-bar-divider" />
             <Tooltip label="Start Troubleshooting Session" shortcut={binding('startTroubleshooting')}><button
@@ -761,7 +763,7 @@ export default function StatusBar({
             </button></Tooltip>
           </>
         )}
-        {troubleshootingSession && onEndTroubleshootingSession && onAttachTroubleshootingTopology && hasFeature('local_session_recording') && (
+        {troubleshootingSession && onEndTroubleshootingSession && onAttachTroubleshootingTopology && featureIsOn('recording', 'local_session_recording') && (
           <>
             <span className="status-bar-divider" />
             <TroubleshootingIndicator
@@ -772,7 +774,7 @@ export default function StatusBar({
           </>
         )}
         {/* Cisco NSO servers */}
-        {!isEnterprise && appSettings['integrations.nsoEnabled'] === true && settings.showNso && nsoSources.length > 0 && (
+        {nsoOn && settings.showNso && nsoSources.length > 0 && (
           <div style={{ position: 'relative' }}>
             <Tooltip label={nsoFailedCount > 0 ? `Cisco NSO: ${nsoFailedCount} server${nsoFailedCount === 1 ? '' : 's'} not reachable` : 'Cisco NSO'}><button
               className="status-bar-item status-bar-item-btn"
@@ -832,7 +834,7 @@ export default function StatusBar({
         {/* Tunnels button — standalone only. In enterprise, tunnels are created
             and managed by the controller admin via the Admin UI (/api/admin/tunnels);
             the terminal client neither manages them nor has a /api/tunnels route. */}
-        {!isEnterprise && (
+        {tunnelsOn && (
         <div style={{ position: 'relative' }}>
           <Tooltip label="SSH Tunnels"><button
             className="status-bar-item status-bar-item-btn"
@@ -858,7 +860,7 @@ export default function StatusBar({
           )}
         </div>
         )}
-        {settings.showSnippets && (
+        {settings.showSnippets && featureIsOn('snippets') && (
           <div style={{ position: 'relative' }}>
             <Tooltip label="Snippets"><button
               className="status-bar-item status-bar-item-btn"
@@ -882,7 +884,7 @@ export default function StatusBar({
             )}
           </div>
         )}
-        {settings.showQuickPrompts && hasFeature('local_custom_prompts') && (
+        {settings.showQuickPrompts && featureIsOn('ai', 'local_custom_prompts') && (
           <div style={{ position: 'relative' }}>
             <Tooltip label="Quick Prompts"><button
               className="status-bar-item status-bar-item-btn"
@@ -906,7 +908,7 @@ export default function StatusBar({
             )}
           </div>
         )}
-        {settings.showQuickCalls && hasFeature('local_custom_prompts') && (
+        {settings.showQuickCalls && featureIsOn('apis', 'local_custom_prompts') && (
           <div style={{ position: 'relative' }}>
             <Tooltip label="Quick Calls"><button
               className="status-bar-item status-bar-item-btn"
@@ -930,7 +932,7 @@ export default function StatusBar({
             )}
           </div>
         )}
-        {settings.showAIButton && hasFeature('local_ai_tools') && (
+        {settings.showAIButton && featureIsOn('ai', 'local_ai_tools') && (
           <Tooltip label={aiOverlordActive
               ? 'AI Highlights on — terminal output is scanned live for errors, security issues and anomalies (click to disable)'
               : 'Enable AI Highlights — scan terminal output live for errors, security issues and anomalies'}><button
@@ -953,7 +955,7 @@ export default function StatusBar({
             <span className="status-bar-indicator-dot" aria-hidden="true" />
           </button></Tooltip>
         )}
-        {settings.showScratchpad && onOpenScratchpad && (
+        {settings.showScratchpad && onOpenScratchpad && featureIsOn('scratchpad') && (
           <Tooltip label={scratchpadMinimized ? 'Scratchpad — minimized buffer, open to restore' : 'Scratchpad — quick notes'} shortcut={binding('scratchpadOpen')}><button
             className={`status-bar-item status-bar-item-btn${scratchpadMinimized ? ' has-indicator' : ''}`}
             onClick={onOpenScratchpad}

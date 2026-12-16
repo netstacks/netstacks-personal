@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   nsoModuleResolver: vi.fn(),
   getNsoModel: vi.fn(),
   nsoRestconf: vi.fn(),
+  runNsoAction: vi.fn(),
 }))
 vi.mock('../../../api/nso', async (orig) => ({ ...(await orig<object>()), ...api }))
 const confirm = vi.hoisted(() => ({ confirmDialog: vi.fn() }))
@@ -38,6 +39,46 @@ beforeEach(() => {
   confirm.confirmDialog.mockResolvedValue(false)
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const withActions = {
+  ...schema,
+  data: { ...schema.data, children: [
+    ...schema.data.children,
+    { kind: 'action', name: 're-deploy', qname: 'l3vpn:re-deploy' },
+    { kind: 'action', name: 'get-modifications', qname: 'l3vpn:get-modifications' },
+  ] },
+}
+
+describe('NsoServicesView instance controls', () => {
+  it('puts the change buttons and the instance actions above the form', async () => {
+    api.getNsoModel.mockResolvedValue({ schema: withActions, instances })
+    render(<NsoServicesView sourceId="s1" focusPath="/l3vpn:vpn/l3vpn" focusSeq={1} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'acme-07' }))
+    const field = await screen.findByLabelText(/customer/)
+    for (const name of ['Dry-run', 'Commit', 're-deploy']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(screen.getByRole('toolbar', { name: 'Instance actions' })).toBeInTheDocument()
+  })
+
+  it('offers get-modifications as its own tab, not as an action button', async () => {
+    api.getNsoModel.mockResolvedValue({ schema: withActions, instances })
+    api.runNsoAction.mockResolvedValue({ ok: true, status: 200, data: { 'l3vpn:output': { 'cli-c': { 'local-node': { data: 'devices device xr-1\n config\n  hostname pe1\n !\n!' } } } }, error: null })
+    render(<NsoServicesView sourceId="s1" focusPath="/l3vpn:vpn/l3vpn" focusSeq={1} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'acme-07' }))
+    expect(screen.queryByRole('button', { name: 'get-modifications' })).toBeNull()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Modifications' }))
+    expect(await screen.findByRole('region', { name: 'Changes on xr-1' })).toBeInTheDocument()
+  })
+
+  it('has no Modifications tab when the service model has no get-modifications', async () => {
+    render(<NsoServicesView sourceId="s1" focusPath="/l3vpn:vpn/l3vpn" focusSeq={1} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'acme-07' }))
+    await screen.findByRole('tab', { name: 'Form' })
+    expect(screen.queryByRole('tab', { name: 'Modifications' })).toBeNull()
+  })
+})
 
 describe('NsoServicesView', () => {
   it('names the NSO server and the instance in the commit confirmation', async () => {

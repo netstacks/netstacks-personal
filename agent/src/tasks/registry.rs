@@ -70,6 +70,15 @@ impl TaskRegistry {
         }
     }
 
+    /// Cancel every running or queued task; returns how many were signalled.
+    pub async fn cancel_all(&self) -> usize {
+        let handles = self.handles.read().await;
+        for handle in handles.values() {
+            handle.cancel_token.cancel();
+        }
+        handles.len()
+    }
+
     /// Get count of currently running tasks
     pub async fn running_count(&self) -> usize {
         self.handles.read().await.len()

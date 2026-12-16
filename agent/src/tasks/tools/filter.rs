@@ -48,9 +48,11 @@ fn get_blocked_patterns() -> &'static Vec<(Regex, &'static str)> {
     static PATTERNS: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
         vec![
-            // Shell metacharacters / command chaining — block anywhere in the line
+            // Shell metacharacters / command chaining — block anywhere in the
+            // line. A pipe is checked separately (`check_pipes`): on a device
+            // CLI it is an output filter, allowed only to a read-only filter.
             (
-                Regex::new(r"[;&|`]|\$\(|>\s*[^=]|<\s*\(|\\\n|&&|\|\|").unwrap(),
+                Regex::new(r"[;&`]|\$\(|>\s*[^=]|<\s*\(|\\\n").unwrap(),
                 "Shell metacharacters and command chaining are not allowed",
             ),
             // Newline injection (multi-statement payload smuggled in a single string)
@@ -214,6 +216,11 @@ impl CommandFilter {
             }
         }
 
+        // A pipe may only lead to a read-only output filter.
+        if let Err(reason) = check_pipes(&normalized) {
+            return Err(CommandFilterError::BlockedCommand { command: command.to_string(), reason: reason.to_string() });
+        }
+
         // Allow-list: compare against the first whitespace-delimited token.
         let first_token = normalized.split_whitespace().next().unwrap_or("");
         let is_allowed = self
@@ -228,6 +235,49 @@ impl CommandFilter {
             })
         }
     }
+}
+
+/// Output filters a device CLI accepts after `|` that only shape what is
+/// printed. Anything else after a pipe is refused: `save`, `redirect`, `tee`
+/// and `append` write files, and some platforms pipe into a shell.
+/// Keep in step with frontend/src/lib/readOnlyFilter.ts (shared fixture).
+const PIPE_FILTERS: &[&str] = &[
+    "no-more", "match", "except", "find", "count", "last", "trim", "display", "compare", "resolve",
+    "include", "inc", "i", "exclude", "exc", "e", "begin", "beg", "b", "section", "sec",
+    "grep", "egrep", "json",
+];
+
+/// Check every `|` in a (lowercased) command. A `|` inside double quotes is
+/// part of a match pattern (`match "ge-|xe-"`), not a pipe.
+fn check_pipes(command: &str) -> Result<(), &'static str> {
+    let mut segments: Vec<String> = vec![String::new()];
+    let mut quoted = false;
+    for ch in command.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            '|' if !quoted => {
+                segments.push(String::new());
+                continue;
+            }
+            _ => {}
+        }
+        if let Some(last) = segments.last_mut() {
+            last.push(ch);
+        }
+    }
+    if segments.len() == 1 {
+        return Ok(());
+    }
+    if quoted {
+        return Err("Unbalanced quotes in a piped command are not allowed");
+    }
+    for segment in &segments[1..] {
+        let first = segment.split_whitespace().next().unwrap_or("");
+        if !PIPE_FILTERS.contains(&first) {
+            return Err("A pipe is allowed only to a read-only output filter (match, except, include, count, no-more, display, …)");
+        }
+    }
+    Ok(())
 }
 
 impl Default for CommandFilter {

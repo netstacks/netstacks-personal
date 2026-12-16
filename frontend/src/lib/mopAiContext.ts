@@ -193,7 +193,19 @@ function deviceLabel(d: MopAiDevice): string {
   return `${d.name}${d.host ? ` (${d.host})` : ''}${platform ? ` — ${platform}` : ''}`;
 }
 
+/** One line for an NSO step: kind, target and what it sends. */
+function nsoLine(step: Pick<MopStep, 'nso_kind' | 'nso_target_label' | 'nso_request' | 'command'>): string {
+  const req = step.nso_request ? ` (${step.nso_request.method} ${step.nso_request.path})` : '';
+  const cli = step.nso_kind === 'config' && step.command ? ` (device CLI: ${oneLine(step.command, 120)})` : '';
+  return `NSO ${step.nso_kind || 'step'}: ${step.nso_target_label || 'not configured'}${req}${cli}`;
+}
+
 function renderPlanStep(step: MopStep, index: number, deviceNames: Map<string, string>): string {
+  if (step.execution_source === 'nso') {
+    const parts = [`  ${index + 1}. ${nsoLine(step)}`];
+    if (step.description) parts.push(` — ${step.description}`);
+    return parts.join('');
+  }
   const parts = [`  ${index + 1}. ${step.command || '(empty command)'}`];
   if (step.description) parts.push(` — ${step.description}`);
   if (step.expected_output) parts.push(` [expect: ${oneLine(step.expected_output)}]`);
@@ -299,7 +311,12 @@ function renderExecutionStep(step: MopExecutionStep, budget: OutputBudget, inclu
   const mocked = step.status === 'mocked' || step.mock_enabled ? ' (mocked)' : '';
   const duration = step.duration_ms != null ? ` ${step.duration_ms} ms` : '';
   const source = step.execution_source && step.execution_source !== 'cli' ? ` [source: ${step.execution_source}]` : '';
-  const lines = [`  [${step.step_type}] ${step.command} — ${status}${mocked}${duration}${source}`];
+  const what = step.execution_source === 'nso' ? nsoLine(step) : step.command;
+  const lines = [`  [${step.step_type}] ${what} — ${status}${mocked}${duration}${source}`];
+  if (step.execution_source === 'nso') {
+    if (step.approved_by) lines.push(`    approved by: ${step.approved_by}`);
+    if (step.nso_rollback_id != null) lines.push(`    nso rollback file: ${step.nso_rollback_id}`);
+  }
   if (step.expected_output) lines.push(`    expected: ${oneLine(step.expected_output)}`);
   if (includeOutputs) {
     const out = renderStepOutput(step, budget);

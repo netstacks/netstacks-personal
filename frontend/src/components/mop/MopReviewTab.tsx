@@ -2,14 +2,16 @@
 // Renders the Review sub-tab: execution summary stats, AI analysis, per-device results
 // with config diffs, step comparisons, and document generation actions
 
+import { MopNsoReviewStep } from './MopNsoRun';
 import { formatDurationMs } from '../../lib/formatters';
 import './MopWorkspace.css';
 import type { MopStep } from '../../types/change';
-import type { MopExecutionDevice } from '../../types/mop';
+import type { MopExecution, MopExecutionDevice } from '../../types/mop';
 import type { MopExecutionState } from '../../hooks/useMopExecution';
+import MopConfigDiff from './MopConfigDiff';
 import type { SnapshotDiff, MopAiAnalysisResponse } from '../../api/mop';
 
-import { capitalize, isExecutionFinished } from './constants';
+import { capitalize, isExecutionFinished, EXEC_STATUS_LABELS } from './constants';
 import Tooltip from '../Tooltip';
 
 // ============================================================================
@@ -48,6 +50,47 @@ export interface MopReviewTabProps {
 
   // Step Comparisons sub-component
   StepComparisons: React.ComponentType<{ execState: MopExecutionState }>;
+
+  // Execution picker: every execution of this plan. Switching replaces the
+  // open execution, so it is locked while one is running or paused.
+  planExecutions: MopExecution[];
+  executionLocked: boolean;
+  onSelectExecution: (id: string) => void;
+}
+
+interface ExecutionPickerProps {
+  executions: MopExecution[];
+  currentId: string | undefined;
+  locked: boolean;
+  onSelect: (id: string) => void;
+}
+
+function ExecutionPicker({ executions, currentId, locked, onSelect }: ExecutionPickerProps) {
+  if (executions.length === 0) return null;
+  return (
+    <div className="mop-review-picker">
+      <label htmlFor="mop-review-execution">Execution</label>
+      <select
+        id="mop-review-execution"
+        className="ns-select"
+        value={currentId ?? ''}
+        disabled={locked}
+        onChange={e => e.target.value && onSelect(e.target.value)}
+      >
+        {!currentId && <option value="" disabled>Select an execution</option>}
+        {executions.map(x => (
+          <option key={x.id} value={x.id}>
+            {x.name} · {EXEC_STATUS_LABELS[x.status] || x.status} · {new Date(x.started_at || x.created_at).toLocaleString()}
+          </option>
+        ))}
+      </select>
+      {locked && (
+        <span className="mop-review-picker-note">
+          An execution is running or paused. Complete or abort it on the Execute tab to review another.
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** "AI · anthropic/claude-…" or "Rule-based — AI provider not configured". */
@@ -120,13 +163,26 @@ export default function MopReviewTab(props: MopReviewTabProps) {
     getStepStatusColor,
     getDeviceStatusInfo,
     StepComparisons,
+    planExecutions,
+    executionLocked,
+    onSelectExecution,
   } = props;
+
+  const picker = (
+    <ExecutionPicker
+      executions={planExecutions}
+      currentId={execution?.id}
+      locked={executionLocked}
+      onSelect={onSelectExecution}
+    />
+  );
 
   const isFinished = isExecutionFinished(execution?.status);
 
   if (!execution) {
     return (
       <div className="mop-review-tab">
+        {picker}
         <div className="mop-workspace-empty">
           <div className="mop-workspace-empty-icon">
             <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.4">
@@ -163,6 +219,7 @@ export default function MopReviewTab(props: MopReviewTabProps) {
 
   return (
     <div className="mop-review-tab">
+      {picker}
       {/* Summary bar */}
       <div className="mop-review-summary">
         <div className="mop-review-summary-stat">
@@ -299,7 +356,8 @@ export default function MopReviewTab(props: MopReviewTabProps) {
                       <span className="mop-review-step-order">{idx + 1}</span>
                       {step.execution_source === 'quick_action' && <span className="mop-step-source-badge api">API</span>}
                       {step.execution_source === 'script' && <span className="mop-step-source-badge script">Script</span>}
-                      <span className="mop-review-step-command">{step.command}</span>
+                      {step.execution_source === 'nso' && <span className="mop-step-source-badge nso">NSO</span>}
+                      <span className="mop-review-step-command">{step.execution_source === 'nso' ? (step.nso_target_label || step.nso_kind || 'NSO step') : step.command}</span>
                       <span style={{ flex: 1 }} />
                       {step.duration_ms != null && (
                         <span className="mop-execute-step-duration">
@@ -314,18 +372,17 @@ export default function MopReviewTab(props: MopReviewTabProps) {
                 }
               </div>
 
+              {/* NSO steps: approved dry-run, rollback file, what NSO changed */}
+              {device.nso_source_id && deviceSteps
+                .filter(s => s.execution_source === 'nso' && s.status !== 'pending')
+                .sort((a, b) => a.step_order - b.step_order)
+                .map(s => <MopNsoReviewStep key={`nso-${s.id}`} step={s} />)}
+
               {/* Config diff */}
               {diff && diff.has_changes && (
                 <div className="mop-review-diff-content">
                   <div className="mop-review-diff-title">Config Changes</div>
-                  <pre className="mop-review-diff-code">
-                    {diff.lines_removed.map((line, i) => (
-                      <div key={`r-${i}`} className="mop-review-diff-removed">- {line}</div>
-                    ))}
-                    {diff.lines_added.map((line, i) => (
-                      <div key={`a-${i}`} className="mop-review-diff-added">+ {line}</div>
-                    ))}
-                  </pre>
+                  <MopConfigDiff diff={diff} />
                 </div>
               )}
 

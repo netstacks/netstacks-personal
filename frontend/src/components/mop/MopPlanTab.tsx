@@ -1,6 +1,7 @@
 // MopPlanTab — extracted from MopWorkspace.renderPlanTab
 // Renders the Plan sub-tab: metadata, source selectors, step sections, test terminal
 
+import { useFeatures } from '../../features/store';
 import './MopWorkspace.css';
 import type { MopStep, MopStepType } from '../../types/change';
 import type { Session } from '../../api/sessions';
@@ -10,11 +11,16 @@ import ScriptParamsForm from '../ScriptParamsForm';
 import AITabInput from '../AITabInput';
 
 import { STEP_SECTIONS, ASSERTION_COLORS } from './constants';
-import { hasStructuredAssertions, parseAssertions } from './mopHelpers';
+import { unavailableStepNote, defaultNsoKind, groupPastedCommands, hasStructuredAssertions, parseAssertions, pastePlaceholder, planStepSources, testTerminalKind } from './mopHelpers';
+import MopCodeEditor from './MopCodeEditor';
+import MopStepCommandField from './MopStepCommandField';
+import NsoCodeView from '../nso/NsoCodeView';
 import MopVariablesCard from './MopVariablesCard';
 import type { UseMopPlanReturn } from './useMopPlan';
 
 import DialogFooter from '../DialogFooter';
+import NsoStepEditor from './NsoStepEditor';
+import { useNsoEnabled } from '../../hooks/useNsoEnabled';
 import Tooltip from '../Tooltip'
 // Keyboard activation for clickable <div>s: Enter/Space fire the click
 // handler, but only when the element itself has focus — key events bubbling
@@ -87,7 +93,17 @@ export interface MopPlanAiProps {
   handleAiAutoDescription: () => void;
 }
 
+export interface MopPlanNsoProps {
+  sourceId: string | null;
+  deviceMap: Record<string, string>;
+  sessions: Session[];
+  /** Runs an NSO step's dry-run / read-only check in the Test Terminal. */
+  onPreview?: (step: MopStep) => void;
+}
+
 export interface MopPlanTabProps {
+  /** NSO server + device map for NSO steps (Devices tab). */
+  nso?: MopPlanNsoProps;
   /** Plan-editing state + handlers (steps, paste, test terminal, sources…). */
   plan: UseMopPlanReturn;
   ai: MopPlanAiProps;
@@ -100,7 +116,9 @@ export interface MopPlanTabProps {
 // Component
 // ============================================================================
 
-export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopPlanTabProps) {
+export default function MopPlanTab({ plan, ai, enterprise, devices, meta, nso }: MopPlanTabProps) {
+  const nsoEnabled = useNsoEnabled();
+  const featureIsOn = useFeatures();
   const {
     isEnterprise,
     approvalStatus,
@@ -177,6 +195,7 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
     handleUseAsExpectedOutput,
     handleRunStepCommand,
     handleOutputMouseUp,
+    handleOutputSelection,
     handleOutputMouseDown,
     selectionPopover,
     testOutputRef,
@@ -408,13 +427,14 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                   {/* Paste mode */}
                   {pasteMode === type && (
                     <div className="mop-plan-paste-panel">
-                      <textarea data-ai-fill="off"
-                        className="ns-textarea mop-plan-paste-textarea"
+                      <MopCodeEditor
+                        ariaLabel={`Paste ${label.toLowerCase()} commands`}
+                        language="netcli"
+                        minLines={6}
+                        maxLines={20}
                         value={pasteText}
-                        onChange={(e) => setPasteText(e.target.value)}
-                        placeholder={`Paste ${label.toLowerCase()} commands, one per line...\n\nshow ip bgp summary\nshow ip route\nshow interfaces status`}
-                        rows={6}
-                        autoFocus
+                        onChange={setPasteText}
+                        placeholder={pastePlaceholder(type, label)}
                       />
                       <DialogFooter
                         primary={{ label: 'Add as Steps', onClick: handlePasteSubmit, disabled: !pasteText.trim() }}
@@ -422,7 +442,7 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                         leading={
                           <>
                             <span className="mop-plan-paste-hint">
-                              {pasteText.split('\n').filter(l => l.trim()).length} lines
+                              {pasteText.split('\n').filter(l => l.trim()).length} lines · {groupPastedCommands(pasteText, type).length} steps
                             </span>
                             <Tooltip label="AI parses commands and generates descriptions"><button
                               className="ns-btn ns-btn--small mop-ai-parse-btn"
@@ -470,6 +490,7 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                             <div className="mop-plan-step-title-row">
                               {step.execution_source === 'quick_action' && <span className="mop-step-source-badge api">API</span>}
                               {step.execution_source === 'script' && <span className="mop-step-source-badge script">Script</span>}
+                              {step.execution_source === 'nso' && <span className="mop-step-source-badge nso">NSO</span>}
                               <input
                                 data-ai-fill="off"
                                 value={step.description || ''}
@@ -535,17 +556,24 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                                 <span style={{ fontSize: '11px', fontWeight: 600 }}>?</span>
                               )}
                             </button></Tooltip>
-                            {step.command.trim() && (
-                              <Tooltip label="Run in test terminal"><button
-                                onClick={(e) => { e.stopPropagation(); handleRunStepCommand(step.id, step.command); }}
-                                aria-label="Run in test terminal"
+                            {(() => {
+                              const kind = testTerminalKind(step);
+                              if (!kind || (kind === 'nso' && !nso?.onPreview)) return null;
+                              const label = kind === 'nso'
+                                ? (step.nso_kind === 'check' ? 'Run this check in the test terminal' : 'Dry-run in the test terminal (nothing is committed)')
+                                : 'Run in test terminal';
+                              return (
+                              <Tooltip label={label}><button
+                                onClick={(e) => { e.stopPropagation(); if (kind === 'nso') nso!.onPreview!(step); else handleRunStepCommand(step.id, step.command); }}
+                                aria-label={label}
                                 className="ns-btn ns-btn--ghost ns-icon-btn ns-btn--small mop-plan-step-action-btn run-step"
                               >
                                 <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
                                   <path d="M4 2l10 6-10 6V2z" />
                                 </svg>
                               </button></Tooltip>
-                            )}
+                            );
+                            })()}
                             <Tooltip label="Remove step"><button
                               onClick={() => removeStep(step.id)}
                               aria-label="Remove step"
@@ -569,13 +597,19 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                         )}
 
                         {/* Expanded details */}
+                        {isExpanded && unavailableStepNote(step, featureIsOn) && (
+                          <div className="settings-hint mop-plan-step-unavailable" role="note">
+                            {unavailableStepNote(step, featureIsOn)}
+                          </div>
+                        )}
                         {isExpanded && (
-                          <div className="mop-plan-step-details">
+                          // A step whose feature is off stays visible but cannot be edited.
+                          <div className="mop-plan-step-details" inert={unavailableStepNote(step, featureIsOn) !== null}>
                             {/* Source picker */}
                             <div className="mop-plan-step-detail-field">
                               <label>Source</label>
                               <div className="ns-segmented mop-step-source-picker">
-                                {(['cli', 'quick_action', 'script'] as const).map(src => (
+                                {planStepSources(nsoEnabled, featureIsOn).map(src => (
                                   <button
                                     key={src}
                                     className={`ns-segment ${(step.execution_source || 'cli') === src ? 'active' : ''}`}
@@ -584,9 +618,12 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                                       ...(src === 'cli' ? { quick_action_id: undefined, quick_action_variables: undefined, script_id: undefined, script_args: undefined } : {}),
                                       ...(src === 'quick_action' ? { script_id: undefined, script_args: undefined } : {}),
                                       ...(src === 'script' ? { quick_action_id: undefined, quick_action_variables: undefined } : {}),
+                                      ...(src === 'nso'
+                                        ? { quick_action_id: undefined, quick_action_variables: undefined, script_id: undefined, script_args: undefined, nso_kind: step.nso_kind ?? defaultNsoKind(step.step_type) }
+                                        : { nso_kind: undefined, nso_request: undefined, nso_target_label: undefined, nso_rollback_of: undefined, nso_path: undefined, nso_keys: undefined, nso_operation: undefined, nso_body: undefined, nso_body_format: undefined }),
                                     })}
                                   >
-                                    {src === 'cli' ? 'CLI Command' : src === 'quick_action' ? 'Quick Action' : 'Script'}
+                                    {src === 'cli' ? 'CLI Command' : src === 'quick_action' ? 'Quick Action' : src === 'script' ? 'Script' : 'NSO'}
                                   </button>
                                 ))}
                               </div>
@@ -596,17 +633,31 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                             {(!step.execution_source || step.execution_source === 'cli') && (
                               <div className="mop-plan-step-detail-field">
                                 <label>Command</label>
-                                <AITabInput
-                                  aria-label="Command"
+                                <MopStepCommandField
                                   value={step.command}
-                                  onChange={(e) => updateStepField(step.id, { command: e.target.value })}
-                                  placeholder="Enter command to send..."
-                                  className="mop-plan-step-command-field"
-                                  aiField="MOP step command"
-                                  aiPlaceholder="The CLI command this change step sends to the device"
-                                  aiContext={{ stepDescription: step.description, stepType: step.step_type }}
-                                  onAIValue={(v) => updateStepField(step.id, { command: v })}
+                                  onChange={(command) => updateStepField(step.id, { command })}
+                                  stepType={step.step_type}
+                                  description={step.description}
                                 />
+                              </div>
+                            )}
+
+                            {/* NSO step (model-driven); read-only note when NSO is off */}
+                            {step.execution_source === 'nso' && (
+                              <div className="mop-plan-step-detail-field">
+                                <label>NSO</label>
+                                {nsoEnabled ? (
+                                  <NsoStepEditor
+                                    step={step}
+                                    sourceId={nso?.sourceId ?? null}
+                                    deviceMap={nso?.deviceMap ?? {}}
+                                    sessions={nso?.sessions ?? []}
+                                    planSteps={steps}
+                                    onChange={patch => updateStepField(step.id, patch)}
+                                  />
+                                ) : (
+                                  <p className="mop-nso-step-note">NSO is turned off in Settings. This step{step.nso_target_label ? ` (${step.nso_target_label})` : ''} cannot be edited or run until it is turned back on.</p>
+                                )}
                               </div>
                             )}
 
@@ -702,6 +753,7 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                               </div>
                             )}
 
+                            {(step.execution_source !== 'nso' || step.nso_kind === 'check') && (
                             <div className="mop-plan-step-detail-field">
                               <label>
                                 Expected Output
@@ -736,19 +788,17 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
                                   ))}
                                 </div>
                               )}
-                              <AITabInput
-                                as="textarea"
-                                aria-label="Expected output"
+                              <MopCodeEditor
+                                ariaLabel="Expected output"
+                                language="plaintext"
+                                minLines={2}
+                                maxLines={8}
                                 value={step.expected_output || ''}
-                                onChange={(e) => updateStepField(step.id, { expected_output: e.target.value })}
+                                onChange={(v) => updateStepField(step.id, { expected_output: v })}
                                 placeholder="Pattern or text expected in output for pass/fail validation..."
-                                rows={2}
-                                aiField="expected output"
-                                aiPlaceholder="Text or pattern the step's command output must contain for the step to pass"
-                                aiContext={{ command: step.command, stepDescription: step.description }}
-                                onAIValue={(v) => updateStepField(step.id, { expected_output: v })}
                               />
                             </div>
+                            )}
 
                             {/* Pair checkbox */}
                             <div className="mop-plan-step-detail-field mop-step-pair-field">
@@ -910,14 +960,25 @@ export default function MopPlanTab({ plan, ai, enterprise, devices, meta }: MopP
           <div className="mop-test-terminal-output">
             {testResult ? (
               <>
-                <pre
-                  ref={testOutputRef}
-                  className={testResult.success ? '' : 'error'}
-                  onMouseUp={handleOutputMouseUp}
-                  onMouseDown={handleOutputMouseDown}
-                >
-                  {testResult.success ? testResult.output : (testResult.error || 'Command failed')}
-                </pre>
+                {testResult.success ? (
+                  <NsoCodeView
+                    value={testResult.output}
+                    language="plaintext"
+                    path="mop-test-output"
+                    lines={14}
+                    ariaLabel="Command output"
+                    onSelectText={handleOutputSelection}
+                  />
+                ) : (
+                  <pre
+                    ref={testOutputRef}
+                    className="error"
+                    onMouseUp={handleOutputMouseUp}
+                    onMouseDown={handleOutputMouseDown}
+                  >
+                    {testResult.error || 'Command failed'}
+                  </pre>
+                )}
                 <div className="mop-test-terminal-output-footer">
                   <Tooltip label={!selectedStepId ? 'Click a step first to target it' : 'Copy output to selected step\'s expected output'}><button
                     className="ns-btn ns-btn--small"

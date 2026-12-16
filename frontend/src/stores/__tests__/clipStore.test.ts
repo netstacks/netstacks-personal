@@ -39,6 +39,14 @@ describe('clipStore.capture', () => {
     expect(useClipStore.getState().clips[0].text).toBe('enable secret [REDACTED]')
   })
 
+  it('keeps nothing and asks the agent nothing while Clipboard history is off', async () => {
+    const { setFeaturesForTests } = await import('../../features/store')
+    setFeaturesForTests('none')
+    expect(await useClipStore.getState().capture('show version', { source: 'app-copy' })).toBeNull()
+    expect(api.createClip).not.toHaveBeenCalled()
+    expect(useClipStore.getState().clips).toEqual([])
+  })
+
   it('keeps the clip in memory when the agent call fails', async () => {
     api.createClip.mockRejectedValue(new Error('down'))
     const clip = await useClipStore.getState().capture('show version', { source: 'app-copy' })

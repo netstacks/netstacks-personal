@@ -443,6 +443,12 @@ export async function runScript(id: string, options?: RunScriptOptions, signal?:
   }
 }
 
+/**
+ * The script comes back in one response (not streamed), and a large model can
+ * take well over the client's default 30 seconds to write it.
+ */
+export const GENERATE_SCRIPT_TIMEOUT_MS = 180000;
+
 export async function generateScript(
   prompt: string,
   signal?: AbortSignal
@@ -453,17 +459,28 @@ export async function generateScript(
   if (model) body.model = model;
 
   try {
-    const { data } = await getClient().http.post('/ai/generate-script', body, { signal });
+    const { data } = await getClient().http.post('/ai/generate-script', body, { signal, timeout: GENERATE_SCRIPT_TIMEOUT_MS });
     return data;
   } catch (err: unknown) {
-    const axiosErr = err as { response?: { data?: { code?: string; error?: string }; status?: number } };
+    const axiosErr = err as { code?: string; response?: { data?: { code?: string; error?: string }; status?: number } };
     const responseData = axiosErr.response?.data;
+
+    // No response at all: say which of the three things happened.
+    if (!axiosErr.response) {
+      if (axiosErr.code === 'ERR_CANCELED' || signal?.aborted) {
+        throw Object.assign(new Error('Generation stopped'), { name: 'AbortError' });
+      }
+      if (axiosErr.code === 'ECONNABORTED' || axiosErr.code === 'ETIMEDOUT') {
+        throw new Error('The model took longer than 3 minutes to answer. Try a shorter request or a faster model.');
+      }
+      throw new Error('Could not reach the NetStacks agent. Check that it is running, then try again.');
+    }
 
     // Handle AI not configured specifically
     if (axiosErr.response?.status === 503 || responseData?.code === 'NOT_CONFIGURED') {
       throw new AiNotConfiguredError(aiNotConfiguredMessage());
     }
 
-    throw new Error(responseData?.error || 'Failed to generate script');
+    throw new Error(responseData?.error || `Failed to generate script (HTTP ${axiosErr.response.status})`);
   }
 }

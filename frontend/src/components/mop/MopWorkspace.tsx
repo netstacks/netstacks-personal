@@ -1,6 +1,8 @@
 // MOP Workspace - Full app-level tab component for MOP plan + execution management
 // Sub-tabs: Plan (step editor), Devices (target picker), Execute (live view), Review (results)
 
+import { useFeatures } from '../../features/store';
+import { stepSourceIssues } from './mopHelpers';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatDurationMs, formatDurationBetween } from '../../lib/formatters';
 import AITabInput from '../AITabInput';
@@ -41,6 +43,8 @@ import {
   analysisFromExecution,
   stepCountLabel,
   humanizeMopSaveError,
+  defaultReviewExecutionId,
+  hasBlankStep,
 } from './mopHelpers';
 import { sendChatMessage, describeAiError, type AiContext } from '../../api/ai';
 import { parseAiCommandArray, parseAiStringArray, parseAiObject, extractAiJsonObject, stripAiCodeFences } from '../../lib/aiJson';
@@ -90,6 +94,13 @@ import { getErrorMessage, parseApiError } from '../../api/errors'
 import DialogFooter from '../DialogFooter';
 import Tooltip from '../Tooltip';
 import ModalFrame from '../ModalFrame';
+import { useAiAvailable } from '../../hooks/useAiAvailable';
+import { useNsoEnabled } from '../../hooks/useNsoEnabled';
+import { listNsoDevices, nsoCliDryRun, nsoRestconf } from '../../api/nso';
+import { nsoSchemaLookup } from '../../lib/nsoMopCli';
+import { buildNsoLaneSteps, nsoStartIssues, planHasNsoSteps, withoutNsoSteps, selectedNsoMap } from './nsoLane';
+import { previewNsoStep as runNsoPreview } from './nsoStepPreview';
+import type { NsoExecutionOptions } from '../../types/mop';
 type SubTab = 'plan' | 'devices' | 'execute' | 'review' | 'history';
 
 interface MopWorkspaceProps {
@@ -291,6 +302,9 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
   // Metadata fields
   const [riskLevel, setRiskLevel] = useState<string>('');
   const [changeTicket, setChangeTicket] = useState('');
+  // NSO server for the plan's NSO steps + session → NSO device (personal mode)
+  const [nsoSourceId, setNsoSourceId] = useState<string | null>(null);
+  const [nsoDeviceMap, setNsoDeviceMap] = useState<Record<string, string>>({});
   const [tagsValue, setTagsValue] = useState('');
 
   // Device selection state
@@ -353,9 +367,23 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
   ), [variablePlan, selectedDeviceList, hasPerDeviceSteps, perDeviceSteps, steps]);
 
   // Execution configuration
-  const [controlMode, setControlMode] = useState<ControlMode>('manual');
+  const [controlMode, setControlMode] = useState<ControlMode>('auto_run');
+  const aiAvailable = useAiAvailable();
   const [executionStrategy, setExecutionStrategy] = useState<ExecutionStrategy>('sequential');
   const [onFailure, setOnFailure] = useState<OnFailureBehavior>('pause');
+  // NSO commit options for the run (Execute tab; only shown with NSO steps)
+  const nsoEnabled = useNsoEnabled();
+  const [nsoOptions, setNsoOptions] = useState<NsoExecutionOptions>({ nso_dry_run_format: 'cli', nso_commit_queue: 'none' });
+  const planUsesNso = !isEnterprise && planHasNsoSteps(steps);
+  const featureIsOn = useFeatures();
+  // Everything that blocks a start: steps of features that are off, then NSO readiness.
+  const nsoIssues = useMemo(() => [...stepSourceIssues(steps, featureIsOn), ...nsoStartIssues(steps, {
+    enterprise: isEnterprise,
+    enabled: nsoEnabled,
+    sourceId: nsoSourceId,
+    deviceMap: nsoDeviceMap,
+    sessions: sessions.filter(s => selectedDeviceIds.has(s.id)).map(s => ({ id: s.id, name: s.name })),
+  })], [isEnterprise, steps, nsoEnabled, nsoSourceId, nsoDeviceMap, sessions, selectedDeviceIds, featureIsOn]);
 
   // Execution hook (replaces local execution state)
   const execHook = useMopExecution(executionId);
@@ -383,9 +411,8 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
   const [runningPhase, setRunningPhase] = useState<string | null>(null);
   const [rollbackRunning, setRollbackRunning] = useState(false);
 
-  // Executions list (personal mode) — every execution created from this plan
+  // Executions list (personal mode) — every execution created from this plan; feeds the Review picker
   const [planExecutions, setPlanExecutions] = useState<MopExecution[]>([]);
-  const [planExecutionsLoading, setPlanExecutionsLoading] = useState(false);
   const [planExecutionsStale, setPlanExecutionsStale] = useState(true);
   const [executingStepId, setExecutingStepId] = useState<string | null>(null);
 
@@ -551,6 +578,13 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
   }, [isEnterprise, filteredEnterpriseDevices, filteredSessions, markDirty]);
 
 
+  const nsoTargetProps = useMemo(() => ({
+    sourceId: nsoSourceId,
+    deviceMap: nsoDeviceMap,
+    onSourceChange: (id: string | null) => { setNsoSourceId(id); markDirty(); },
+    onDeviceMapChange: (map: Record<string, string>) => { setNsoDeviceMap(map); markDirty(); },
+  }), [nsoSourceId, nsoDeviceMap, markDirty]);
+
   // Push a loaded Change into the editor state (plan tab, metadata, device selection)
   const applyLoadedChange = useCallback((change: Change) => {
     setPlan(change);
@@ -562,6 +596,8 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
     setDeviceVariables(change.device_variables || {});
     setRiskLevel(change.risk_level || '');
     setChangeTicket(change.change_ticket || '');
+    setNsoSourceId(change.nso_source_id ?? null);
+    setNsoDeviceMap(change.nso_device_map ?? {});
     setTagsValue((change.tags || []).join(', '));
     // Preselect the sessions the plan was last targeted at
     const sessionIds = change.session_ids?.length
@@ -754,6 +790,8 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
           session_ids: sessionIds,
           variables: planVariables,
           device_variables: deviceVariables,
+          nso_source_id: nsoSourceId,
+          nso_device_map: nsoDeviceMap,
         };
         if (plan) {
           saved = await updateChange(plan.id, fields);
@@ -771,6 +809,8 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
             session_id: sessionIds[0] ?? null,
             variables: planVariables,
             device_variables: deviceVariables,
+            nso_source_id: nsoSourceId,
+            nso_device_map: nsoDeviceMap,
           };
           saved = await createChange(body);
         }
@@ -786,14 +826,16 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
     } finally {
       setSaving(false);
     }
-  }, [plan, nameValue, descriptionValue, steps, perDeviceSteps, planVariables, deviceVariables, riskLevel, changeTicket, tagsValue, selectedDeviceIds, dirty, onTitleChange, syncToController, isEnterprise, authUser]);
+  }, [plan, nameValue, descriptionValue, steps, perDeviceSteps, planVariables, deviceVariables, nsoSourceId, nsoDeviceMap, riskLevel, changeTicket, tagsValue, selectedDeviceIds, dirty, onTitleChange, syncToController, isEnterprise, authUser]);
 
   // Auto-save 3 s after the last edit (also creates the plan lazily)
   useEffect(() => {
     if (!dirty) return;
+    // A just-added step is still blank: wait for it instead of failing the save.
+    if (hasBlankStep(steps, perDeviceSteps)) return;
     const timer = setTimeout(() => { savePlan(); }, 3000);
     return () => clearTimeout(timer);
-  }, [dirty, steps, nameValue, descriptionValue, riskLevel, changeTicket, tagsValue, selectedDeviceIds, planVariables, deviceVariables]);
+  }, [dirty, perDeviceSteps, steps, nameValue, descriptionValue, riskLevel, changeTicket, tagsValue, selectedDeviceIds, planVariables, deviceVariables, nsoSourceId, nsoDeviceMap]);
 
   // File → Save / Cmd+S: App dispatches `netstacks:save-document` for the
   // active tab (single save path — no raw Cmd+S listener here).
@@ -825,6 +867,43 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
   // Whether execution is gated by approval (enterprise with pending/rejected status)
   const isApprovalGated = isEnterprise && controllerMopId && approvalStatus !== 'approved' && approvalStatus !== 'draft';
 
+  // Set after handleRunAll is defined; Start uses it in automatic mode.
+  const runAllRef = useRef<() => Promise<void>>(async () => {});
+
+  // Variables for NSO lane steps. The lane has no device of its own:
+  // plan-level values only, so a {{device.*}} in a service / payload / check
+  // step is left unresolved (and blocks it); device config resolves per session.
+  const nsoVariables = useCallback(() => {
+    const laneVars = Object.fromEntries(Object.entries(deviceVariableMap(variablePlan, '__nso_lane__', { name: 'NSO' }))
+      .filter(([k]) => !k.startsWith('device.')));
+    const sessionVars = (sid: string) => {
+      const sess = sessions.find(x => x.id === sid);
+      return variableMaps[sid] ?? (sess ? deviceVariableMap(variablePlan, sid, variableDeviceInfo(sess)) : laneVars);
+    };
+    return { laneVars, sessionVars };
+  }, [variablePlan, variableMaps, sessions]);
+
+  // Test Terminal for an NSO step: dry-run it (or run a read-only check).
+  const { handleRunPreview } = mopPlan.testTerminal;
+  const previewNsoStep = useCallback((step: MopStep) => {
+    const what = step.nso_kind === 'check' ? 'NSO check' : 'NSO dry-run';
+    const label = `${what}: ${step.nso_target_label || step.description || 'step'}`;
+    void handleRunPreview(step.id, label, async () => {
+      const src = nsoSourceId;
+      if (!src) return { success: false, output: '', error: 'Choose the NSO server in the Devices tab.', execution_time_ms: 0 };
+      const { laneVars, sessionVars } = nsoVariables();
+      return runNsoPreview(step, {
+        deviceMap: selectedNsoMap(nsoDeviceMap, selectedDeviceIds),
+        nsoDevices: await listNsoDevices(src),
+        lookup: nsoSchemaLookup(src),
+        vars: laneVars,
+        varsFor: sessionVars,
+        restconf: req => nsoRestconf(src, req),
+        cliDryRun: text => nsoCliDryRun(src, text),
+      });
+    });
+  }, [handleRunPreview, nsoSourceId, nsoVariables, nsoDeviceMap, selectedDeviceIds]);
+
   const startExecutionFlow = useCallback(async () => {
     const hasAnySteps = hasPerDeviceSteps
       ? Object.values(perDeviceSteps).some(s => s.length > 0)
@@ -850,20 +929,42 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
       if (!currentPlan) return; // banner already shows the save error
     }
 
+    if (nsoIssues.length > 0) {
+      setExecError(`Execution blocked — ${nsoIssues.join('; ')}`);
+      return;
+    }
+
     setExecutionStarting(true);
     clearExecError();
     setAiAnalysis(null);
     setDeviceDiffs({});
     try {
+      // 0. NSO lane steps, translated before anything is created so a bad
+      // device command never leaves a half-built execution behind.
+      let nsoLane: Awaited<ReturnType<typeof buildNsoLaneSteps>> | null = null;
+      if (planUsesNso && nsoSourceId) {
+        const selectedMap = selectedNsoMap(nsoDeviceMap, selectedDeviceIds);
+        const nsoDevices = await listNsoDevices(nsoSourceId);
+        const { laneVars, sessionVars } = nsoVariables();
+        nsoLane = await buildNsoLaneSteps(steps, selectedMap, nsoDevices, nsoSchemaLookup(nsoSourceId), laneVars, sessionVars);
+        if (nsoLane.errors.length > 0) {
+          setExecError(`Execution blocked — NSO could not take these commands: ${nsoLane.errors.join('; ')}`);
+          return;
+        }
+      }
+
       // 1. Create the execution
       await execHook.createExecution({
+        ...(planUsesNso ? nsoOptions : {}),
         plan_id: currentPlan.id,
         name: nameValue || 'Untitled MOP',
         execution_strategy: executionStrategy,
         control_mode: controlMode,
         on_failure: onFailure,
-        pause_after_pre_checks: controlMode === 'auto_run',
-        pause_after_changes: controlMode === 'auto_run',
+        // Automatic runs every phase back to back; it stops on a failure
+        // (on_failure) or an NSO approval, never on a phase boundary.
+        pause_after_pre_checks: false,
+        pause_after_changes: false,
         pause_after_post_checks: false,
       });
 
@@ -878,6 +979,18 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
         // Resolved variable map for this device — sent to the agent and used
         // to resolve the cloned step text below.
         const deviceVars = variableMaps[d.id] ?? deviceVariableMap(variablePlan, d.id, variableDeviceInfo(d));
+
+        // 3. Clone plan steps as execution steps for this device. Per-device
+        // steps win over base steps; device_scope filters the base steps;
+        // `{{name}}` placeholders are resolved with the device's map.
+        const devicePlanSteps = withoutNsoSteps(hasPerDeviceSteps
+          ? (perDeviceSteps[d.id] || steps)
+          : steps);
+        const { execSteps, planIds } = buildExecutionStepsForDevice(devicePlanSteps, d.id, deviceVars);
+        // With NSO in the plan a session may have nothing of its own to run
+        // (its changes go through the NSO lane) — it gets no execution row.
+        if (planUsesNso && execSteps.length === 0) continue;
+
         const device = await execHook.addDevice(
           isEnterprise ? '' : d.id, // sessionId (professional only)
           i,
@@ -889,17 +1002,22 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
           { variables: deviceVars },
         );
         createdDeviceIds.push(device.id);
-
-        // 3. Clone plan steps as execution steps for this device. Per-device
-        // steps win over base steps; device_scope filters the base steps;
-        // `{{name}}` placeholders are resolved with the device's map.
-        const devicePlanSteps = hasPerDeviceSteps
-          ? (perDeviceSteps[d.id] || steps)
-          : steps;
-        const { execSteps, planIds } = buildExecutionStepsForDevice(devicePlanSteps, d.id, deviceVars);
         if (execSteps.length > 0) {
           await execHook.addSteps(device.id, execSteps, planIds);
         }
+      }
+
+      // 3b. The NSO lane: one execution device for the NSO server, its
+      // rollback steps added after the steps they undo exist.
+      if (nsoLane && nsoSourceId) {
+        const lane = await execHook.addDevice('', deviceList.length, 'NSO', '', undefined, undefined, 'nso', { nsoSourceId });
+        createdDeviceIds.push(lane.id);
+        const created = nsoLane.first.execSteps.length > 0
+          ? await execHook.addSteps(lane.id, nsoLane.first.execSteps, nsoLane.first.planIds)
+          : [];
+        const ids = Object.fromEntries(nsoLane.first.planIds.map((pid, i) => [pid, created[i]?.id]).filter(([, id]) => !!id));
+        const rollbacks = nsoLane.second.remap(ids);
+        if (rollbacks.length > 0) await execHook.addSteps(lane.id, rollbacks, nsoLane.second.planIds);
       }
 
       // 4. Start the execution
@@ -914,12 +1032,13 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
       setExpandedExecutionDevices(new Set(createdDeviceIds));
       setActiveTab('execute');
       setPlanExecutionsStale(true);
+      if (controlMode === 'auto_run') void runAllRef.current();
     } catch (err) {
       setExecError(getMopErrorMessage(err, 'Failed to start execution'));
     } finally {
       setExecutionStarting(false);
     }
-  }, [plan, steps, perDeviceSteps, hasPerDeviceSteps, selectedDeviceIds, dirty, savePlan, nameValue, executionStrategy, controlMode, onFailure, isEnterprise, enterpriseDevices, sessions, execHook, credentialOverrides, isApprovalGated, aiPilot, clearExecError, setExecError, setExpandedExecutionDevices, variableIssues, variableMaps, variablePlan]);
+  }, [plan, steps, perDeviceSteps, hasPerDeviceSteps, selectedDeviceIds, dirty, savePlan, nameValue, executionStrategy, controlMode, onFailure, isEnterprise, enterpriseDevices, sessions, execHook, credentialOverrides, isApprovalGated, aiPilot, clearExecError, setExecError, setExpandedExecutionDevices, variableIssues, variableMaps, variablePlan, nsoIssues, planUsesNso, nsoSourceId, nsoDeviceMap, nsoOptions, nsoVariables]);
 
   // Run a single step (manual mode). Afterwards the next pending step on the
   // same device is auto-selected so Enter / "Run next" keeps moving.
@@ -990,6 +1109,21 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
       setPlanExecutionsStale(true);
     }
   }, [execHook, controlMode, aiPilot, clearExecError, setExecError]);
+
+  // Automatic mode: every remaining phase in order (resumes a paused run).
+  const handleRunAll = useCallback(async () => {
+    setRunningPhase('all');
+    clearExecError();
+    try {
+      await execHook.runAll();
+    } catch (err) {
+      setExecError(getMopErrorMessage(err, 'Failed to run the execution'));
+    } finally {
+      setRunningPhase(null);
+      setPlanExecutionsStale(true);
+    }
+  }, [execHook, clearExecError, setExecError]);
+  useEffect(() => { runAllRef.current = handleRunAll; }, [handleRunAll]);
 
   // Skip a step
   const handleSkipStep = useCallback(async (stepId: string) => {
@@ -1070,10 +1204,20 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
     try {
       await execHook.completeExecution();
       setPlanExecutionsStale(true);
+      // A completed run moves a draft plan to 'complete' (the status badge and
+      // the draft-only Delete follow). Enterprise status belongs to the controller.
+      if (plan && !isEnterprise && plan.status === 'draft') {
+        try {
+          setPlan(await updateChange(plan.id, { status: 'complete' }));
+          window.dispatchEvent(new Event('changes-changed'));
+        } catch {
+          // Cosmetic: the execution itself completed; the badge stays Draft.
+        }
+      }
     } catch (err) {
       setExecError(getMopErrorMessage(err, 'Failed to complete execution'));
     }
-  }, [execHook, clearExecError, setExecError]);
+  }, [execHook, plan, isEnterprise, clearExecError, setExecError]);
 
   // "New Execution" — only local state is reset; the finished execution stays
   // in the agent and in the executions list.
@@ -1120,11 +1264,11 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
       .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   }, []);
 
-  // Fetch the list when the Execute tab is shown and something marked it stale
+  // Fetch the list when the Review tab is shown and something marked it stale
   // (start / abort / complete / phase run). State is only set from the
   // promise callbacks, never synchronously in the effect body.
   useEffect(() => {
-    if (activeTab !== 'execute' || isEnterprise || !planIdForExecutions || !planExecutionsStale) return;
+    if (activeTab !== 'review' || isEnterprise || !planIdForExecutions || !planExecutionsStale) return;
     let cancelled = false;
     fetchPlanExecutions(planIdForExecutions)
       .then(list => {
@@ -1136,20 +1280,6 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
     return () => { cancelled = true; };
   }, [activeTab, isEnterprise, planIdForExecutions, planExecutionsStale, fetchPlanExecutions, setExecError]);
 
-  // Manual refresh (button in the Execute tab)
-  const loadPlanExecutions = useCallback(async () => {
-    if (isEnterprise || !planIdForExecutions) return;
-    setPlanExecutionsLoading(true);
-    try {
-      setPlanExecutions(await fetchPlanExecutions(planIdForExecutions));
-      setPlanExecutionsStale(false);
-    } catch (err) {
-      setExecError(getMopErrorMessage(err, 'Failed to load executions'));
-    } finally {
-      setPlanExecutionsLoading(false);
-    }
-  }, [isEnterprise, planIdForExecutions, fetchPlanExecutions, setExecError]);
-
   const handleOpenExecution = useCallback(async (id: string) => {
     if (execution?.id === id) return;
     setAiAnalysis(null);
@@ -1158,6 +1288,22 @@ export default function MopWorkspace({ tabId, planId, executionId, onTitleChange
     setExpandedExecutionDevices(new Set());
     await loadExecution(id);
   }, [execution?.id, loadExecution, setSelectedExecStepId, setExpandedExecutionDevices]);
+
+  // Review opens on an execution that actually ran (not a fresh empty one).
+  // Once per visit to the tab, so a pick made in the picker is never undone.
+  // Never while one is running or paused: loading another would replace it.
+  const reviewDefaultedRef = useRef(false);
+  const reviewOpenRanSteps = !!executionProgress
+    && executionProgress.completedSteps + executionProgress.failedSteps + executionProgress.skippedSteps > 0;
+  useEffect(() => {
+    if (activeTab !== 'review') { reviewDefaultedRef.current = false; return; }
+    if (reviewDefaultedRef.current || planExecutionsStale || isEnterprise) return;
+    if (execution?.status === 'running' || execution?.status === 'paused') return;
+    reviewDefaultedRef.current = true;
+    const target = defaultReviewExecutionId(planExecutions, execution?.id ?? null, reviewOpenRanSteps);
+    // Deferred so state is set from a promise callback, not the effect body.
+    if (target && target !== execution?.id) void Promise.resolve().then(() => handleOpenExecution(target));
+  }, [activeTab, planExecutionsStale, isEnterprise, planExecutions, execution?.id, execution?.status, reviewOpenRanSteps, handleOpenExecution]);
 
   // Inline edit a step command before execution (editing state lives in execView)
   const handleSaveEditStep = useCallback(async (stepId: string) => {
@@ -1920,6 +2066,10 @@ ${commands.join('\n')}`,
         command: s.command,
         description: s.description,
         expected_output: s.expected_output,
+        execution_source: s.execution_source,
+        nso_kind: s.nso_kind,
+        nso_target_label: s.nso_target_label,
+        nso_request: s.nso_request,
       })),
     };
     // Include execution data if available
@@ -1946,6 +2096,15 @@ ${commands.join('\n')}`,
                 duration_ms: s.duration_ms,
                 assertion_results: s.assertion_results,
                 error_message: s.error_message,
+                execution_source: s.execution_source,
+                nso_kind: s.nso_kind,
+                nso_target_label: s.nso_target_label,
+                nso_dry_run_output: s.nso_dry_run_output,
+                nso_rollback_id: s.nso_rollback_id,
+                nso_commit_queue_id: s.nso_commit_queue_id,
+                nso_modifications: s.nso_modifications,
+                approved_by: s.approved_by,
+                approved_at: s.approved_at,
               })),
           };
         }),
@@ -2105,6 +2264,7 @@ ${commands.join('\n')}`,
   const renderPlanTab = () => (
     <MopPlanTab
       plan={mopPlan}
+      nso={{ sourceId: nsoSourceId, deviceMap: selectedNsoMap(nsoDeviceMap, selectedDeviceIds), sessions, onPreview: previewNsoStep }}
       enterprise={{
         isEnterprise,
         approvalStatus,
@@ -2175,13 +2335,14 @@ ${commands.join('\n')}`,
       markDirty={markDirty}
       // Plan variables (per-device overrides)
       variables={{ variables: planVariables, deviceVariables, setDeviceVariable }}
+      nso={nsoTargetProps}
     />
   );
 
   // Render Execute sub-tab
   const renderExecuteTab = () => (
     <MopExecuteTab
-      isEnterprise={isEnterprise}
+      nso={planUsesNso && nsoEnabled ? { options: nsoOptions, setOptions: setNsoOptions, approver: authUser?.username || 'user' } : undefined}
       view={execView}
       exec={{
         execution,
@@ -2214,16 +2375,11 @@ ${commands.join('\n')}`,
         variableMaps,
         variableIssues,
       }}
-      ai={{ aiRiskLevel, aiRiskReason, aiRiskChecking, aiPilot }}
-      executions={{
-        planExecutions,
-        planExecutionsLoading,
-        handleOpenExecution,
-        handleRefreshExecutions: loadPlanExecutions,
-      }}
+      ai={{ aiRiskLevel, aiRiskReason, aiRiskChecking, aiPilot, aiAvailable }}
       actions={{
         startExecutionFlow,
         handleRunPhase,
+        handleRunAll,
         handleExecuteStep,
         handleSkipStep,
         handleRunNextStep,
@@ -2360,6 +2516,10 @@ ${commands.join('\n')}`,
       getDeviceStatusInfo={getDeviceStatusInfo}
       // Step Comparisons sub-component
       StepComparisons={BoundStepComparisons}
+      // Execution picker
+      planExecutions={planExecutions}
+      executionLocked={executionInFlight || !!executingStepId}
+      onSelectExecution={handleOpenExecution}
     />
   );
 

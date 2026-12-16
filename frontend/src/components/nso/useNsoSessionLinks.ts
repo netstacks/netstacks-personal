@@ -1,16 +1,14 @@
+import { useNsoEnabled } from '../../hooks/useNsoEnabled'
 import { useEffect, useState } from 'react'
 import { listNsoSources } from '../../api/nso'
 import { listNsoLinks } from '../../api/nsoLinks'
-import { getCurrentMode } from '../../api/client'
-import { useSettings } from '../../hooks/useSettings'
 import { NSO_LINKS_CHANGED_EVENT, NSO_SOURCES_CHANGED_EVENT } from './nsoEvents'
 
 export interface NsoSessionLink { sourceId: string; sourceName: string; device: string }
 
 /** Every session's NSO links (sessionId → links), kept current. Empty when NSO is off. */
 export function useNsoSessionLinks(): Map<string, NsoSessionLink[]> {
-  const { settings } = useSettings()
-  const enabled = settings['integrations.nsoEnabled'] === true && getCurrentMode() !== 'enterprise'
+  const enabled = useNsoEnabled()
   const [links, setLinks] = useState<Map<string, NsoSessionLink[]>>(new Map())
 
   useEffect(() => {

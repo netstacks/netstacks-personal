@@ -53,7 +53,17 @@ vi.mock('../../api/client', () => {
   }
 })
 
+const enrich = vi.hoisted(() => ({ install: vi.fn() }))
+vi.mock('../../lib/enrichPopup', () => ({
+  installEnrichPopup: (...args: unknown[]) => {
+    enrich.install(...args)
+    return new Proxy({}, { get: () => () => {} })
+  },
+}))
+
 import Terminal, { type TerminalHandle } from '../Terminal'
+import { getClient } from '../../api/client'
+import { setFeaturesForTests } from '../../features/store'
 
 /** Records every WebSocket the terminal opens — the connect API under test. */
 const sockets: string[] = []
@@ -157,5 +167,48 @@ describe('Terminal awaitingConnect (restored tabs)', () => {
     expect(sockets).toHaveLength(1)
     expect(sockets[0]).toContain('/ws/ssh')
     expect(sockets[0]).toContain('session_id=def-1')
+  })
+})
+
+describe('Terminal background lookups follow the feature switches', () => {
+  const requested = () => vi.mocked(getClient().http.get).mock.calls.map(c => String(c[0]))
+  beforeEach(() => {
+    vi.mocked(getClient().http.get).mockClear()
+    enrich.install.mockClear()
+  })
+
+  it('does not request custom actions when the feature is off', async () => {
+    setFeaturesForTests('none')
+    render(<Terminal id="t1" sessionId="s1" />)
+    await settle()
+    expect(requested().filter(u => u.includes('/custom-commands'))).toEqual([])
+  })
+
+  it('requests custom actions when the feature is on', async () => {
+    setFeaturesForTests({ custom_actions: true })
+    render(<Terminal id="t1" sessionId="s1" />)
+    await settle()
+    expect(requested().some(u => u.includes('/custom-commands'))).toBe(true)
+  })
+
+  it('does not install the hover popup when enrichment is off', async () => {
+    setFeaturesForTests('none')
+    render(<Terminal id="t1" sessionId="s1" />)
+    await settle()
+    expect(enrich.install).not.toHaveBeenCalled()
+  })
+
+  it('installs the hover popup when enrichment is on', async () => {
+    setFeaturesForTests({ enrichment: true })
+    render(<Terminal id="t1" sessionId="s1" />)
+    await settle()
+    expect(enrich.install).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not request highlight rules when highlighting is off', async () => {
+    setFeaturesForTests('none')
+    render(<Terminal id="t1" sessionId="s-hl-off" />)
+    await settle()
+    expect(requested().filter(u => u.includes('highlight-rules'))).toEqual([])
   })
 })

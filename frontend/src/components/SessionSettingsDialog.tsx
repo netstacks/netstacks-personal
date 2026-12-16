@@ -1,3 +1,4 @@
+import { localFeatureOn, useFeature } from '../features/store';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { getErrorMessage } from '../api/errors';
 import { useDirtyGuard } from '../hooks/useDirtyGuard';
@@ -31,7 +32,6 @@ import AskAiHelp from './AskAiHelp';
 import DeviceMemoryEditor from './DeviceMemoryEditor';
 import ProfileEditorDialog from './ProfileEditorDialog';
 import Switch from './Switch';
-import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 
 import DialogFooter from './DialogFooter';
 import Tooltip from './Tooltip';
@@ -39,7 +39,6 @@ import ModalFrame from './ModalFrame';
 import SessionNsoTab, { saveSessionNsoLinks, type SessionNsoLinks } from './nso/SessionNsoTab';
 import { listNsoSources } from '../api/nso';
 import { listNsoLinks } from '../api/nsoLinks';
-import { getSettings } from '../hooks/useSettings';
 import { showToast } from './Toast';
 interface SessionSettingsDialogProps {
   isOpen: boolean;
@@ -176,7 +175,7 @@ function SessionSettingsDialog({
   // have to leave the dialog for Settings → Profiles.
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const hasAITools = useCapabilitiesStore((s) => s.hasFeature('local_ai_tools'));
+  const hasAITools = useFeature('ai', 'local_ai_tools');
   // Cisco NSO links (sourceId → device name); saved with the session.
   const [nsoAvailable, setNsoAvailable] = useState(false);
   const [nsoInitial, setNsoInitial] = useState<SessionNsoLinks>({});
@@ -346,7 +345,7 @@ function SessionSettingsDialog({
       setNsoAvailable(false);
       setNsoInitial({});
       setNsoLinks({});
-      if (session && !isEnterprise && getSettings()['integrations.nsoEnabled'] === true) {
+      if (session && localFeatureOn('nso')) {
         Promise.all([listNsoSources(), listNsoLinks({ sessionId: session.id })])
           .then(([sources, existing]) => {
             const initial: SessionNsoLinks = {};

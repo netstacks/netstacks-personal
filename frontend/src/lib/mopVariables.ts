@@ -39,11 +39,6 @@ export function resolveMopVariables(text: string, vars: Record<string, string>):
   );
 }
 
-/** Placeholder names still present after resolving `text` with `vars`. */
-export function unresolvedPlaceholders(text: string | null | undefined, vars: Record<string, string>): string[] {
-  return findPlaceholders(text).filter(name => !Object.prototype.hasOwnProperty.call(vars, name));
-}
-
 /** Resolve the string leaves of a script-args object (arrays/objects recursed, other types untouched). */
 export function resolveScriptArgs(args: Record<string, unknown>, vars: Record<string, string>): Record<string, unknown> {
   const resolveValue = (v: unknown): unknown => {
@@ -77,6 +72,8 @@ export function stepTemplateTexts(step: MopStep): string[] {
     step.expected_output || '',
     ...Object.values(step.quick_action_variables || {}),
     ...scriptArgStrings(step.script_args),
+    step.nso_body || '',
+    ...scriptArgStrings(step.nso_request as unknown as Record<string, unknown> | undefined),
   ].filter(Boolean);
 }
 

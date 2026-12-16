@@ -320,3 +320,15 @@ describe('live summary', () => {
     expect(getMopTabSummary('tab-1')).toBeNull();
   });
 });
+
+describe('NSO steps in the MOP context', () => {
+  it('summarises an NSO plan step by kind and target, and execution steps with their NSO state', () => {
+    const plan = {
+      ...basePlan,
+      steps: [planStep({ step_type: 'change', command: '', execution_source: 'nso', nso_kind: 'service', nso_target_label: 'l3vpn acme',
+        nso_request: { method: 'PUT', path: '/data/l3vpn:vpn/l3vpn=acme' } })],
+    };
+    const { block } = buildMopAiContext(plan);
+    expect(block).toContain('1. NSO service: l3vpn acme (PUT /data/l3vpn:vpn/l3vpn=acme)');
+  });
+});

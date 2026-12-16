@@ -41,14 +41,20 @@ afterEach(() => {
 })
 
 describe('NsoWorkspace', () => {
-  it('shows the NSO version and the three sections', async () => {
+  it('shows the NSO version and its sections', async () => {
     const onTitleChange = vi.fn()
     render(<NsoWorkspace sourceId="src1" onTitleChange={onTitleChange} />)
     expect(await screen.findByText(/NSO 6\.7\.2/)).toBeInTheDocument()
-    for (const name of ['Devices', 'Services', 'Explorer']) {
+    for (const name of ['Devices', 'Services', 'Explorer', 'Transaction']) {
       expect(screen.getByRole('tab', { name: new RegExp(name) })).toBeInTheDocument()
     }
     await waitFor(() => expect(onTitleChange).toHaveBeenCalledWith('NSO: lab'))
+  })
+
+  it('opens the Transaction section with its payload box', async () => {
+    render(<NsoWorkspace sourceId="src1" onTitleChange={() => {}} />)
+    fireEvent.click(await screen.findByRole('tab', { name: /Transaction/ }))
+    expect(await screen.findByRole('textbox', { name: 'Transaction payload' })).toBeInTheDocument()
   })
 
   it('shows a banner when the server test fails', async () => {

@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use base64::Engine as _;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use tauri::{
     menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
@@ -1258,7 +1258,7 @@ fn main() {
         .manage(WindowMaterial(std::sync::atomic::AtomicBool::new(false)))
         .manage(SidecarChild(Mutex::new(None)))
         .manage(MenuItemRegistry(parking_lot::Mutex::new(HashMap::new())))
-        .invoke_handler(tauri::generate_handler![get_sidecar_token, get_sidecar_port, stop_sidecar, relaunch_app, window_material_applied, install_ca_certificate, fetch_controller_cert, open_new_window, open_quicklook, set_menu_enabled_batch, set_menu_accelerators_batch, read_dropped_file])
+        .invoke_handler(tauri::generate_handler![get_sidecar_token, get_sidecar_port, stop_sidecar, relaunch_app, window_material_applied, install_ca_certificate, fetch_controller_cert, open_new_window, open_quicklook, set_menu_enabled_batch, set_menu_accelerators_batch, set_menu_hidden_commands, read_dropped_file])
         .setup(|app| {
             #[cfg(target_os = "windows")]
             if let Some(main_window) = app.get_webview_window("main") {
@@ -1291,7 +1291,9 @@ fn main() {
             // there (it would duplicate the in-window menu).
             #[cfg(target_os = "macos")]
             {
-                let (menu, item_registry) = build_menu(app.handle())?;
+                // Every item at first; the frontend sends the ids to leave out
+                // (features that are off) through `set_menu_hidden_commands`.
+                let (menu, item_registry) = build_menu(app.handle(), &HashSet::new())?;
                 {
                     let state: tauri::State<MenuItemRegistry> = app.state();
                     // parking_lot::Mutex.lock() doesn't return Result —
@@ -1367,8 +1369,14 @@ fn main() {
 /// a registry of every custom MenuItem keyed by its id. The registry
 /// lets the frontend's MenuBridge enable/disable items in response to
 /// ActiveContext changes via the `set_menu_enabled_batch` command.
+///
+/// Items whose id is in `hidden` (features turned off in Settings →
+/// Features) are left out of their submenu; a submenu left with nothing
+/// is left out of the bar. They stay in the returned registry, which is
+/// harmless: enable/accelerator updates for them touch nothing visible.
 fn build_menu(
     handle: &tauri::AppHandle,
+    hidden: &HashSet<String>,
 ) -> Result<(Menu<tauri::Wry>, HashMap<String, MenuItem<tauri::Wry>>), tauri::Error> {
     let mut menu_builder = MenuBuilder::new(handle);
     let mut items: HashMap<String, MenuItem<tauri::Wry>> = HashMap::new();
@@ -1428,31 +1436,33 @@ fn build_menu(
         .accelerator("CmdOrCtrl+W")
         .build(handle)?);
 
-    let mut file_builder = SubmenuBuilder::new(handle, "File")
-        .item(&new_session)
-        .item(&new_terminal)
-        .item(&new_document)
-        .separator()
-        .item(&quick_connect)
-        .separator()
-        .item(&save)
-        .separator()
-        .item(&close_tab);
+    #[allow(unused_mut)]
+    let mut file_rows = vec![
+        MenuRow::Item("new-session", &new_session),
+        MenuRow::Item("new-terminal", &new_terminal),
+        MenuRow::Item("new-document", &new_document),
+        MenuRow::Separator,
+        MenuRow::Item("quick-connect", &quick_connect),
+        MenuRow::Separator,
+        MenuRow::Item("save", &save),
+        MenuRow::Separator,
+        MenuRow::Item("close-tab", &close_tab),
+    ];
 
     // On Windows/Linux, add Settings and Exit to File menu
     #[cfg(not(target_os = "macos"))]
+    let settings = track!("settings", MenuItemBuilder::with_id("settings", "Settings\u{2026}")
+        .accelerator("CmdOrCtrl+,")
+        .build(handle)?);
+    #[cfg(not(target_os = "macos"))]
     {
-        let settings = track!("settings", MenuItemBuilder::with_id("settings", "Settings\u{2026}")
-            .accelerator("CmdOrCtrl+,")
-            .build(handle)?);
-        file_builder = file_builder
-            .separator()
-            .item(&settings)
-            .separator()
-            .item(&PredefinedMenuItem::quit(handle, Some("Exit"))?);
+        file_rows.push(MenuRow::Separator);
+        file_rows.push(MenuRow::Item("settings", &settings));
+        file_rows.push(MenuRow::Separator);
+        file_rows.push(MenuRow::Predefined(PredefinedMenuItem::quit(handle, Some("Exit"))?));
     }
 
-    let file_menu = file_builder.build()?;
+    let file_menu = build_submenu(handle, "File", &file_rows, hidden)?;
 
     // === Edit Menu ===
     let find = track!("find", MenuItemBuilder::with_id("find", "Find\u{2026}")
@@ -1493,20 +1503,20 @@ fn build_menu(
         .accelerator("CmdOrCtrl+-")
         .build(handle)?);
 
-    let view_menu = SubmenuBuilder::new(handle, "View")
-        .item(&command_palette)
-        .separator()
-        .item(&toggle_sidebar)
-        .item(&toggle_ai_panel)
-        .separator()
-        .item(&redraw_terminal)
-        .separator()
-        .item(&zoom_reset)
-        .item(&zoom_in)
-        .item(&zoom_out)
-        .separator()
-        .item(&PredefinedMenuItem::fullscreen(handle, None)?)
-        .build()?;
+    let view_menu = build_submenu(handle, "View", &[
+        MenuRow::Item("command-palette", &command_palette),
+        MenuRow::Separator,
+        MenuRow::Item("toggle-sidebar", &toggle_sidebar),
+        MenuRow::Item("toggle-ai-panel", &toggle_ai_panel),
+        MenuRow::Separator,
+        MenuRow::Item("redraw-terminal", &redraw_terminal),
+        MenuRow::Separator,
+        MenuRow::Item("zoom-reset", &zoom_reset),
+        MenuRow::Item("zoom-in", &zoom_in),
+        MenuRow::Item("zoom-out", &zoom_out),
+        MenuRow::Separator,
+        MenuRow::Predefined(PredefinedMenuItem::fullscreen(handle, None)?),
+    ], hidden)?;
 
     // === Session Menu ===
     let reconnect = track!("reconnect", MenuItemBuilder::with_id("reconnect", "Reconnect")
@@ -1526,16 +1536,16 @@ fn build_menu(
     let open_remote_window = track!("open-remote-window",
         MenuItemBuilder::with_id("open-remote-window", "Open Remote Window\u{2026}").build(handle)?);
 
-    let session_menu = SubmenuBuilder::new(handle, "Session")
-        .item(&reconnect)
-        .item(&toggle_multi_send)
-        .separator()
-        .item(&connect_selected)
-        .separator()
-        .item(&open_remote_window)
-        .separator()
-        .item(&start_troubleshooting)
-        .build()?;
+    let session_menu = build_submenu(handle, "Session", &[
+        MenuRow::Item("reconnect", &reconnect),
+        MenuRow::Item("toggle-multi-send", &toggle_multi_send),
+        MenuRow::Separator,
+        MenuRow::Item("connect-selected", &connect_selected),
+        MenuRow::Separator,
+        MenuRow::Item("open-remote-window", &open_remote_window),
+        MenuRow::Separator,
+        MenuRow::Item("start-troubleshooting", &start_troubleshooting),
+    ], hidden)?;
 
     // === Tools Menu ===
     // Settings tab shortcuts — clicking jumps the user to the relevant
@@ -1563,20 +1573,20 @@ fn build_menu(
             .accelerator("CmdOrCtrl+Shift+J")
             .build(handle)?);
 
-    let tools_menu = SubmenuBuilder::new(handle, "Tools")
-        .item(&open_quick_actions)
-        .item(&open_snippets)
-        .item(&open_mapped_keys)
-        .separator()
-        .item(&open_vault)
-        .item(&open_host_keys)
-        .separator()
-        .item(&open_recordings)
-        .item(&open_session_logs)
-        .item(&open_layouts)
-        .separator()
-        .item(&open_scratchpad)
-        .build()?;
+    let tools_menu = build_submenu(handle, "Tools", &[
+        MenuRow::Item("open-quick-actions", &open_quick_actions),
+        MenuRow::Item("open-snippets", &open_snippets),
+        MenuRow::Item("open-mapped-keys", &open_mapped_keys),
+        MenuRow::Separator,
+        MenuRow::Item("open-vault", &open_vault),
+        MenuRow::Item("open-host-keys", &open_host_keys),
+        MenuRow::Separator,
+        MenuRow::Item("open-recordings", &open_recordings),
+        MenuRow::Item("open-session-logs", &open_session_logs),
+        MenuRow::Item("open-layouts", &open_layouts),
+        MenuRow::Separator,
+        MenuRow::Item("open-scratchpad", &open_scratchpad),
+    ], hidden)?;
 
     // === MOP Menu ===
     // Data-only like Tools: MenuBridge maps each id to a `mop.*` command
@@ -1594,16 +1604,16 @@ fn build_menu(
     let mop_complete = track!("mop-complete",
         MenuItemBuilder::with_id("mop-complete", "Complete Execution").build(handle)?);
 
-    let mop_menu = SubmenuBuilder::new(handle, "MOP")
-        .item(&new_mop)
-        .item(&save_mop)
-        .separator()
-        .item(&mop_start)
-        .item(&mop_run_next)
-        .separator()
-        .item(&mop_abort)
-        .item(&mop_complete)
-        .build()?;
+    let mop_menu = build_submenu(handle, "MOP", &[
+        MenuRow::Item("new-mop", &new_mop),
+        MenuRow::Item("save-mop", &save_mop),
+        MenuRow::Separator,
+        MenuRow::Item("mop-start", &mop_start),
+        MenuRow::Item("mop-run-next", &mop_run_next),
+        MenuRow::Separator,
+        MenuRow::Item("mop-abort", &mop_abort),
+        MenuRow::Item("mop-complete", &mop_complete),
+    ], hidden)?;
 
     // === AI Menu ===
     let open_ai_settings = track!("open-ai-settings",
@@ -1617,13 +1627,13 @@ fn build_menu(
             .accelerator("CmdOrCtrl+J")
             .build(handle)?);
 
-    let ai_menu = SubmenuBuilder::new(handle, "AI")
-        .item(&toggle_ai_chat)
-        .separator()
-        .item(&open_ai_settings)
-        .item(&open_mcp_servers)
-        .item(&open_ai_memory)
-        .build()?;
+    let ai_menu = build_submenu(handle, "AI", &[
+        MenuRow::Item("toggle-ai-chat", &toggle_ai_chat),
+        MenuRow::Separator,
+        MenuRow::Item("open-ai-settings", &open_ai_settings),
+        MenuRow::Item("open-mcp-servers", &open_mcp_servers),
+        MenuRow::Item("open-ai-memory", &open_ai_memory),
+    ], hidden)?;
 
     // === Window Menu ===
     // CmdOrCtrl+Shift+N belongs to File → New Document; a second item on the
@@ -1687,19 +1697,102 @@ fn build_menu(
     // Build the complete menu bar. Order follows macOS HIG: app menu,
     // File, Edit, View, then domain-specific menus (Session, Tools, MOP, AI)
     // before Window/Help.
+    // A submenu whose every item is hidden is `None` and is skipped.
+    let edit_menu = Some(edit_menu);
+    for submenu in [&file_menu, &edit_menu, &view_menu, &session_menu, &tools_menu, &mop_menu, &ai_menu]
+        .into_iter()
+        .flatten()
+    {
+        menu_builder = menu_builder.item(submenu);
+    }
     let menu = menu_builder
-        .item(&file_menu)
-        .item(&edit_menu)
-        .item(&view_menu)
-        .item(&session_menu)
-        .item(&tools_menu)
-        .item(&mop_menu)
-        .item(&ai_menu)
         .item(&window_menu)
         .item(&help_menu)
         .build()?;
 
     Ok((menu, items))
+}
+
+/// One row of a submenu while it is being assembled.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+enum MenuRow<'a> {
+    /// A tracked item, left out while its id is hidden.
+    Item(&'a str, &'a MenuItem<tauri::Wry>),
+    /// An OS-handled item: always shown.
+    Predefined(PredefinedMenuItem<tauri::Wry>),
+    Separator,
+}
+
+/// Assemble a submenu from `rows`, leaving out hidden items. Separators
+/// never lead, trail or double up. `None` when no item is left.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn build_submenu(
+    handle: &tauri::AppHandle,
+    title: &str,
+    rows: &[MenuRow<'_>],
+    hidden: &HashSet<String>,
+) -> Result<Option<tauri::menu::Submenu<tauri::Wry>>, tauri::Error> {
+    let mut builder = SubmenuBuilder::new(handle, title);
+    let mut any = false;
+    let mut separator_due = false;
+    for row in rows {
+        match row {
+            MenuRow::Separator => separator_due = any,
+            MenuRow::Item(id, item) => {
+                if hidden.contains(*id) {
+                    continue;
+                }
+                if separator_due {
+                    builder = builder.separator();
+                    separator_due = false;
+                }
+                builder = builder.item(*item);
+                any = true;
+            }
+            MenuRow::Predefined(item) => {
+                if separator_due {
+                    builder = builder.separator();
+                    separator_due = false;
+                }
+                builder = builder.item(item);
+                any = true;
+            }
+        }
+    }
+    if !any {
+        return Ok(None);
+    }
+    Ok(Some(builder.build()?))
+}
+
+/// Frontend → backend: leave these menu items out of the native menu
+/// (their feature is off in Settings → Features). Rebuilds the menu, so
+/// the frontend pushes enabled states and custom accelerators again
+/// afterwards. macOS only: other platforms draw the menu in the window.
+#[tauri::command]
+fn set_menu_hidden_commands(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, MenuItemRegistry>,
+    ids: Vec<String>,
+) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let hidden: HashSet<String> = ids.into_iter().collect();
+        let (menu, item_registry) = build_menu(&app, &hidden).map_err(|e| e.to_string())?;
+        {
+            // Released before set_menu, which dispatches to the main thread
+            // (see set_menu_enabled_batch for why the lock must not be held).
+            let mut guard = state.0.lock();
+            *guard = item_registry;
+        }
+        app.set_menu(menu).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, state, ids);
+        Err("this platform has no native menu".to_string())
+    }
 }
 
 /// Frontend → backend: set the enabled state on a batch of menu items

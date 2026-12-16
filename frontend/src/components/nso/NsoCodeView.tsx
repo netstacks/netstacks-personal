@@ -16,6 +16,10 @@ interface Props {
   decorations?: NsoCodeDecoration[]
   /** Told which lines are selected (null when nothing is). */
   onSelectLines?: (range: { from: number; to: number } | null) => void
+  /** Told the selected text and where it is on screen when the mouse is released (null on press). */
+  onSelectText?: (sel: { text: string; left: number; width: number; top: number; bottom: number } | null) => void
+  /** Accessible name for the editor. */
+  ariaLabel?: string
 }
 
 export interface NsoCodeDecoration {
@@ -39,12 +43,14 @@ type Monaco = Parameters<OnMount>[1]
  * setup as Docs and config backups — highlighting, folding, Cmd/Ctrl+F —
  * and it fills whatever box it is given.
  */
-export default function NsoCodeView({ value, language, path, wrap = false, lines, decorations, onSelectLines }: Props) {
+export default function NsoCodeView({ value, language, path, wrap = false, lines, decorations, onSelectLines, onSelectText, ariaLabel }: Props) {
   const font = useEditorFontSettings()
   const editorRef = useRef<{ ed: Ed; monaco: Monaco } | null>(null)
   const collection = useRef<ReturnType<Ed['createDecorationsCollection']> | null>(null)
   const selectCb = useRef(onSelectLines)
   selectCb.current = onSelectLines
+  const textCb = useRef(onSelectText)
+  textCb.current = onSelectText
 
   const apply = () => {
     const e = editorRef.current
@@ -70,6 +76,17 @@ export default function NsoCodeView({ value, language, path, wrap = false, lines
       const s = ev.selection
       selectCb.current?.(s.isEmpty() ? null : { from: s.startLineNumber, to: s.endLineNumber })
     })
+    ed.onMouseDown(() => textCb.current?.(null))
+    ed.onMouseUp(() => {
+      const sel = ed.getSelection()
+      const model = ed.getModel()
+      if (!textCb.current || !sel || sel.isEmpty() || !model) return
+      const pos = ed.getScrolledVisiblePosition(sel.getEndPosition())
+      const box = ed.getDomNode()?.getBoundingClientRect()
+      if (!pos || !box) return
+      const top = box.top + pos.top
+      textCb.current({ text: model.getValueInRange(sel), left: box.left + pos.left, width: 0, top, bottom: top + pos.height })
+    })
     apply()
   }
   return (
@@ -86,6 +103,7 @@ export default function NsoCodeView({ value, language, path, wrap = false, lines
         onMount={onMount}
         options={{
           readOnly: true,
+          ariaLabel,
           domReadOnly: true,
           minimap: { enabled: value.length > 20_000 },
           lineNumbers: 'on',

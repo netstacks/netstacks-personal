@@ -8,11 +8,12 @@ import { useNsoStatusStore } from '../../../stores/nsoStatusStore'
 import NsoDevicesSection from './NsoDevicesSection'
 import NsoServicesView from '../NsoServicesView'
 import NsoExplorerSection from './NsoExplorerSection'
+import NsoTransactionSection from './NsoTransactionSection'
 import { clearNsoViewCache } from '../nsoViewCache'
 import '../nso.css'
 import './NsoWorkspace.css'
 
-export type NsoSection = 'devices' | 'services' | 'explorer'
+export type NsoSection = 'devices' | 'services' | 'explorer' | 'transaction'
 
 export interface NsoFocus {
   section: NsoSection
@@ -49,11 +50,15 @@ const SECTIONS: { id: NsoSection; label: string; icon: React.ReactNode }[] = [
     id: 'explorer', label: 'Explorer',
     icon: <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 2v12M3 4h4M3 8h4M7 8h0M3 12h4" /><rect x="8" y="2.5" width="5" height="3" rx=".5" /><rect x="8" y="6.5" width="5" height="3" rx=".5" /><rect x="8" y="10.5" width="5" height="3" rx=".5" /></svg>,
   },
+  {
+    id: 'transaction', label: 'Transaction',
+    icon: <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M4 2h6l3 3v9H4z" /><path d="M10 2v3h3M6.5 8.5l-1.5 1.5 1.5 1.5M9.5 8.5l1.5 1.5-1.5 1.5" /></svg>,
+  },
 ]
 
 /**
- * The Cisco NSO tab: one per NSO server. Devices, Services and the model
- * Explorer; everything shown is read from the NSO server's own models.
+ * The Cisco NSO tab: one per NSO server. Devices, Services, the model
+ * Explorer and Transaction (paste JSON/XML); everything shown is read from the NSO server's own models.
  */
 export default function NsoWorkspace({ sourceId, focus, onTitleChange, onSourceChange }: Props) {
   const [section, setSection] = useState<NsoSection>(focus?.section ?? 'devices')
@@ -66,7 +71,7 @@ export default function NsoWorkspace({ sourceId, focus, onTitleChange, onSourceC
   const [sources, setSources] = useState<{ id: string; name: string }[]>([])
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [access, setAccess] = useState<NsoAccess | null>(null)
-  const tabRefs = useRef<Record<NsoSection, HTMLDivElement | null>>({ devices: null, services: null, explorer: null })
+  const tabRefs = useRef<Record<NsoSection, HTMLDivElement | null>>({ devices: null, services: null, explorer: null, transaction: null })
 
   useEffect(() => {
     let cancelled = false
@@ -218,6 +223,11 @@ export default function NsoWorkspace({ sourceId, focus, onTitleChange, onSourceC
         {visited.has('explorer') && (
           <div className="nso-workspace-pane" hidden={section !== 'explorer'}>
             <NsoExplorerSection sourceId={sourceId} refreshSeq={refreshSeq} sourceName={name || undefined} />
+          </div>
+        )}
+        {visited.has('transaction') && (
+          <div className="nso-workspace-pane" hidden={section !== 'transaction'}>
+            <NsoTransactionSection sourceId={sourceId} sourceName={name || undefined} />
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { commandVisible } from './commandFeatures'
 import { getErrorMessage } from '../api/errors'
 /**
  * CommandRegistry — central, observable store of every registered
@@ -133,6 +134,11 @@ export const useCommandStore = create<CommandStore>()(
   })),
 )
 
+/** The registered commands whose feature is on (core commands always). */
+export function visibleCommands(): Command[] {
+  return Array.from(useCommandStore.getState().commands.values()).filter(c => commandVisible(c.id, c.feature))
+}
+
 /**
  * Run a command by id. Resolves the registry entry, checks its `when`
  * gate against the supplied context, and invokes `run`. Errors thrown
@@ -151,6 +157,10 @@ export async function dispatchCommand(
   const cmd = useCommandStore.getState().get(id)
   if (!cmd) {
     debug(`dispatch('${id}'): unknown command. Was it registered?`)
+    return
+  }
+  if (!commandVisible(cmd.id, cmd.feature)) {
+    debug(`dispatch('${id}'): its feature is off; ignoring.`)
     return
   }
   if (cmd.when && !cmd.when(ctx)) {

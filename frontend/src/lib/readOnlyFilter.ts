@@ -16,7 +16,8 @@ export interface ReadOnlyVerdict {
 }
 
 const DEVICE_BLOCKED: ReadonlyArray<readonly [RegExp, string]> = [
-  [/[;&|`]|\$\(|>\s*[^=]|<\s*\(|\\\n|&&|\|\|/, 'Shell metacharacters and command chaining are not allowed'],
+  // A pipe is checked separately (checkPipes): on a device CLI it is an output filter.
+  [/[;&`]|\$\(|>\s*[^=]|<\s*\(|\\\n/, 'Shell metacharacters and command chaining are not allowed'],
   [/[\r\n]/, 'Multi-line commands are not allowed'],
   [/^\s*(start\s+shell|bash|run\s+(?:start\s+)?shell|run\s+bash|enable\s+shell|shell|cli|cgi|kshell)\b/m, 'Shell escapes drop into a vendor shell with full command access'],
   [/^\s*do\s+(reload|reset|delete|erase|clear|copy|format|write|debug|enable)\b/m, '`do` invokes privileged commands from config mode'],
@@ -48,12 +49,44 @@ const DEVICE_ALLOWED_FIRST_TOKENS: ReadonlySet<string> = new Set([
   'show', 'display', 'get', 'list', 'ping', 'traceroute', 'trace',
 ])
 
+/**
+ * Output filters a device CLI accepts after `|` that only shape what is
+ * printed. Anything else after a pipe is refused: save, redirect, tee and
+ * append write files, and some platforms pipe into a shell.
+ */
+const PIPE_FILTERS: ReadonlySet<string> = new Set([
+  'no-more', 'match', 'except', 'find', 'count', 'last', 'trim', 'display', 'compare', 'resolve',
+  'include', 'inc', 'i', 'exclude', 'exc', 'e', 'begin', 'beg', 'b', 'section', 'sec',
+  'grep', 'egrep', 'json',
+])
+
+/** Why a (lowercased) command's pipes are refused, or null. A `|` inside double quotes is part of a match pattern. */
+function checkPipes(command: string): string | null {
+  const segments = ['']
+  let quoted = false
+  for (const ch of command) {
+    if (ch === '"') quoted = !quoted
+    else if (ch === '|' && !quoted) { segments.push(''); continue }
+    segments[segments.length - 1] += ch
+  }
+  if (segments.length === 1) return null
+  if (quoted) return 'Unbalanced quotes in a piped command are not allowed'
+  for (const segment of segments.slice(1)) {
+    if (!PIPE_FILTERS.has(segment.trim().split(/\s+/)[0] ?? '')) {
+      return 'A pipe is allowed only to a read-only output filter (match, except, include, count, no-more, display, …)'
+    }
+  }
+  return null
+}
+
 /** Whether a command may run on a network device while AI Config Mode is off. */
 export function checkDeviceCommand(command: string): ReadOnlyVerdict {
   const normalized = command.trim().toLowerCase()
   for (const [pattern, reason] of DEVICE_BLOCKED) {
     if (pattern.test(normalized)) return { allowed: false, reason, command }
   }
+  const pipeReason = checkPipes(normalized)
+  if (pipeReason) return { allowed: false, reason: pipeReason, command }
   const firstToken = normalized.split(/\s+/)[0] ?? ''
   if (DEVICE_ALLOWED_FIRST_TOKENS.has(firstToken)) return { allowed: true, command }
   return {

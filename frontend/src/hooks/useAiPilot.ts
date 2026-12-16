@@ -560,6 +560,12 @@ ${deviceResults.map(d => `${d.name}: ${d.passed}/${d.total} passed, ${d.failed} 
           break;
         }
 
+        if (summary.awaitingApproval) {
+          // NSO commits are always a person's call — the pilot never approves them.
+          addCommentary(createCommentary(phase, '', `NSO dry-run waiting for approval in ${phase.replace(/_/g, ' ')}. Review it and Approve & commit (or Reject) to continue.`, 'warning'));
+          break;
+        }
+
         const next: PhaseStepType | null = NEXT_PHASE[phase];
         if (summary.deviceIds.length === 0) {
           // Nothing to run in this phase — move on without a gate

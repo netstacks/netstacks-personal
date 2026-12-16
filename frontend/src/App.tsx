@@ -1,3 +1,7 @@
+import { localFeatureOn, useFeatures, useFeatureStore, useLocalFeature } from './features/store'
+import { tabFeature, tabsToClose, viewAvailable, type TabType } from './features/tabFeatures'
+import { featureName, type FeatureId } from './features/registry'
+import { guardShortcut } from './commands/commandFeatures'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { copyToClipboard, readClipboardText } from './lib/clipboard'
 import { useClipStore } from './stores/clipStore'
@@ -7,7 +11,8 @@ import type { Clip } from './types/clip'
 import { createPortal } from 'react-dom'
 import './App.css'
 import './components/ContextMenu.css'
-import { getClient, getCurrentMode } from './api/client'
+import { getClient } from './api/client'
+import { isRemoteAgentWindow } from './lib/remoteWindow'
 import CommandPalette, { type Command } from './components/CommandPalette'
 import Terminal, { type ConnectionStatus, type TerminalHandle } from './components/Terminal'
 import type { CliFlavor } from './types/enrichment'
@@ -195,7 +200,6 @@ import ModalFrame from './components/ModalFrame'
 const isTauri = '__TAURI_INTERNALS__' in window
 
 // Tab type discriminator
-type TabType = 'terminal' | 'document' | 'topology' | 'device-detail' | 'link-detail' | 'mop' | 'nso' | 'sftp-editor' | 'script' | 'api-response' | 'api-request' | 'settings' | 'incident-detail' | 'alert-detail' | 'backup-history' | 'workspace' | 'scratchpad' | 'agent-run' | 'ai-chat'
 
 // Status for document tabs
 type DocumentStatus = 'saved' | 'modified' | 'new'
@@ -664,12 +668,17 @@ function AppContent() {
   const hasFeature = useCapabilitiesStore((s) => s.hasFeature)
   const hasPermission = useCapabilitiesStore((s) => s.hasPermission)
   const isStandalone = useCapabilitiesStore((s) => s.isStandalone)
-  const canTopology = hasFeature('local_topology')
-  const canDocs = hasFeature('local_docs')
-  const canAgents = hasFeature('local_ai_tools')
+  const featureIsOn = useFeatures()
+  const canTopology = featureIsOn('topology', 'local_topology')
+  const canDocs = featureIsOn('docs', 'local_docs')
+  const canAgents = featureIsOn('ai', 'local_ai_tools')
+  const featureValues = useFeatureStore(s => s.values)
+  // The switches are the local agent's; enterprise has nothing to wait for.
+  const featuresLoaded = isEnterprise || featureValues !== null
   const getPluginPanels = useCapabilitiesStore((s) => s.getPluginPanels)
   // MOPs is a core feature (not a plugin) — show Changes tab when feature is enabled
-  const canChanges = canDocs && hasFeature('mops')
+  // MOPs no longer needs Documents locally; enterprise keeps its existing rule.
+  const canChanges = featureIsOn('mops', 'mops') && (!isEnterprise || canDocs)
 
   // RBAC permission gating (enterprise only — standalone always shows all tabs)
   const showSessionsTab = isStandalone() || hasPermission('sessions.connect')
@@ -697,7 +706,7 @@ function AppContent() {
   const pluginPanels = allPluginPanels.filter(pp =>
     pp.pluginName !== 'incidents' && pp.pluginName !== 'alerts' && pp.pluginName !== 'profiling-agents'
   )
-  const canSftp = hasFeature('local_sftp') || hasFeature('central_sftp')
+  const canSftp = featureIsOn('sftp', 'local_sftp') || hasFeature('central_sftp')
 
   // SFTP store subscriptions
   const sftpConnectionCount = useSftpStore(s => s.connections.length)
@@ -806,14 +815,16 @@ function AppContent() {
 
   // Initialize tunnel polling and auto-start saved tunnels (standalone mode only)
   // In enterprise mode, tunnels are managed by the controller admin — don't auto-start
+  const tunnelsOn = useLocalFeature('tunnels')
   useEffect(() => {
-    if (isEnterprise) return
+    // Nothing polls or auto-starts while the Tunnels feature is off.
+    if (isEnterprise || !tunnelsOn) return
     startTunnelPolling()
     autoStartAll()
     return () => {
       stopTunnelPolling()
     }
-  }, [isEnterprise])
+  }, [isEnterprise, tunnelsOn])
 
   // Auto-switch to SFTP sidebar when first connection opens
   const prevSftpCountRef = useRef(0)
@@ -1096,14 +1107,16 @@ function AppContent() {
     // Restore once the app can resolve what the snapshot references. (In
     // enterprise the app mounts only once a user is signed in, so the
     // snapshot read is that user's.)
-    if (!capabilitiesLoaded || tabRestoreStartedRef.current) return
+    // …and, locally, once the feature switches are known: a saved tab of a
+    // feature that is off is not restored.
+    if (!capabilitiesLoaded || !featuresLoaded || tabRestoreStartedRef.current) return
     tabRestoreStartedRef.current = true
     const snapshot = readTabSnapshot()
     if (!snapshot) {
       tabsRestoredRef.current = true
       return
     }
-    resolveTabSnapshot(snapshot, { isEnterprise, canDocs, canTopology })
+    resolveTabSnapshot(snapshot, { isEnterprise, canDocs, canTopology, canScripts: featureIsOn('scripts'), canAi: canAgents })
       .then((resolved) => {
         const restored = resolved.tabs.map(restoredTab)
         if (isTauri) {
@@ -1129,7 +1142,7 @@ function AppContent() {
         tabsRestoredRef.current = true
         schedulePersistTabs()
       })
-  }, [capabilitiesLoaded, isEnterprise, canDocs, canTopology, reopenPopout, reopenBrowserPopout, schedulePersistTabs])
+  }, [capabilitiesLoaded, featuresLoaded, isEnterprise, canDocs, canTopology, canAgents, featureIsOn, reopenPopout, reopenBrowserPopout, schedulePersistTabs])
 
   // Tab context menu state
   const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number; y: number } | null>(null)
@@ -1369,9 +1382,8 @@ function AppContent() {
   const openApiClient = useCallback(() => {
     // M1: these deep links (AI tool, command palette, status-bar "Manage…")
     // would otherwise navigate to a panel that is gated off in enterprise,
-    // leaving an empty sidebar. The API section itself is gated on the
-    // `local_integrations` capability, which enterprise does not emit, so
-    // there is nothing to show there either way.
+    // leaving an empty sidebar. The API section is not shown in enterprise
+    // mode, so there is nothing to show there either way.
     if (isEnterprise) return
     setActiveView('workspaces')
     setSidebarOpen(true)
@@ -2334,7 +2346,7 @@ ${netboxSourcesList.length > 0 ? `\n### NetBox Sources:\n${netboxSourcesList.map
 
   // Status bar: NSO servers and their state. One test per server at startup
   // (and when NSO is turned on); no polling.
-  const nsoOn = appSettings['integrations.nsoEnabled'] === true && !isEnterprise
+  const nsoOn = useLocalFeature('nso')
   useEffect(() => {
     if (!nsoOn) return
     const store = useNsoStatusStore.getState()
@@ -2360,7 +2372,7 @@ ${netboxSourcesList.length > 0 ? `\n### NetBox Sources:\n${netboxSourcesList.map
   // openNso() from anywhere lands in the NSO tab.
   useEffect(() => {
     const onOpen = (e: Event) => {
-      if (getSettings()['integrations.nsoEnabled'] !== true || getCurrentMode() === 'enterprise') return
+      if (!localFeatureOn('nso')) return
       const req = (e as CustomEvent<NsoOpenRequest>).detail ?? {}
       const wantsFocus = req.view || req.device || req.deviceName || req.servicePath
       void handleOpenNsoTab(req.sourceId, wantsFocus ? {
@@ -3396,6 +3408,54 @@ def main(command: str = "show version"):
 
   // Backwards compatibility alias
   const closeTerminal = closeTab
+
+  // A feature that is off has no open tabs: when a switch goes off (here, or
+  // in another window) its tabs close and a sidebar view it owned falls back
+  // to Sessions. The Features page asks about unsaved changes first.
+  useEffect(() => {
+    const closing = tabsToClose(tabs)
+    if (closing.length > 0) {
+      const ids = new Set(closing.map(t => t.id))
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the feature switches (an external store)
+      setTabs(prev => prev.filter(t => !ids.has(t.id)))
+      setSplitTabs(prev => prev.filter(id => !ids.has(id)))
+      setActiveTabId(prev => (prev && ids.has(prev) ? (tabs.filter(t => !ids.has(t.id)).at(-1)?.id ?? null) : prev))
+    }
+  }, [featureValues, tabs])
+  useEffect(() => {
+    if (!isEnterprise && featureValues !== null && !viewAvailable(activeView, id => featureValues[id] === true)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the feature switches (an external store)
+      setActiveView('sessions')
+    }
+  }, [featureValues, activeView, isEnterprise])
+  // AI off: nothing AI stays open or active (the panel, the generator, AI Highlights).
+  useEffect(() => {
+    if (!featuresLoaded || canAgents) return
+    setAiChatOpen(false)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the feature switches (an external store)
+    setAiScriptGeneratorOpen(false)
+    setAiOverlordActive(false)
+  }, [featuresLoaded, canAgents])
+  const featureTabs = useMemo(() => ({
+    unsavedTabsFor: (id: FeatureId) => tabs.filter(t => tabFeature(t.type) === id && isTabDirty(t)).map(t => t.title || featureName(id)),
+    onFeatureOff: () => { /* the effect above closes the tabs when the switch changes */ },
+    // Recordings and session logs running in this window: named in the
+    // confirmation, then finished and kept before Recording goes off.
+    activeWorkFor: (id: FeatureId) => id !== 'recording' ? [] : tabs.flatMap(t => {
+      const handle = terminalRefs.current.get(t.id)
+      return [
+        ...(handle?.isRecording() ? [`Recording of ${t.title}`] : []),
+        ...(handle?.isLogging() ? [`Session log of ${t.title}`] : []),
+      ]
+    }),
+    stopWorkFor: async (id: FeatureId) => {
+      if (id !== 'recording') return
+      await Promise.all(Array.from(terminalRefs.current.values()).flatMap(handle => [
+        ...(handle.isRecording() ? [handle.stopRecording().catch(() => null)] : []),
+        ...(handle.isLogging() ? [handle.stopLogging().catch(() => undefined)] : []),
+      ]))
+    },
+  }), [tabs, isTabDirty])
 
   // Documents deleted from the Docs sidebar: close their (now stale) tabs.
   const handleDocumentsDeleted = useCallback((ids: string[]) => {
@@ -6227,14 +6287,17 @@ def main(command: str = "show version"):
 
   // Register keyboard shortcut handlers
   useEffect(() => {
-    keyboard.registerAction('newTerminal', createTerminal)
-    keyboard.registerAction('closeTab', () => {
+    // A shortcut of a feature that is off does nothing.
+    const registerShortcut: typeof keyboard.registerAction = (action, handler) =>
+      keyboard.registerAction(action, guardShortcut(action, handler))
+    registerShortcut('newTerminal', createTerminal)
+    registerShortcut('closeTab', () => {
       if (activeTabId) closeTerminal(activeTabId)
     })
-    keyboard.registerAction('commandPalette', () => setCommandPaletteOpen(true))
-    keyboard.registerAction('toggleSidebar', () => setSidebarOpen(prev => !prev))
-    keyboard.registerAction('settings', () => openSettingsTab())
-    keyboard.registerAction('aiChat', () => {
+    registerShortcut('commandPalette', () => setCommandPaletteOpen(true))
+    registerShortcut('toggleSidebar', () => setSidebarOpen(prev => !prev))
+    registerShortcut('settings', () => openSettingsTab())
+    registerShortcut('aiChat', () => {
       // If there's an active terminal tab, pass its name as context
       if (activeTabId) {
         const activeTab = tabs.find(t => t.id === activeTabId)
@@ -6247,67 +6310,67 @@ def main(command: str = "show version"):
       setAiChatOpen(true)
       setAiExpandTrigger(t => t + 1) // Expand if collapsed
     })
-    keyboard.registerAction('aiGenerateScript', () => setAiScriptGeneratorOpen(true))
-    keyboard.registerAction('quickConnect', () => setQuickConnectOpen(true))
-    keyboard.registerAction('connectSelectedSessions', () => {
+    registerShortcut('aiGenerateScript', () => setAiScriptGeneratorOpen(true))
+    registerShortcut('quickConnect', () => setQuickConnectOpen(true))
+    registerShortcut('connectSelectedSessions', () => {
       if (selectedSessionIds.length > 0) {
         handleBulkConnect(selectedSessionIds)
       }
     })
     // Save document shortcut
-    keyboard.registerAction('saveDocument', handleSaveActiveDocument)
+    registerShortcut('saveDocument', handleSaveActiveDocument)
     // Troubleshooting session shortcut (Phase 26)
-    keyboard.registerAction('startTroubleshooting', () => {
+    registerShortcut('startTroubleshooting', () => {
       if (isTroubleshootingActive) return
       setTroubleshootingDialogOpen(true)
     })
     // Tab navigation
-    keyboard.registerAction('nextTab', () => {
+    registerShortcut('nextTab', () => {
       if (tabs.length < 2) return
       const currentIndex = tabs.findIndex(t => t.id === activeTabId)
       const nextIndex = (currentIndex + 1) % tabs.length
       setActiveTabId(tabs[nextIndex].id)
     })
-    keyboard.registerAction('previousTab', () => {
+    registerShortcut('previousTab', () => {
       if (tabs.length < 2) return
       const currentIndex = tabs.findIndex(t => t.id === activeTabId)
       const prevIndex = (currentIndex - 1 + tabs.length) % tabs.length
       setActiveTabId(tabs[prevIndex].id)
     })
     // Terminal-specific shortcuts
-    keyboard.registerAction('toggleMultiSend', () => {
+    registerShortcut('toggleMultiSend', () => {
       if (activeTabId) toggleMultiSend(activeTabId)
     })
-    keyboard.registerAction('reconnect', reconnectActiveTerminal)
-    keyboard.registerAction('findInTerminal', openTerminalFind)
-    keyboard.registerAction('aiOverlay', handleOpenAIChatTab)
-    keyboard.registerAction('groupSelectedTabs', handleGroupSelectedTabs)
+    registerShortcut('reconnect', reconnectActiveTerminal)
+    registerShortcut('findInTerminal', openTerminalFind)
+    registerShortcut('aiOverlay', handleOpenAIChatTab)
+    registerShortcut('groupSelectedTabs', handleGroupSelectedTabs)
     // Saved groups live in the local agent; the Controller has no /groups.
-    if (!isEnterprise) keyboard.registerAction('saveTabsAsGroup', () => { void handleSaveCurrentAsGroup() })
+    if (!isEnterprise) registerShortcut('saveTabsAsGroup', () => { void handleSaveCurrentAsGroup() })
     // Quick Look shortcuts
-    keyboard.registerAction('quickLookNotes', () => showDocsCategory('notes'))
-    keyboard.registerAction('quickLookTemplates', () => showDocsCategory('templates'))
-    keyboard.registerAction('quickLookOutputs', () => showDocsCategory('outputs'))
-    keyboard.registerAction('scratchpadOpen', () => handleOpenScratchpad())
-    keyboard.registerAction('clipboardHistory', () => setClipHistoryOpen(true))
+    registerShortcut('quickLookNotes', () => showDocsCategory('notes'))
+    registerShortcut('quickLookTemplates', () => showDocsCategory('templates'))
+    registerShortcut('quickLookOutputs', () => showDocsCategory('outputs'))
+    registerShortcut('scratchpadOpen', () => handleOpenScratchpad())
+    registerShortcut('clipboardHistory', () => setClipHistoryOpen(true))
     // Menu-backed actions: on macOS the native accelerator fires these; on
     // Windows/Linux (HTML menu bar) this is the only key path they have.
-    keyboard.registerAction('newSession', () => { void dispatchCommand('file.new-session', getActiveContext()) })
-    keyboard.registerAction('newDocument', () => { void dispatchCommand('file.new-document', getActiveContext()) })
-    keyboard.registerAction('zoomIn', () => { void dispatchCommand('view.zoom-in', getActiveContext()) })
-    keyboard.registerAction('zoomOut', () => { void dispatchCommand('view.zoom-out', getActiveContext()) })
-    keyboard.registerAction('zoomReset', () => { void dispatchCommand('view.zoom-reset', getActiveContext()) })
-    keyboard.registerAction('toggleAiChatPanel', () => { void dispatchCommand('ai.toggle-chat', getActiveContext()) })
-    keyboard.registerAction('closeAllTabs', () => { void dispatchCommand('window.close-all-tabs', getActiveContext()) })
-    keyboard.registerAction('reopenClosedTab', () => { void dispatchCommand('window.reopen-closed-tab', getActiveContext()) })
+    registerShortcut('newSession', () => { void dispatchCommand('file.new-session', getActiveContext()) })
+    registerShortcut('newDocument', () => { void dispatchCommand('file.new-document', getActiveContext()) })
+    registerShortcut('zoomIn', () => { void dispatchCommand('view.zoom-in', getActiveContext()) })
+    registerShortcut('zoomOut', () => { void dispatchCommand('view.zoom-out', getActiveContext()) })
+    registerShortcut('zoomReset', () => { void dispatchCommand('view.zoom-reset', getActiveContext()) })
+    registerShortcut('toggleAiChatPanel', () => { void dispatchCommand('ai.toggle-chat', getActiveContext()) })
+    registerShortcut('closeAllTabs', () => { void dispatchCommand('window.close-all-tabs', getActiveContext()) })
+    registerShortcut('reopenClosedTab', () => { void dispatchCommand('window.reopen-closed-tab', getActiveContext()) })
     // Terminal: Save Output to Docs for the active terminal tab
-    keyboard.registerAction('saveTerminalOutput', () => {
+    registerShortcut('saveTerminalOutput', () => {
       const handle = activeTabId ? terminalRefs.current.get(activeTabId) : undefined
       if (!handle) return false
       handle.openSaveToDocs()
     })
     // Scripts: Run the active script tab; any other tab passes the chord through
-    keyboard.registerAction('runScript', () => {
+    registerShortcut('runScript', () => {
       const activeTab = tabs.find(t => t.id === activeTabId)
       if (!activeTab || !isScriptTab(activeTab)) return false
       window.dispatchEvent(new CustomEvent('netstacks:run-script', { detail: { tabId: activeTab.id } }))
@@ -6600,7 +6663,7 @@ def main(command: str = "show version"):
   })
   useCommand({
     id: 'tools.nso', label: 'Cisco NSO…', category: 'tools',
-    when: () => getSettings()['integrations.nsoEnabled'] === true && !isEnterprise,
+    when: () => localFeatureOn('nso'),
     run: () => openNso(),
   })
   useCommand({
@@ -7059,7 +7122,7 @@ def main(command: str = "show version"):
           onDeviceDoubleClick={handleTopologyDeviceDoubleClick}
           onDeviceContextMenu={handleDeviceContextMenu}
           onDiscussTopologyWithAI={handleDiscussTopologyWithAI}
-          onAskAIAboutElement={handleAskAIAboutElement}
+          onAskAIAboutElement={canAgents ? handleAskAIAboutElement : undefined}
           onAIDiscover={handleAIDiscover}
           onSaveTopology={(savedTopology) => handleSaveTopology(tab.id, savedTopology)}
           onOpenDeviceDetailTab={handleOpenDeviceDetailTab}
@@ -7316,7 +7379,7 @@ def main(command: str = "show version"):
     } else if (isSettingsTab(tab)) {
       return (
         <div className="settings-tab-content">
-          <SettingsPanel initialTab={settingsInitialTab} initialTabRequest={settingsTabRequest} />
+          <SettingsPanel initialTab={settingsInitialTab} initialTabRequest={settingsTabRequest} featureTabs={featureTabs} />
         </div>
       )
     } else if (tab.type === 'api-request' && tab.apiRequestInit) {
@@ -7448,7 +7511,7 @@ def main(command: str = "show version"):
 
   // Sidebar views, gated once and rendered either as the activity bar
   // (Windows/Linux) or as the macOS source list (SidebarSections).
-  const nsoPanelEnabled = appSettings['integrations.nsoEnabled'] === true && !isEnterprise
+  const nsoPanelEnabled = nsoOn
   const navItems: SidebarNavItem<ViewType>[] = [
     ...(showSessionsTab ? [{ id: 'sessions' as ViewType, label: 'Sessions', icon: Icons.sessions, testId: 'nav-sessions' }] : []),
     ...(canTopology ? [{ id: 'topology' as ViewType, label: 'Network Topology', icon: Icons.topology, testId: 'nav-topology' }] : []),
@@ -7487,7 +7550,7 @@ def main(command: str = "show version"):
        canTopology, canDocs, canChanges, canAgents,
        sftpConnectionCount); the matching Settings tab IS gated the same
        way at SettingsPanel.tsx:534. */
-    ...(!isEnterprise ? [{
+    ...(!isEnterprise && viewAvailable('workspaces', featureIsOn) ? [{
       id: 'workspaces' as ViewType,
       label: 'Workspaces',
       icon: (
@@ -7711,7 +7774,7 @@ def main(command: str = "show version"):
                 headerTarget={sidebarHeaderExtrasRef.current}
               />
             )}
-            {activeView === 'topology' && (
+            {activeView === 'topology' && canTopology && (
               <TopologyPanel
                 selectedDeviceId={selectedDeviceId}
                 onDeviceSelect={handleTopologyDeviceSelect}
@@ -7722,7 +7785,7 @@ def main(command: str = "show version"):
                 connectedSessionIds={connectedSessionIds}
               />
             )}
-            {activeView === 'docs' && (
+            {activeView === 'docs' && canDocs && (
               <DocsPanel
                 onOpenDocument={handleOpenDocument}
                 onDocumentsDeleted={handleDocumentsDeleted}
@@ -7730,7 +7793,7 @@ def main(command: str = "show version"):
                 initialCategory={docsFocusCategory ?? undefined}
               />
             )}
-            {activeView === 'changes' && (
+            {activeView === 'changes' && canChanges && (
               <ChangesPanel onOpenMopTab={handleOpenMopTab} />
             )}
             {canAgents && activeView === 'agents' && (
@@ -7742,7 +7805,7 @@ def main(command: str = "show version"):
                 this guard should never be the one that fires — it is here so a
                 path I have not found cannot resurrect the broken panel. */}
             {activeView === 'nso-services' && nsoPanelEnabled && <NsoServicesPanel />}
-            {activeView === 'workspaces' && !isEnterprise && (
+            {activeView === 'workspaces' && !isEnterprise && viewAvailable('workspaces', featureIsOn) && (
               <WorkspacesPanel
                 onOpenWorkspace={openWorkspaceTab}
                 onNewWorkspace={() => setShowNewWorkspace(true)}
@@ -7761,7 +7824,7 @@ def main(command: str = "show version"):
                 onApiRunResult={handleOpenApiResponseTab}
               />
             )}
-            {activeView === 'sftp' && (
+            {activeView === 'sftp' && canSftp && (
               <SftpPanel onOpenFile={handleSftpOpenFile} />
             )}
             {activeView === 'plugin:incidents:incident-list' && (
@@ -8004,6 +8067,12 @@ def main(command: str = "show version"):
                   <div className="welcome">
                     <img src={`${import.meta.env.BASE_URL}logo.png`} alt="NetStacks" className="welcome-logo" />
                     <p className="welcome-hint">Press <kbd>{formatShortcut(keyboard.getBinding('newTerminal'))}</kbd> to open a terminal</p>
+                    {!isEnterprise && !isRemoteAgentWindow() && (
+                      <p className="welcome-hint welcome-features-hint">
+                        More tools are off by default. Turn them on in{' '}
+                        <button type="button" className="welcome-link" onClick={() => openSettingsTab('features')}>Settings → Features</button>.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   /* Phase 25: Always render all tabs, use CSS for split view layout */
@@ -8276,7 +8345,8 @@ def main(command: str = "show version"):
         </div>
 
         {/* AI Side Panel — portaled to Zone 3 when NetStacks Agent is active */}
-        {aiPortalTarget ? createPortal(
+        {/* Not mounted at all while AI is off: it asks the agent nothing. */}
+        {canAgents && (aiPortalTarget ? createPortal(
         <div className="workspace-ai-panel-inline">
         <AISidePanel
           isOpen={true}
@@ -8379,7 +8449,7 @@ def main(command: str = "show version"):
         />
         </div>, aiPortalTarget) : (
         <AISidePanel
-          isOpen={aiChatOpen}
+          isOpen={aiChatOpen && canAgents}
           onClose={() => {
             setAiChatOpen(false)
             setAiPanelInitialMessages(undefined)
@@ -8473,7 +8543,7 @@ def main(command: str = "show version"):
             openSettingsTab(tab as import('./components/SettingsPanel').SettingsTab | undefined)
           }}
         />
-        )}
+        ))}
 
         <EdgeDock slotRef={setEdgeDockSlot}>
           {(() => {
@@ -8527,7 +8597,7 @@ def main(command: str = "show version"):
             }}
           />
         )}
-        {hotEdgesEnabled && (!aiChatOpen || aiPanelCollapsed) && (
+        {hotEdgesEnabled && canAgents && (!aiChatOpen || aiPanelCollapsed) && (
           <div
             className="hot-edge hot-edge-right"
             onMouseEnter={() => {
@@ -8646,7 +8716,7 @@ def main(command: str = "show version"):
 
       {/* AI Inline Popup (context menu actions) - has full agent capability */}
       <AIInlinePopup
-        isOpen={aiPopup.isOpen}
+        isOpen={aiPopup.isOpen && canAgents}
         position={aiPopup.position}
         action={aiPopup.action}
         selectedText={aiPopup.selectedText}
@@ -8671,7 +8741,7 @@ def main(command: str = "show version"):
 
       {/* AI Floating Chat (from terminal "Ask AI" context menu) - has full agent capability */}
       <AIFloatingChat
-        isOpen={aiFloatingChat.isOpen}
+        isOpen={aiFloatingChat.isOpen && canAgents}
         position={aiFloatingChat.position}
         sessionId={aiFloatingChat.sessionId}
         sessionName={aiFloatingChat.sessionName}
@@ -8698,13 +8768,9 @@ def main(command: str = "show version"):
 
       {/* AI Script Generator */}
       <AIScriptGenerator
-        isOpen={aiScriptGeneratorOpen}
+        isOpen={aiScriptGeneratorOpen && canAgents}
         onClose={() => setAiScriptGeneratorOpen(false)}
-        onEditInPanel={(script) => {
-          setAiScriptGeneratorOpen(false)
-          handleOpenScript(script)
-        }}
-        onSave={(script) => {
+        onOpenInEditor={(script) => {
           setAiScriptGeneratorOpen(false)
           handleOpenScript(script)
         }}

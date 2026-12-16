@@ -33,6 +33,13 @@ describe('NsoOutputView text formatting', () => {
     expect(screen.getByText(/Uptime 3 days/)).toBeInTheDocument()
   })
 
+  it('keeps line breaks in multi-line text nested in a result tree (get-modifications)', () => {
+    const data = 'devices device r1\n config\n  hostname pe1\n !\n!'
+    const { container } = render(<NsoOutputView result={ok({ 'svc:output': { 'cli-c': { 'local-node': { data } }, other: 'x' } })} />)
+    const pre = container.querySelector('pre')
+    expect(pre?.textContent).toBe(data)
+  })
+
   it('right-aligns numeric table cells', () => {
     render(<NsoOutputView result={ok({ interface: [{ name: 'Gi0/0/0/1', 'in-octets': 1200, state: 'up' }, { name: 'Gi0/0/0/2', 'in-octets': 7, state: 'down' }] })} />)
     expect(screen.getByText('1200').className).toContain('nso-num')

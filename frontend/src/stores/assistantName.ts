@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { getAiProfile } from '../api/aiEngineerProfile';
 import { getCurrentMode } from '../api/client';
+import { featureOn, useFeature } from '../features/store';
 import { useUserScopeStore } from '../lib/userScope';
 
 const FALLBACK = 'AI Assistant';
@@ -26,6 +27,9 @@ export const useAssistantNameStore = create<AssistantNameState>((set, get) => ({
     if (get().loaded) return;
     // Enterprise: the profile is the signed-in user's — wait for one.
     if (getCurrentMode() === 'enterprise' && !useUserScopeStore.getState().scope) return;
+    // AI off (Settings → Features): the profile is not asked for; the hook
+    // below loads it once AI is turned on.
+    if (!featureOn('ai')) return;
     try {
       const profile = await getAiProfile();
       const n = profile?.name?.trim();
@@ -48,8 +52,9 @@ export function useAssistantName(): string {
   const name = useAssistantNameStore((s) => s.name);
   const loaded = useAssistantNameStore((s) => s.loaded);
   const scope = useUserScopeStore((s) => s.scope);
+  const aiOn = useFeature('ai');
   useEffect(() => {
     if (!loaded) void useAssistantNameStore.getState().load();
-  }, [loaded, scope]);
+  }, [loaded, scope, aiOn]);
   return name;
 }

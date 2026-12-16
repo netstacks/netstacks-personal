@@ -1,3 +1,4 @@
+import { useFeature } from '../features/store';
 import { settingsFormAiError } from '../api/aiErrors';
 import AITabInput from './AITabInput'
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -147,7 +148,7 @@ type ConnectionStatus = 'unconfigured' | 'configured' | 'testing' | 'connected' 
 export default function AISettingsTab() {
   // Enterprise mode detection
   const { isEnterprise } = useMode();
-  const hasAiTools = useCapabilitiesStore((s) => s.hasFeature)('local_ai_tools');
+  const hasAiTools = useFeature('ai', 'local_ai_tools');
   // Enterprise redaction rules are the org's (/admin/sanitization/config,
   // admin-only): only an org admin reads and edits them here. Standalone
   // edits this machine's own rules.
@@ -2035,7 +2036,7 @@ export default function AISettingsTab() {
         )}
       </SettingsSection>
 
-      {/* AI Tools Section — shown when local_ai_tools feature is enabled */}
+      {/* AI Tools Section */}
       {hasAiTools && (
       <>
       <SettingsSection

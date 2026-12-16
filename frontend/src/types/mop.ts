@@ -1,6 +1,6 @@
 // MOP Types - Execution layer (runtime instances of a Change/plan)
 
-import type { MopStepType } from './change';
+import type { MopStepType, NsoStepFields } from './change';
 
 // Re-export MopStepType from change.ts (canonical source) for backward compatibility
 export type { MopStepType } from './change';
@@ -29,7 +29,8 @@ export type ExecutionStatus = 'pending' | 'running' | 'paused' | 'complete' | 'c
 export type DeviceStatus = 'pending' | 'running' | 'waiting' | 'complete' | 'failed' | 'skipped';
 
 // Step status
-export type StepStatus = 'pending' | 'running' | 'passed' | 'failed' | 'skipped' | 'mocked';
+// awaiting_approval: an NSO step ran its dry-run and waits for Approve & commit / Reject.
+export type StepStatus = 'pending' | 'running' | 'passed' | 'failed' | 'skipped' | 'mocked' | 'awaiting_approval';
 
 // Execution phase
 export type ExecutionPhase = 'device_selection' | 'configuration' | 'pre_checks' | 'change_execution' | 'post_checks' | 'review';
@@ -43,8 +44,19 @@ export type AiAutonomyLevel = 1 | 2 | 3 | 4;
 // Behavior when a step fails during auto_run or ai_pilot
 export type OnFailureBehavior = 'pause' | 'skip' | 'abort';
 
+export type NsoDryRunOutformat = 'native' | 'cli' | 'xml';
+export type NsoCommitQueue = 'none' | 'async' | 'sync' | 'bypass';
+
+/** Execution-level NSO commit options (older agents omit them). */
+export interface NsoExecutionOptions {
+  nso_dry_run_format?: NsoDryRunOutformat;
+  nso_commit_label?: string | null;
+  nso_commit_comment?: string | null;
+  nso_commit_queue?: NsoCommitQueue;
+}
+
 // How a step is executed (mirrors MopStep.execution_source)
-export type StepExecutionSource = 'cli' | 'quick_action' | 'script';
+export type StepExecutionSource = 'cli' | 'quick_action' | 'script' | 'nso';
 
 // One evaluated expected_output assertion (agent: finalize_step_execution).
 // `TEXT:` results are advisory — they never change the step status.
@@ -69,7 +81,7 @@ export interface MopAnalysisMeta {
 
 // MopExecution is a single run of a plan (Change) against a set of devices.
 // It references the plan and the revision that was active at execution time.
-export interface MopExecution {
+export interface MopExecution extends NsoExecutionOptions {
   id: string;
 
   // Plan reference (preferred; replaces legacy template_id)
@@ -111,7 +123,7 @@ export interface MopExecution {
   devices?: MopExecutionDevice[];
 }
 
-export interface NewMopExecution {
+export interface NewMopExecution extends NsoExecutionOptions {
   // Plan reference (required for new executions)
   plan_id: string;
 
@@ -129,7 +141,7 @@ export interface NewMopExecution {
   on_failure?: OnFailureBehavior; // defaults to 'pause'
 }
 
-export interface UpdateMopExecution {
+export interface UpdateMopExecution extends NsoExecutionOptions {
   name?: string;
   description?: string | null;
   execution_strategy?: ExecutionStrategy;
@@ -173,6 +185,9 @@ export interface MopExecutionDevice {
   // overrides; the `device.*` built-ins are derived, not stored)
   variables?: Record<string, string> | null;
 
+  /** Set on the NSO lane: the NSO server this row sends NSO steps to (no session). */
+  nso_source_id?: string | null;
+
   device_order: number;
   status: DeviceStatus;
   current_step_id?: string;
@@ -198,6 +213,8 @@ export interface NewMopExecutionDevice {
   device_name: string;
   device_host: string;
   role?: string;
+  /** NSO lane: the NSO server (no session/device id). */
+  nso_source_id?: string;
   /** Resolved variable map; when omitted the agent derives it from the plan. */
   variables?: Record<string, string>;
 }
@@ -206,7 +223,19 @@ export interface NewMopExecutionDevice {
 // EXECUTION STEP — A single step result within a MopExecutionDevice
 // ============================================================================
 
-export interface MopExecutionStep {
+/** NSO results recorded on an execution step (read-only). */
+export interface NsoStepResults {
+  nso_dry_run_output?: string | null;
+  nso_dry_run_hash?: string | null;
+  nso_rollback_id?: number | null;
+  nso_commit_queue_id?: string | null;
+  /** service steps: get-modifications (cli-c) after the commit. */
+  nso_modifications?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+}
+
+export interface MopExecutionStep extends NsoStepFields, NsoStepResults {
   id: string;
   execution_device_id: string;
   step_order: number;
@@ -234,9 +263,11 @@ export interface MopExecutionStep {
   script_args?: Record<string, unknown>;
   paired_step_id?: string;
   output_format?: 'text' | 'json';
+  /** config steps: the NSO devices the combined NSO CLI changes. */
+  nso_devices?: string[];
 }
 
-export interface NewMopExecutionStep {
+export interface NewMopExecutionStep extends NsoStepFields {
   execution_device_id: string;
   step_order: number;
   step_type: MopStepType;
@@ -254,6 +285,7 @@ export interface NewMopExecutionStep {
   script_args?: Record<string, unknown>;
   paired_step_id?: string;
   output_format?: 'text' | 'json';
+  nso_devices?: string[];
 }
 
 export interface UpdateMopExecutionStep {

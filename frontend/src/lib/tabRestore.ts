@@ -220,6 +220,10 @@ export interface RestoreScope {
   isEnterprise: boolean
   canDocs: boolean
   canTopology: boolean
+  /** Python scripts feature; absent = available. */
+  canScripts?: boolean
+  /** AI feature (chat popouts); absent = available. */
+  canAi?: boolean
 }
 
 /** A lookup that fails restores none of its tabs. A 404 means the entity is
@@ -310,6 +314,7 @@ export async function resolveTabSnapshot(snapshot: TabSnapshot, scope: RestoreSc
         return topology && { type: 'topology', id: t.id, topology }
       }
       case 'script': {
+        if (scope.canScripts === false) return null
         const script = await lookup(`script ${t.scriptId}`, () => getScript(t.scriptId))
         return script && { type: 'script', id: t.id, script }
       }
@@ -320,7 +325,7 @@ export async function resolveTabSnapshot(snapshot: TabSnapshot, scope: RestoreSc
   const tabs = resolved.filter((t): t is ResolvedTab => t !== null)
 
   const popouts = snapshot.popouts.flatMap((p): ResolvedPopout[] => {
-    if (p.kind === 'chat') return [p]
+    if (p.kind === 'chat') return scope.canAi === false ? [] : [p]
     const terminal = resolveTerminal(p.tab)
     return terminal ? [{ ...p, terminal }] : []
   })

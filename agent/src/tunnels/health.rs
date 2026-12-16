@@ -47,9 +47,10 @@ impl TunnelManager {
     pub fn start_health_monitor(
         self: &Arc<Self>,
         tunnels_provider: Arc<dyn TunnelProvider>,
-    ) {
+    ) -> tokio::task::JoinHandle<()> {
         let manager = Arc::clone(self);
 
+        tracing::info!("Health monitor started (30s interval)");
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(30));
 
@@ -70,9 +71,7 @@ impl TunnelManager {
                         .await;
                 }
             }
-        });
-
-        tracing::info!("Health monitor started (30s interval)");
+        })
     }
 
     /// Probe every pooled SSH connection for liveness and return the dead ones

@@ -30,6 +30,10 @@ pub enum AiError {
     RateLimited,
     #[error("Request timed out")]
     Timeout,
+    /// The AI feature is switched off (Settings → Features). Returned by
+    /// `SanitizingProvider` before anything reaches a model.
+    #[error("AI is turned off in Settings → Features")]
+    Disabled,
 }
 
 impl AiError {
@@ -668,7 +672,9 @@ pub trait AiProvider: Send + Sync {
 // === Anthropic Provider ===
 
 /// Anthropic Claude API provider
-pub struct AnthropicProvider {
+/// Constructible only inside `crate::ai`: every caller outside gets a
+/// `SanitizingProvider`, which checks the AI switch first.
+pub(in crate::ai) struct AnthropicProvider {
     api_key: String,
     model: String,
     base_url: String,
@@ -1128,7 +1134,8 @@ impl AiProvider for AnthropicProvider {
 
         let request = AnthropicRequest {
             model: self.model.clone(),
-            max_tokens: 4096,
+            // Thinking counts against the cap: 4096 cut generated scripts off mid-file.
+            max_tokens: ANTHROPIC_DEFAULT_MAX_TOKENS,
             system: Some(system_prompt),
             messages: anthropic_messages,
             tools: None,
@@ -1451,7 +1458,9 @@ impl AiProvider for AnthropicProvider {
 /// OpenAI API provider (GPT-4, etc.)
 /// Also used for custom OpenAI-compatible providers, optionally with OAuth2 auth.
 /// Supports both OpenAI and Gemini (Vertex AI) request formats.
-pub struct OpenAIProvider {
+/// Constructible only inside `crate::ai`: every caller outside gets a
+/// `SanitizingProvider`, which checks the AI switch first.
+pub(in crate::ai) struct OpenAIProvider {
     api_key: String,
     model: String,
     base_url: String,
@@ -3758,7 +3767,9 @@ impl AiProvider for OpenAIProvider {
 // === Ollama Provider ===
 
 /// Ollama local AI provider (OpenAI-compatible API)
-pub struct OllamaProvider {
+/// Constructible only inside `crate::ai`: every caller outside gets a
+/// `SanitizingProvider`, which checks the AI switch first.
+pub(in crate::ai) struct OllamaProvider {
     model: String,
     base_url: String,
     client: reqwest::Client,
@@ -4291,7 +4302,9 @@ struct OpenRouterAgentRequest {
 
 /// OpenRouter API provider (OpenAI-compatible; defaults to openrouter.ai but
 /// honors a custom `base_url` for proxies/gateways).
-pub struct OpenRouterProvider {
+/// Constructible only inside `crate::ai`: every caller outside gets a
+/// `SanitizingProvider`, which checks the AI switch first.
+pub(in crate::ai) struct OpenRouterProvider {
     api_key: String,
     model: String,
     base_url: String,
@@ -4692,7 +4705,9 @@ impl AiProvider for OpenRouterProvider {
 // === LiteLLM Provider ===
 
 /// LiteLLM proxy provider (OpenAI-compatible local proxy)
-pub struct LiteLLMProvider {
+/// Constructible only inside `crate::ai`: every caller outside gets a
+/// `SanitizingProvider`, which checks the AI switch first.
+pub(in crate::ai) struct LiteLLMProvider {
     model: String,
     base_url: String,
     api_key: Option<String>,
@@ -5140,7 +5155,9 @@ impl AiProvider for MockProvider {
 // === Provider Factory ===
 
 /// Create an AI provider from configuration
-pub fn create_provider(config: Option<AiProviderConfig>) -> Box<dyn AiProvider> {
+/// Not callable outside `crate::ai`: every other module gets a provider from
+/// `SanitizingProvider::for_config`, which sanitizes and enforces the AI switch.
+pub(in crate::ai) fn create_provider(config: Option<AiProviderConfig>) -> Box<dyn AiProvider> {
     match config {
         Some(AiProviderConfig::Anthropic {
             api_key,

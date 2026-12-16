@@ -1,6 +1,10 @@
 // MOP Package Export/Import Types
 
-export interface MopPackageStep {
+import type { NsoStepFields } from './change';
+
+export interface MopPackageStep extends NsoStepFields {
+  /** Exported plan step id — lets an NSO rollback find its target after import. */
+  id?: string;
   order: number;
   step_type: string;
   command: string;
@@ -8,13 +12,20 @@ export interface MopPackageStep {
   expected_output?: string;
 
   // Execution source routing
-  execution_source?: 'cli' | 'quick_action' | 'script';
+  execution_source?: 'cli' | 'quick_action' | 'script' | 'nso';
   quick_action_id?: string;
   quick_action_variables?: Record<string, string>;
   script_id?: string;
   script_args?: Record<string, unknown>;
   paired_step_id?: string;
   output_format?: 'text' | 'json';
+
+  // NSO editor state (server and device mapping are never exported)
+  nso_path?: string;
+  nso_keys?: string[];
+  nso_operation?: 'create' | 'replace' | 'delete' | 'merge';
+  nso_body?: string;
+  nso_body_format?: 'json' | 'xml';
 
   // Device targeting
   device_scope?: 'all' | 'specific';

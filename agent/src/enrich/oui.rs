@@ -22,7 +22,7 @@ const SETTING_LAST_REFRESH: &str = "oui.last_refreshed_at";
 /// Kick off the OUI vendor table maintenance task on agent startup. Returns
 /// immediately — the actual download/import runs in the background. Safe to
 /// call on every start: if the table is fresh, this is a no-op.
-pub fn spawn_refresh(provider: Arc<dyn DataProvider>) {
+pub fn spawn_refresh(provider: Arc<dyn DataProvider>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         tracing::info!("oui: background refresh task started");
         match maybe_refresh(provider).await {
@@ -37,7 +37,7 @@ pub fn spawn_refresh(provider: Arc<dyn DataProvider>) {
                 tracing::warn!(error = %e, "oui: background refresh failed; falling back to macvendors.com API per-request");
             }
         }
-    });
+    })
 }
 
 enum MaintenanceResult {

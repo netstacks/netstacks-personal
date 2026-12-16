@@ -17,10 +17,13 @@ import NsoActionRunner, { type NsoActionInfo } from './NsoActionRunner'
 import NsoSplit from './NsoSplit'
 import NsoCodeView from './NsoCodeView'
 import NsoFormattedText from './NsoFormattedText'
+import NsoModificationsView from './workspace/NsoModificationsView'
 import { nsoDryRunDevices, type NsoDryRunDevice } from '../../lib/nsoFormat'
 import { readNsoView, writeNsoView } from './nsoViewCache'
 
-const PINNED_SERVICE_ACTIONS = ['check-sync', 're-deploy', 'get-modifications']
+const PINNED_SERVICE_ACTIONS = ['check-sync', 're-deploy']
+/** Shown as the Modifications tab rather than as an action button. */
+const MODIFICATIONS_ACTION = 'get-modifications'
 
 interface Editor {
   /** create = new list entry; replace = existing entry or a container. */
@@ -80,7 +83,8 @@ export default function NsoServicesView({ sourceId, focusPath, focusSeq, focusCr
   const [values, setValues] = useState<NsoValues>({})
   /** Hand-edited payload; null while the payload follows the form. */
   const [jsonText, setJsonText] = useState<string | null>(null)
-  const [tab, setTab] = useState<'form' | 'json'>('form')
+  const [tab, setTab] = useState<'form' | 'json' | 'mods'>('form')
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null)
   const [format, setFormat] = useState<NsoDryRunFormat>('native')
   const [dryRun, setDryRun] = useState<DryRun | null>(null)
   const [busy, setBusy] = useState<'load' | 'dry-run' | 'commit' | 'delete' | null>(null)
@@ -129,7 +133,8 @@ export default function NsoServicesView({ sourceId, focusPath, focusSeq, focusCr
       setValues(entry ? jsonToValues(model.children ?? [], entry) : {})
       setJsonText(null)
       setDryRun(null)
-      setTab('form')
+      // Stepping through instances keeps the Modifications view open.
+      setTab(t => (t === 'mods' ? 'mods' : 'form'))
       setEditor({ mode: 'replace', keys })
     } catch (err) {
       showToast(getErrorMessage(err, 'Could not read the instance'), 'error')
@@ -327,6 +332,9 @@ export default function NsoServicesView({ sourceId, focusPath, focusSeq, focusCr
   }
 
   const working = busy !== null
+  const hasModifications = editor?.mode === 'replace' && actions.some(a => a.name === MODIFICATIONS_ACTION)
+  const runnerActions = hasModifications ? actions.filter(a => a.name !== MODIFICATIONS_ACTION) : actions
+  const instanceKeypath = path && editor?.keys?.length ? keypathWithKeys(path, editor.keys) : path
   return (
     <NsoSplit id="services" single={hideList}>
       <div className="nso-pane nso-pane--list nso-pane--fixed">
@@ -396,37 +404,80 @@ export default function NsoServicesView({ sourceId, focusPath, focusSeq, focusCr
 
             {editor && (
               <div className="nso-editor" data-testid={editor.mode === 'create' ? 'nso-editor-create' : 'nso-editor'}>
-                <div className="nso-editor-toolbar">
-                  <strong>{editor.mode === 'create' ? `New ${form.name}` : instanceLabel(editor.keys)}</strong>
-                  <div className="nso-tabs" role="tablist" aria-label="Payload view">
-                    <button role="tab" aria-selected={tab === 'form'} className={`nso-tab${tab === 'form' ? ' is-active' : ''}`} onClick={showForm}>Form</button>
-                    <button role="tab" aria-selected={tab === 'json'} className={`nso-tab${tab === 'json' ? ' is-active' : ''}`} onClick={() => setTab('json')}>Payload (JSON)</button>
+                <div className="nso-instance-head">
+                  <div className="nso-editor-toolbar">
+                    <strong>{editor.mode === 'create' ? `New ${form.name}` : instanceLabel(editor.keys)}</strong>
+                    <div className="nso-tabs" role="tablist" aria-label="Instance view">
+                      <button role="tab" aria-selected={tab === 'form'} className={`nso-tab${tab === 'form' ? ' is-active' : ''}`} onClick={showForm}>Form</button>
+                      <button role="tab" aria-selected={tab === 'json'} className={`nso-tab${tab === 'json' ? ' is-active' : ''}`} onClick={() => setTab('json')}>Payload (JSON)</button>
+                      {hasModifications && (
+                        <button role="tab" aria-selected={tab === 'mods'} className={`nso-tab${tab === 'mods' ? ' is-active' : ''}`} onClick={() => setTab('mods')} title="What this service wrote to the devices (get-modifications)">Modifications</button>
+                      )}
+                    </div>
+                    <span className="nso-toolbar-spacer" />
+                    {form.kind === 'list' && (
+                      <button className="ns-btn ns-btn--small ns-btn--ghost" onClick={resetEditor} disabled={working}>Close</button>
+                    )}
                   </div>
-                  <span className="nso-toolbar-spacer" />
-                  <select className="ns-select nso-actions-menu" aria-label="Dry-run format" value={format} onChange={e => setFormat(e.target.value as NsoDryRunFormat)} disabled={working}>
-                    <option value="native">Device commands</option>
-                    <option value="cli">NSO diff</option>
-                    <option value="xml">XML</option>
-                  </select>
-                  <button className="ns-btn ns-btn--small" onClick={() => void runDryRun()} disabled={working || !request.req || missing.length > 0}>
-                    {busy === 'dry-run' ? 'Running dry-run…' : 'Dry-run'}
-                  </button>
-                  <button className="ns-btn ns-btn--small ns-btn--primary" onClick={() => void commit()} disabled={working || !request.req || missing.length > 0}>
-                    {busy === 'commit' ? 'Committing…' : 'Commit'}
-                  </button>
-                  {form.kind === 'list' && editor.mode === 'replace' && (
-                    <button className="ns-btn ns-btn--small ns-btn--ghost ns-btn--danger" onClick={() => void remove()} disabled={working}>
-                      {busy === 'delete' ? 'Checking…' : 'Delete…'}
-                    </button>
-                  )}
-                  {form.kind === 'list' && (
-                    <button className="ns-btn ns-btn--small ns-btn--ghost" onClick={resetEditor} disabled={working}>Close</button>
-                  )}
+                  <div className="nso-editor-commands">
+                    <div className="nso-editor-group" role="toolbar" aria-label="Change">
+                      <span className="nso-editor-group-label">Change</span>
+                      <select className="ns-select nso-actions-menu" aria-label="Dry-run format" value={format} onChange={e => setFormat(e.target.value as NsoDryRunFormat)} disabled={working}>
+                        <option value="native">Device commands</option>
+                        <option value="cli">NSO diff</option>
+                        <option value="xml">XML</option>
+                      </select>
+                      <button className="ns-btn ns-btn--small" onClick={() => void runDryRun()} disabled={working || !request.req || missing.length > 0}>
+                        {busy === 'dry-run' ? 'Running dry-run…' : 'Dry-run'}
+                      </button>
+                      <button className="ns-btn ns-btn--small ns-btn--primary" onClick={() => void commit()} disabled={working || !request.req || missing.length > 0}>
+                        {busy === 'commit' ? 'Committing…' : 'Commit'}
+                      </button>
+                      {form.kind === 'list' && editor.mode === 'replace' && (
+                        <button className="ns-btn ns-btn--small ns-btn--ghost ns-btn--danger" onClick={() => void remove()} disabled={working}>
+                          {busy === 'delete' ? 'Checking…' : 'Delete…'}
+                        </button>
+                      )}
+                    </div>
+                    {editor.mode === 'replace' && runnerActions.length > 0 && (
+                      <div className="nso-editor-group" role="toolbar" aria-label="Instance actions">
+                        <span className="nso-editor-group-label">Actions</span>
+                        <NsoActionRunner
+                          key={(editor.keys ?? []).join('\n')}
+                          sourceId={sourceId}
+                          baseKeypath={instanceKeypath ?? path}
+                          targetLabel={instanceLabel(editor.keys)}
+                          actions={runnerActions}
+                          pinned={PINNED_SERVICE_ACTIONS}
+                          outputSlot={actionSlot}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
+                <div ref={setActionSlot} className="nso-editor-action-output" />
 
                 {request.error && <div className="nso-error" role="alert">{request.error}</div>}
                 {missing.length > 0 && <p className="form-hint form-hint-warning">Required: {missing.join(', ')}</p>}
-                {tab === 'form' ? (
+                {dryRun && (
+                  <div className="nso-output-block" ref={dryRunRef}>
+                    <div className={`nso-output-title${dryRun.ok && dryRun.confirmed ? '' : ' nso-output-title--error'}`}>
+                      {dryRun.ok && dryRun.confirmed ? 'Dry-run: nothing was changed' : 'Attention'}
+                      {dryRun.signature !== '' && dryRun.signature !== signature && ' (out of date: the payload changed since)'}
+                    </div>
+                    {dryRun.note && <p className="form-hint nso-dryrun-note">{dryRun.note}</p>}
+                    {dryRun.devices?.map(d => (
+                      <section key={d.name} className="nso-dryrun-device" aria-label={`Dry-run for ${d.name}`}>
+                        <h5 className="nso-dryrun-device-name">{d.name}</h5>
+                        <NsoFormattedText text={d.data} />
+                      </section>
+                    ))}
+                    {dryRun.text && <NsoFormattedText text={dryRun.text} />}
+                  </div>
+                )}
+                {tab === 'mods' && hasModifications && instanceKeypath ? (
+                  <NsoModificationsView key={instanceKeypath} sourceId={sourceId} baseKeypath={instanceKeypath} moduleOf={moduleOf ?? undefined} />
+                ) : tab === 'form' ? (
                   <NsoSchemaForm
                     sourceId={sourceId}
                     fields={form.children ?? []}
@@ -464,39 +515,6 @@ export default function NsoServicesView({ sourceId, focusPath, focusSeq, focusCr
                         disabled={working}
                       />
                     )}
-                  </div>
-                )}
-
-
-
-                {dryRun && (
-                  <div className="nso-output-block" ref={dryRunRef}>
-                    <div className={`nso-output-title${dryRun.ok && dryRun.confirmed ? '' : ' nso-output-title--error'}`}>
-                      {dryRun.ok && dryRun.confirmed ? 'Dry-run: nothing was changed' : 'Attention'}
-                      {dryRun.signature !== '' && dryRun.signature !== signature && ' (out of date: the payload changed since)'}
-                    </div>
-                    {dryRun.note && <p className="form-hint nso-dryrun-note">{dryRun.note}</p>}
-                    {dryRun.devices?.map(d => (
-                      <section key={d.name} className="nso-dryrun-device" aria-label={`Dry-run for ${d.name}`}>
-                        <h5 className="nso-dryrun-device-name">{d.name}</h5>
-                        <NsoFormattedText text={d.data} />
-                      </section>
-                    ))}
-                    {dryRun.text && <NsoFormattedText text={dryRun.text} />}
-                  </div>
-                )}
-
-                {editor.mode === 'replace' && actions.length > 0 && (
-                  <div className="nso-instance-actions">
-                    <span className="nso-pane-title">Actions on this instance</span>
-                    <NsoActionRunner
-                      key={(editor.keys ?? []).join('\n')}
-                      sourceId={sourceId}
-                      baseKeypath={editor.keys?.length ? keypathWithKeys(path, editor.keys) : path}
-                      targetLabel={instanceLabel(editor.keys)}
-                      actions={actions}
-                      pinned={PINNED_SERVICE_ACTIONS}
-                    />
                   </div>
                 )}
               </div>

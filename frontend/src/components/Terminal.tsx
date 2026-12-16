@@ -1,5 +1,7 @@
+import { useFeatureStore } from '../features/store'
+import { customActionTypeFeature, terminalFeatureOn, terminalLookups, terminalMenuGroups } from './terminalMenuFeatures'
 import AITabInput from './AITabInput'
-import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle, memo } from 'react'
+import { useEffect, useRef, useCallback, useState, useMemo, forwardRef, useImperativeHandle, memo } from 'react'
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
@@ -32,6 +34,8 @@ import { convertToPng, copyToClipboard, getImageFromClipboard, readClipboardText
 import type { ClipProvenance } from '../types/clip'
 import { advancedPasteEnabled, preparePasteText, shouldConfirmPaste } from '../lib/clipTransforms'
 import { openExternalUrl } from '../lib/openExternal'
+import { resolveActionUrl } from '../lib/customActionUrl'
+import { enrichSource } from '../api/enrichment'
 import { decodeOsc52Payload } from '../lib/osc52'
 import { LocalFileOps } from '../lib/fileOps'
 import { createAgentHttpClient } from '../api/localClient'
@@ -198,6 +202,10 @@ export interface TerminalHandle {
   stopRecording: () => Promise<string | null>
   /** Check if recording is active */
   isRecording: () => boolean
+  /** Check if session logging to a file is active */
+  isLogging: () => boolean
+  /** Stop session logging (the log file is kept) */
+  stopLogging: () => Promise<void>
   /** Reconnect to the session */
   reconnect: () => void
   /** Rebuild the GPU glyph cache and repaint (a garbled screen). */
@@ -226,6 +234,8 @@ function loadWebglRenderer(terminal: XTerm, ref: { current: WebglAddon | null })
   }
 }
 
+// Stable empty list: the user's highlight rules while Highlighting is off.
+const NO_HIGHLIGHT_RULES: import('../api/highlightRules').HighlightRule[] = []
 const DEFAULT_RECONNECT_DELAY = 5
 /** xterm's own default scrollback; used when the session doesn't set one. */
 const DEFAULT_SCROLLBACK_LINES = 1000
@@ -454,6 +464,10 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
 
   // Logging state
   const [isLogging, setIsLogging] = useState(false)
+  // For the imperative handle (defined before stopLogging below).
+  const isLoggingRef = useRef(false)
+  const stopLoggingRef = useRef<() => Promise<void>>(async () => {})
+  useEffect(() => { isLoggingRef.current = isLogging }, [isLogging])
   const [logFormat, setLogFormat] = useState<LogFormat>('plain')
   const [logTimestamps, setLogTimestamps] = useState(false)
   const [logFilePath, setLogFilePath] = useState<string | null>(null)
@@ -481,10 +495,18 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   // Fetch highlight rules for this terminal (with caching)
   // In enterprise mode, sessionId prop is undefined — use enterpriseSessionDefinitionId as the session key
   const effectiveSessionId = sessionId || enterpriseSessionDefinitionId || undefined
-  const { rules: highlightRules, refetch: refetchHighlightRules } = useHighlightRules({
+  // Feature switches (Settings → Features). Subscribing re-renders the
+  // terminal when one changes; `lookups` says what may run in the background.
+  const featureValues = useFeatureStore(s => s.values)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lookups = useMemo(() => terminalLookups(terminalFeatureOn), [featureValues])
+  const { rules: fetchedHighlightRules, refetch: refetchHighlightRules } = useHighlightRules({
     sessionId: effectiveSessionId,
-    autoFetch: highlightingEnabled,
+    // With Highlighting off the user's rules are neither fetched nor applied
+    // (built-in detection is separate and stays).
+    autoFetch: highlightingEnabled && lookups.userHighlighting,
   })
+  const highlightRules = lookups.userHighlighting ? fetchedHighlightRules : NO_HIGHLIGHT_RULES
   void refetchHighlightRules // Available for future live rule updates
 
   // Save to docs dialog state (retroactive capture)
@@ -590,6 +612,13 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   // Fetch custom commands for right-click menu
   useEffect(() => {
     let cancelled = false
+    if (!lookups.customActions) {
+      // Custom actions off: nothing is fetched and no custom regex stays registered.
+      customCommandsRef.current = []
+      setCustomCommandsLoaded(false)
+      setCustomRegexPatterns([])
+      return
+    }
     ;(async () => {
       try {
         const cmds = await listCustomCommands()
@@ -602,7 +631,9 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
       }
     })()
     return () => { cancelled = true }
-  }, [])
+    // setCustomRegexPatterns comes from useDetection below; it is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookups.customActions])
 
   // Copy on select - determine from props, profile, or global settings (SecureCRT-style auto clipboard)
   // Priority: prop > profile setting > global setting
@@ -617,7 +648,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     addOutput: addAIOutput,
     clear: clearAIHighlights,
   } = useAIHighlighting({
-    enabled: aiOverlordActive,
+    enabled: aiOverlordActive && lookups.aiAssist,
     cliFlavor,
     debounceMs: 1500,
     provider: settings['ai.overlord.provider'],
@@ -737,7 +768,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     useSuggestion: useNextStepSuggestion,
     setSuggestionCallback: setNextStepCallback,
   } = useNextStepSuggestions({
-    enabled: settings['ai.nextStepSuggestions'] ?? true,
+    enabled: (settings['ai.nextStepSuggestions'] ?? true) && lookups.aiAssist,
   })
   const [showNextStepSuggestions, setShowNextStepSuggestions] = useState(false)
   const showNextStepSuggestionsRef = useRef(false)
@@ -884,6 +915,10 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     isRecording: (): boolean => {
       return recordingCaptureRef.current.recording
     },
+
+    isLogging: (): boolean => isLoggingRef.current,
+
+    stopLogging: async (): Promise<void> => { await stopLoggingRef.current() },
 
     reconnect: (): void => {
       if (awaitingConnectRef.current) {
@@ -1527,7 +1562,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
               const hasPrompt = promptPatterns.some(p => p.test(lastLine))
 
               // If prompt detected and we have a last command, generate suggestions
-              if (hasPrompt && lastCommandRef.current && settingsRef.current['ai.nextStepSuggestions'] !== false) {
+              if (hasPrompt && lastCommandRef.current && settingsRef.current['ai.nextStepSuggestions'] !== false && terminalFeatureOn('ai')) {
                 generateNextStepSuggestionsRef.current(
                   lastCommandRef.current,
                   buildSuggestionContextRef.current(),
@@ -1724,7 +1759,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
         recordingCaptureRef.current.addInput(data)
       }
       // Track input for autocomplete (only if enabled)
-      if (settingsRef.current['ai.inlineSuggestions']) {
+      if (settingsRef.current['ai.inlineSuggestions'] && terminalFeatureOn('ai')) {
         if (data === '\r' || data === '\n') {
           // Enter pressed - clear input and suggestions
           clearSuggestionsRef.current()
@@ -2023,6 +2058,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     setIsLogging(false)
     logger.log('Stopped logging')
   }, [id, flushLogBuffer, sessionId, sessionName])
+  useEffect(() => { stopLoggingRef.current = async () => { await stopLogging() } }, [stopLogging])
 
   const logOutput = useCallback((data: string) => {
     if (!isLogging) return
@@ -2586,15 +2622,17 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     // Hover enrichment popover — registers xterm link providers for the
     // agent's active matchers and shows a streaming enrichment card on hover.
     // Reads settings live so the toggle takes effect without remount.
-    if (containerRef.current) {
+    if (containerRef.current && terminalFeatureOn('enrichment')) {
       enrichPopupRef.current = installEnrichPopup(terminal, containerRef.current, {
         sessionId: initial.effectiveSessionId ?? null,
         getCliFlavor: () => cliFlavorRef.current ?? null,
         getSettings: () => ({
-          hoverEnabled: settingsRef.current['terminal.enrichment.hoverEnabled'] !== false
+          hoverEnabled: terminalFeatureOn('enrichment')
+            && settingsRef.current['terminal.enrichment.hoverEnabled'] !== false
             && settingsRef.current['terminal.hoverLookups'] !== false,
           hoverDelayMs: settingsRef.current['terminal.enrichment.hoverDelayMs'] ?? 500,
-          aiDigestEnabled: settingsRef.current['terminal.enrichment.aiDigestEnabled'] === true,
+          // The AI summary button needs the AI feature as well as its setting.
+          aiDigestEnabled: terminalFeatureOn('ai') && settingsRef.current['terminal.enrichment.aiDigestEnabled'] === true,
           disabledSources: (settingsRef.current['terminal.enrichment.disabledSources'] as string[] | undefined) ?? [],
         }),
       })
@@ -2867,7 +2905,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   // Track cursor position for inline suggestions
   useEffect(() => {
     const terminal = terminalRef.current
-    if (!terminal || !settingsRef.current['ai.inlineSuggestions']) return
+    if (!terminal || !settingsRef.current['ai.inlineSuggestions'] || !terminalFeatureOn('ai')) return
 
     // Calculate cursor pixel position from the actual rendered grid. This is
     // renderer-agnostic: the WebGL/canvas renderer draws the cursor onto a
@@ -3554,6 +3592,18 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     }
   }, [isEnterpriseMode])
 
+  // "Open URL" custom action: fill the template (from the hover enrichment if
+  // it reads one) and open the result in the default browser.
+  const handleOpenCustomUrl = useCallback(async (template: string, value: string) => {
+    const resolved = await resolveActionUrl(template, value, async (source, token) => {
+      const r = await enrichSource(token, source, effectiveSessionId ?? null)
+      if (r.error) throw new Error(r.error)
+      return r.data
+    })
+    if ('error' in resolved) { showToast(resolved.error, 'error'); return }
+    if (!(await openExternalUrl(resolved.url))) showToast(`Could not open ${resolved.url}`, 'error')
+  }, [effectiveSessionId])
+
   const handleDetectionRunQuickAction = useCallback(async (
     quickActionId: string, variableName: string, value: string
   ) => {
@@ -3750,7 +3800,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
       wsRef.current.send(JSON.stringify({ type: 'Input', data: '\r' }))
       commandLineBufferRef.current = ''
       // Clear suggestions if inline suggestions enabled
-      if (settingsRef.current['ai.inlineSuggestions']) {
+      if (settingsRef.current['ai.inlineSuggestions'] && terminalFeatureOn('ai')) {
         clearSuggestionsRef.current()
         setCurrentInput('')
       }
@@ -3804,6 +3854,8 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
 
   // Get menu items for the right-click context menu
   // Include session info when triggering AI actions so AI knows which terminal to use
+  // Which groups this menu may show (Settings → Features).
+  const menuGroups = terminalMenuGroups(terminalFeatureOn)
   const aiMenuItems = getAIMenuItems(
     contextMenuText,
     () => onAIAction?.('explain', contextMenuText, contextMenuPosition || { x: 100, y: 100 }, sessionId, sessionName),
@@ -3812,11 +3864,12 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     () => { void copyToClipboard(contextMenuText, clipProvenanceRef.current()) },
     () => pasteFromClipboardRef.current(),
     handleAskAI,
-    sessionId && onSessionSettings ? onSessionSettings : undefined
+    sessionId && onSessionSettings ? onSessionSettings : undefined,
+    menuGroups.ai,
   )
 
   // Add logging menu items
-  const loggingMenuItems = [
+  const loggingMenuItems = !menuGroups.logging ? [] : [
     {
       id: 'divider-logging',
       label: '',
@@ -3873,7 +3926,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   ]
 
   // Add save to docs menu item (retroactive capture)
-  const saveToDocsMenuItems = [
+  const saveToDocsMenuItems = !menuGroups.saveToDocs ? [] : [
     {
       id: 'save-to-docs',
       label: 'Save Output to Docs...',
@@ -3892,7 +3945,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
 
   // Traceroute visualization menu items (only show if selected text looks like traceroute output)
   const isTracerouteOutput = contextMenuText && TracerouteParser.isTracerouteOutput(contextMenuText)
-  const tracerouteMenuItems = isTracerouteOutput && onVisualizeTraceroute ? [
+  const tracerouteMenuItems = menuGroups.traceroute && isTracerouteOutput && onVisualizeTraceroute ? [
     {
       id: 'divider-traceroute',
       label: '',
@@ -3921,6 +3974,8 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
     handleDetectionRunCommand,
     handleDetectionRunQuickAction,
     handleDetectionRunScript,
+    (template, value) => { void handleOpenCustomUrl(template, value) },
+    terminalFeatureOn,
   )
 
   // Force-click custom actions: custom commands flagged "Enable in Force Touch
@@ -3930,6 +3985,9 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
   buildForceActionsRef.current = (selection: string) =>
     customCommandsRef.current
       .filter(c => {
+        if (!terminalFeatureOn('custom_actions')) return false
+        const needs = customActionTypeFeature(c.action_type)
+        if (needs && !terminalFeatureOn(needs)) return false
         if (!c.show_in_force_click || !c.enabled) return false
         // "On Detection" actions (detection_types set) consume the selected
         // text, so only surface them when there's actually a selection to pass.
@@ -3943,6 +4001,8 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
         run: () => {
           if (c.action_type === 'script' && c.script_id) {
             handleDetectionRunScript(c.script_id, selection || null)
+          } else if (c.action_type === 'url') {
+            void handleOpenCustomUrl(c.command, selection.trim())
           } else if (c.action_type === 'quick_action' && c.quick_action_id && c.quick_action_variable) {
             handleDetectionRunQuickAction(c.quick_action_id, c.quick_action_variable, selection)
           } else {
@@ -3957,9 +4017,10 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
         handleDetectionRunCommand,
         handleDetectionCopy,
         handleDetectionAIAction,
-        sessionHostRef.current && sessionProfileIdRef.current ? handleSnmpQuickLook : undefined
-      ), ...(useCapabilitiesStore.getState().hasFeature('local_integrations') ? customCommandItems : [])]
-    : [...aiMenuItems, ...loggingMenuItems, ...(useCapabilitiesStore.getState().hasFeature('local_session_recording') ? recordingMenuItems : []), ...saveToDocsMenuItems, ...tracerouteMenuItems, ...(useCapabilitiesStore.getState().hasFeature('local_integrations') ? customCommandItems : [])]
+        sessionHostRef.current && sessionProfileIdRef.current ? handleSnmpQuickLook : undefined,
+        menuGroups.ai,
+      ), ...(menuGroups.customActions ? customCommandItems : [])]
+    : [...aiMenuItems, ...loggingMenuItems, ...(menuGroups.recording ? recordingMenuItems : []), ...saveToDocsMenuItems, ...tracerouteMenuItems, ...(menuGroups.customActions ? customCommandItems : [])]
 
   return (
     <div className="terminal-container" data-testid="terminal-container" data-terminal-id={id}>
@@ -4104,7 +4165,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal({
             style={{ backgroundColor: getTerminalTheme(terminalTheme ?? settings['terminal.defaultTheme']).background }}
           />
         </div>
-        {settings['ai.inlineSuggestions'] && (
+        {settings['ai.inlineSuggestions'] && lookups.aiAssist && (
           <InlineSuggestion
             suggestion={suggestions[0]?.command || null}
             currentInput={currentInput}

@@ -24,6 +24,7 @@ import './components/popoverCard.css';
 import AppShell from './AppShell';
 import { startClient, usesLocalAgent } from './lib/clientBootstrap';
 import { useCapabilitiesStore } from './stores/capabilitiesStore';
+import { useFeatureStore } from './features/store';
 import { startAiSettingsMirror } from './lib/aiSettingsMirror';
 import PopoutTerminal from './components/PopoutTerminal';
 import PopoutAIChat from './components/PopoutAIChat';
@@ -157,6 +158,9 @@ async function bootstrap() {
   // in enterprise mode it fetches from the Controller after login instead.
   if (result.mode !== 'enterprise') {
     await useCapabilitiesStore.getState().fetchCapabilities();
+    // Which optional features are on. Not awaited: until the agent answers,
+    // everything optional is off and the core is usable.
+    void useFeatureStore.getState().load();
     // The sidecar enforces some AI permission settings itself (background
     // tasks, bash deny list); keep its copy in step with localStorage.
     startAiSettingsMirror();

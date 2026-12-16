@@ -1,3 +1,5 @@
+import { useFeature, useFeatures } from '../../features/store'
+import { workspaceSections } from '../../features/tabFeatures'
 import { useState, useCallback, useEffect } from 'react'
 import type { WorkspaceConfig } from '../../types/workspace'
 import { getClient } from '../../api/client'
@@ -9,7 +11,6 @@ import type { Script } from '../../api/scripts'
 import ApiClientSection from '../api/ApiClientSection'
 import type { ApiRequestTabInit } from '../../types/apiRequest'
 import type { QuickActionResult } from '../../types/quickAction'
-import { useCapabilitiesStore } from '../../stores/capabilitiesStore'
 import Tooltip from '../Tooltip'
 
 interface WorkspacesPanelProps {
@@ -96,9 +97,10 @@ export default function WorkspacesPanel({
   const [apiCollapsed, setApiCollapsed] = usePersistedState(
     'workspacesPanel.apiCollapsed', false,
   )
-  // API resources are a local-integrations feature; the controller hides
-  // them in enterprise mode (same gate as the former Settings tab).
-  const hasApiClient = useCapabilitiesStore((s) => s.hasFeature('local_integrations'))
+  // The API client is its own feature (Settings → Features).
+  const hasApiClient = useFeature('apis', 'local_integrations')
+  // Each section is its own feature (Settings → Features).
+  const sections = workspaceSections(useFeatures())
   const revealApi = useCallback(() => setApiCollapsed(false), [setApiCollapsed])
   const [explorerCollapsed, setExplorerCollapsed] = usePersistedState(
     'workspacesPanel.explorerCollapsed', false,
@@ -168,6 +170,7 @@ export default function WorkspacesPanel({
 
   return (
     <div className="workspace-panel-sidebar">
+      {sections.scripts && (<>
       {/* ── Python Engine section ── */}
       <div
         className="workspace-panel-section-header"
@@ -186,7 +189,9 @@ export default function WorkspacesPanel({
           />
         </div>
       )}
+      </>)}
 
+      {sections.workspaces && (<>
       {/* ── Workspaces section ── */}
       <div
         className="workspace-panel-section-header"
@@ -267,6 +272,7 @@ export default function WorkspacesPanel({
         className="workspace-sidebar-explorer-target"
         style={{ display: explorerCollapsed ? 'none' : undefined, flex: wsCollapsed ? 1 : undefined }}
       />
+      </>)}
 
       {/* ── API client section (resources → saved requests) ── */}
       {hasApiClient && (

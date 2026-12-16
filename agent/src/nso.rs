@@ -31,6 +31,7 @@ use crate::models::{
 };
 
 const YANG_JSON: &str = "application/yang-data+json";
+const YANG_XML: &str = "application/yang-data+xml";
 
 /// JSON-RPC methods the UI may call. All are reads; writes go through
 /// RESTCONF where dry-run and the AI permission gate apply.
@@ -161,7 +162,7 @@ pub async fn set_session_nso_link(
 // === Client ===
 
 /// A connection to one NSO server, built from a source's API Resource.
-struct NsoClient {
+pub(crate) struct NsoClient {
     base_url: String,
     username: String,
     password: String,
@@ -182,7 +183,7 @@ fn normalize_base_url(raw: &str) -> String {
 }
 
 impl NsoClient {
-    async fn for_source(state: &AppState, source_id: &str) -> Result<Self, ApiError> {
+    pub(crate) async fn for_source(state: &AppState, source_id: &str) -> Result<Self, ApiError> {
         let source = state.provider.get_nso_source(source_id).await?;
         let resource = state
             .provider
@@ -234,7 +235,7 @@ impl NsoClient {
 
     /// One RESTCONF request. `path` is relative to the RESTCONF root and may
     /// carry a query string. Transport failures come back as `status: 0`.
-    async fn restconf(&self, method: &reqwest::Method, path: &str, body: Option<&Value>) -> NsoRestconfResponse {
+    pub(crate) async fn restconf(&self, method: &reqwest::Method, path: &str, body: Option<&RequestBody>) -> NsoRestconfResponse {
         let url = format!("{}/restconf{}", self.base_url, path);
         let mut rb = self
             .http
@@ -242,7 +243,7 @@ impl NsoClient {
             .basic_auth(&self.username, Some(&self.password))
             .header("Accept", YANG_JSON);
         if let Some(b) = body {
-            rb = rb.header("Content-Type", YANG_JSON).body(b.to_string());
+            rb = rb.header("Content-Type", b.content_type).body(b.text.clone());
         }
         match rb.send().await {
             Ok(resp) => {
@@ -520,6 +521,9 @@ pub struct NsoRestconfRequest {
     pub path: String,
     #[serde(default)]
     pub body: Option<Value>,
+    /// An XML body, sent as `application/yang-data+xml` (instead of `body`).
+    #[serde(default)]
+    pub body_xml: Option<String>,
     /// When set on an edit, ask NSO for a dry-run in this output format
     /// (`native`, `cli`, `xml` or `cli-c`) instead of committing.
     #[serde(default)]
@@ -542,22 +546,41 @@ pub struct NsoRestconfResponse {
     pub dry_run_confirmed: bool,
 }
 
+/// The encoded request body and its content type.
+#[derive(Debug, PartialEq)]
+pub(crate) struct RequestBody {
+    pub(crate) content_type: &'static str,
+    pub(crate) text: String,
+}
+
+fn request_body(req: &NsoRestconfRequest) -> Result<Option<RequestBody>, ApiError> {
+    body_of(&req.body, &req.body_xml)
+}
+
+/// A JSON or XML body (never both).
+pub(crate) fn body_of(body: &Option<Value>, body_xml: &Option<String>) -> Result<Option<RequestBody>, ApiError> {
+    match (body, body_xml) {
+        (Some(_), Some(_)) => Err(err("VALIDATION", "Send either body or body_xml, not both")),
+        (Some(v), None) => Ok(Some(RequestBody {
+            content_type: YANG_JSON,
+            text: v.to_string(),
+        })),
+        (None, Some(x)) => Ok(Some(RequestBody {
+            content_type: YANG_XML,
+            text: x.clone(),
+        })),
+        (None, None) => Ok(None),
+    }
+}
+
 pub async fn nso_restconf(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
     Json(req): Json<NsoRestconfRequest>,
 ) -> Result<Json<NsoRestconfResponse>, ApiError> {
-    let method = match req.method.to_ascii_uppercase().as_str() {
-        "GET" => reqwest::Method::GET,
-        "POST" => reqwest::Method::POST,
-        "PUT" => reqwest::Method::PUT,
-        "PATCH" => reqwest::Method::PATCH,
-        "DELETE" => reqwest::Method::DELETE,
-        "HEAD" => reqwest::Method::HEAD,
-        "OPTIONS" => reqwest::Method::OPTIONS,
-        other => return Err(err("VALIDATION", format!("Unsupported method: {}", other))),
-    };
+    let method = parse_method(&req.method)?;
     validate_restconf_path(&req.path)?;
+    let body = request_body(&req)?;
     let is_edit = matches!(
         method,
         reqwest::Method::POST | reqwest::Method::PUT | reqwest::Method::PATCH | reqwest::Method::DELETE
@@ -565,7 +588,7 @@ pub async fn nso_restconf(
     let client = NsoClient::for_source(&state, &id).await?;
 
     let Some(format) = req.dry_run.as_deref() else {
-        return Ok(Json(client.restconf(&method, &req.path, req.body.as_ref()).await));
+        return Ok(Json(client.restconf(&method, &req.path, body.as_ref()).await));
     };
     if !is_edit {
         return Err(err("VALIDATION", "dry_run only applies to POST, PUT, PATCH and DELETE"));
@@ -576,18 +599,53 @@ pub async fn nso_restconf(
     if req.path.contains("dry-run") || req.path.contains("params=") {
         return Err(err("VALIDATION", "Do not put dry-run or params in the path when dry_run is set"));
     }
+    Ok(Json(send_dry_run(&client, &method, &req.path, body.as_ref(), format).await))
+}
 
+pub(crate) fn parse_method(m: &str) -> Result<reqwest::Method, ApiError> {
+    Ok(match m.to_ascii_uppercase().as_str() {
+        "GET" => reqwest::Method::GET,
+        "POST" => reqwest::Method::POST,
+        "PUT" => reqwest::Method::PUT,
+        "PATCH" => reqwest::Method::PATCH,
+        "DELETE" => reqwest::Method::DELETE,
+        "HEAD" => reqwest::Method::HEAD,
+        "OPTIONS" => reqwest::Method::OPTIONS,
+        other => return Err(err("VALIDATION", format!("Unsupported method: {}", other))),
+    })
+}
+
+pub(crate) fn check_restconf_path(path: &str) -> Result<(), ApiError> {
+    validate_restconf_path(path)
+}
+
+pub(crate) fn with_query(path: &str, query: &str) -> String {
+    if query.is_empty() {
+        path.to_string()
+    } else {
+        append_query(path, query)
+    }
+}
+
+/// Send an edit as a dry-run in `format` (native, cli, xml or cli-c).
+pub(crate) async fn send_dry_run(
+    client: &NsoClient,
+    method: &reqwest::Method,
+    path: &str,
+    body: Option<&RequestBody>,
+    format: &str,
+) -> NsoRestconfResponse {
     // NSO up to 6.x takes `?dry-run=<format>`; newer releases take the commit
     // parameters as base64 JSON in `?params=`. Try the classic form, and fall
     // back when NSO answers 400.
     let classic_format = if format == "cli-c" { "cli" } else { format };
-    let classic_path = append_query(&req.path, &format!("dry-run={}", classic_format));
-    let mut first = client.restconf(&method, &classic_path, req.body.as_ref()).await;
+    let classic_path = append_query(path, &format!("dry-run={}", classic_format));
+    let mut first = client.restconf(method, &classic_path, body).await;
     let mut result = if first.status == 400 {
         let encoded = base64::engine::general_purpose::STANDARD
             .encode(json!({"dry-run": {"outformat": format}}).to_string());
-        let params_path = append_query(&req.path, &format!("params={}", urlencoding::encode(&encoded)));
-        let second = client.restconf(&method, &params_path, req.body.as_ref()).await;
+        let params_path = append_query(path, &format!("params={}", urlencoding::encode(&encoded)));
+        let second = client.restconf(method, &params_path, body).await;
         let second_rejects_params = second.status == 400
             && second
                 .error
@@ -609,7 +667,7 @@ pub async fn nso_restconf(
         .as_ref()
         .map(|d| has_dry_run_result(d, 2))
         .unwrap_or(false);
-    Ok(Json(result))
+    result
 }
 
 // === JSON-RPC (schema and other reads) ===
@@ -755,6 +813,47 @@ mod tests {
         assert!(validate_restconf_path("/data/x\r\nHost: evil").is_err());
         assert!(validate_restconf_path("//evil.example/x").is_err());
         assert!(validate_restconf_path("/data/x#frag").is_err());
+    }
+
+    #[test]
+    fn request_body_picks_json_or_xml() {
+        let json_req = NsoRestconfRequest {
+            method: "PATCH".into(),
+            path: "/data".into(),
+            body: Some(json!({"x:y": {}})),
+            body_xml: None,
+            dry_run: None,
+        };
+        assert_eq!(
+            request_body(&json_req).unwrap(),
+            Some(RequestBody {
+                content_type: YANG_JSON,
+                text: "{\"x:y\":{}}".into()
+            })
+        );
+        let xml_req = NsoRestconfRequest {
+            body: None,
+            body_xml: Some("<y xmlns=\"x\"/>".into()),
+            ..json_req
+        };
+        assert_eq!(
+            request_body(&xml_req).unwrap(),
+            Some(RequestBody {
+                content_type: YANG_XML,
+                text: "<y xmlns=\"x\"/>".into()
+            })
+        );
+        let both = NsoRestconfRequest {
+            body: Some(json!({})),
+            ..xml_req
+        };
+        assert!(request_body(&both).is_err());
+        let none = NsoRestconfRequest {
+            body: None,
+            body_xml: None,
+            ..both
+        };
+        assert_eq!(request_body(&none).unwrap(), None);
     }
 
     #[test]

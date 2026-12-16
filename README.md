@@ -20,6 +20,10 @@ SSH, Telnet, and SFTP with an encrypted credential vault, network-aware AI, and 
 - Integrations with NetBox, LibreNMS, and Netdisco
 - Customizable highlighting, snippets, custom commands, jump hosts, tunnels, scripts
 
+## Features are opt-in
+
+A fresh install opens to the core only: terminal sessions, the credential vault and settings. Everything else (AI, MOPs, topology, documents, the API client, workspaces, scripts, NSO, integrations, SFTP, tunnels, snippets and the rest) is a switch on **Settings → Features**, off until you turn it on. A feature that is off has no menus or panels and does nothing in the background, and with AI off no AI call can run.
+
 ## Install
 
 Download the signed installer for your platform from [netstacks.net/download](https://netstacks.net/download).

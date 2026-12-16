@@ -7,7 +7,24 @@ export interface MopDocumentAssertionResult {
   detail?: string | null;
 }
 
-export interface MopDocumentExecutionStep {
+/** NSO step fields the document reads (typed loosely, like the rest). */
+export interface MopDocumentNsoFields {
+  execution_source?: string;
+  nso_kind?: string;
+  nso_target_label?: string;
+  nso_request?: { method: string; path: string; body?: unknown; body_xml?: string } | null;
+}
+
+export interface MopDocumentNsoResults {
+  nso_dry_run_output?: string | null;
+  nso_rollback_id?: number | null;
+  nso_commit_queue_id?: string | null;
+  nso_modifications?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+}
+
+export interface MopDocumentExecutionStep extends MopDocumentNsoFields, MopDocumentNsoResults {
   order: number;
   type: string;
   command: string;
@@ -48,7 +65,7 @@ export interface MopDocumentData {
     failedSteps: number;
     skippedSteps: number;
   };
-  steps: Array<{ step_type: string; command: string; description?: string; expected_output?: string }>;
+  steps: Array<{ step_type: string; command: string; description?: string; expected_output?: string } & MopDocumentNsoFields>;
 }
 
 export interface MopDocumentOptions {
@@ -102,8 +119,63 @@ function nonEmptyLines(text: string | undefined): string[] {
   return (text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 }
 
+function isNso(s: MopDocumentNsoFields): boolean {
+  return s.execution_source === 'nso';
+}
+
+function nsoTitle(s: MopDocumentNsoFields): string {
+  return `NSO ${s.nso_kind || 'step'}: ${s.nso_target_label || 'not configured'}`;
+}
+
+/** Fenced block whose fence is longer than any backtick run inside. */
+function fenced(text: string, lang: string): string {
+  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map(m => m[0].length));
+  const fence = '`'.repeat(longest + 1);
+  return `${fence}${lang}\n${text.replace(/\n+$/, '')}\n${fence}\n`;
+}
+
+/** Appendix entry for one plan NSO step: what is sent. */
+function nsoAppendixEntry(s: { command: string; description?: string } & MopDocumentNsoFields, index: number): string[] {
+  const out = [`### ${index}. ${nsoTitle(s)}\n`];
+  if (s.description) out.push(`${s.description}\n`);
+  const req = s.nso_request;
+  if (s.nso_kind === 'config') {
+    out.push('**Device commands** (sent through NSO\'s CLI, dry-run first):\n');
+    out.push(fenced(s.command || '', 'text'));
+  } else if (s.nso_kind === 'rollback') {
+    out.push('Undoes the NSO commit of the step it targets (selective rollback); the rollback file is shown before it is applied.\n');
+  } else if (req) {
+    out.push(`**Request:** ${inlineCode(`${req.method} ${req.path}`)}\n`);
+    if (req.body_xml) out.push(fenced(req.body_xml, 'xml'));
+    else if (req.body !== undefined && req.body !== null) out.push(fenced(JSON.stringify(req.body, null, 2), 'json'));
+  } else {
+    out.push('_Not configured._\n');
+  }
+  return out;
+}
+
+function nsoResultEntry(s: MopDocumentExecutionStep): string[] {
+  const out = [`#### ${nsoTitle(s)} — ${capitalize(s.status || 'pending')}\n`];
+  if (s.nso_dry_run_output) {
+    out.push(s.nso_kind === 'rollback' ? '**Rollback file:**\n' : '**Dry-run:**\n');
+    out.push(fenced(s.nso_dry_run_output, 'text'));
+  }
+  const facts: string[] = [];
+  if (s.approved_by) facts.push(`Approved by ${s.approved_by}${s.approved_at ? ` at ${formatDate(s.approved_at)}` : ''}`);
+  if (s.nso_rollback_id != null) facts.push(`Rollback file: ${s.nso_rollback_id}`);
+  if (s.nso_commit_queue_id) facts.push(`Commit queue item: ${s.nso_commit_queue_id}`);
+  if (s.error_message) facts.push(`Error: ${s.error_message}`);
+  for (const f of facts) out.push(`- ${f}`);
+  if (facts.length) out.push('');
+  if (s.nso_modifications) {
+    out.push('**What NSO changed on the devices:**\n');
+    out.push(fenced(s.nso_modifications, 'text'));
+  }
+  return out;
+}
+
 function stepTable(
-  steps: Array<{ command: string; description?: string; expected_output?: string }>,
+  steps: Array<{ command: string; description?: string; expected_output?: string } & MopDocumentNsoFields>,
 ): string {
   if (steps.length === 0) return '_No steps defined._\n';
   const lines: string[] = [];
@@ -113,7 +185,7 @@ function stepTable(
   // listed under the table instead.
   const multiLine: Array<{ index: number; command: string; lines: string[] }> = [];
   steps.forEach((s, i) => {
-    const cmd = s.command ? cellCode(s.command) : '';
+    const cmd = isNso(s) ? escapeTableCell(nsoTitle(s)) : s.command ? cellCode(s.command) : '';
     const desc = escapeTableCell(s.description || '');
     const expectedLines = nonEmptyLines(s.expected_output);
     let expected = '';
@@ -195,6 +267,13 @@ export function generateMopDocument(data: MopDocumentData, options: MopDocumentO
     sections.push(stepTable(sectionSteps));
   }
 
+  // NSO appendix: what each NSO step sends
+  const nsoSteps = data.steps.filter(isNso);
+  if (nsoSteps.length > 0) {
+    sections.push('## NSO Steps\n');
+    nsoSteps.forEach((s, i) => sections.push(...nsoAppendixEntry(s, i + 1)));
+  }
+
   // Execution results (only if execution data is present)
   if (data.execution) {
     const exec = data.execution;
@@ -258,6 +337,13 @@ export function generateMopDocument(data: MopDocumentData, options: MopDocumentO
       } else if (diff && !diff.has_changes) {
         sections.push('_No configuration changes detected._\n');
       }
+    }
+
+    // NSO results: dry-run reviewed, who approved, rollback file
+    const nsoResults = exec.devices.flatMap(d => d.steps.filter(isNso));
+    if (nsoResults.length > 0) {
+      sections.push('### NSO results\n');
+      for (const s of nsoResults) sections.push(...nsoResultEntry(s));
     }
 
     // AI Analysis

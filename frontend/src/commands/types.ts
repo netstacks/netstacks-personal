@@ -23,6 +23,8 @@
  *     must be cheap and pure.
  */
 
+import type { FeatureId } from '../features/registry'
+
 /**
  * Top-level category for a command. Drives grouping in the Command
  * Palette and helps the native menu builder decide which submenu owns
@@ -145,6 +147,13 @@ export interface Command {
 
   /** Category for grouping. See CommandCategory. */
   category: CommandCategory
+
+  /**
+   * The feature (Settings → Features) this command belongs to, when its id
+   * is not already covered by commands/commandFeatures.ts. While that
+   * feature is off the command is absent everywhere and does not run.
+   */
+  feature?: FeatureId
 
   /**
    * Optional accelerator in Tauri's format ("CmdOrCtrl+Shift+P").

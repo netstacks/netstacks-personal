@@ -267,6 +267,8 @@ pub struct ReactTask<'a> {
     pub config_mode: crate::ai::config_mode::ConfigModeHandle,
     /// What a failing tool call does to the run (see [`FailurePolicy`]).
     pub failure_policy: FailurePolicy,
+    /// Feature switches, handed to the model-call gate.
+    pub features: Arc<crate::features::FeatureSet>,
 }
 
 /// Per-run loop settings resolved from the agent config and sidecar settings.
@@ -346,13 +348,14 @@ pub async fn execute_react_loop_with_agent(
         agent_config.model.as_deref(),
     ).await;
 
-    let raw_provider = crate::ai::providers::create_provider(ai_config);
-    // Wrap with sanitization layer to scrub credentials/secrets before sending to AI
-    let ai_provider: Box<dyn crate::ai::providers::AiProvider> = Box::new(SanitizingProvider::new(
-        raw_provider,
+    // The provider comes through the gate: it scrubs credentials/secrets
+    // before anything is sent, and refuses every call while AI is off.
+    let ai_provider: Box<dyn crate::ai::providers::AiProvider> = SanitizingProvider::for_config(
+        ai_config,
         sanitizer_cache,
         data_provider.clone(),
-    ));
+        task.features.clone(),
+    );
 
     info!(
         task_id = %task_id,
@@ -970,6 +973,7 @@ mod loop_tests {
             approval_service: super::super::approvals::TaskApprovalService::new(h.store.clone()),
             config_mode: Arc::new(RwLock::new(None)),
             failure_policy,
+            features: Arc::new(crate::features::FeatureSet::all_on()),
         };
         let settings = LoopSettings {
             system_prompt: "s".into(),

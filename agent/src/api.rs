@@ -30,6 +30,14 @@ use crate::ssh::{
 
 /// Shared application state
 pub struct AppState {
+    /// Which optional features are on (Settings → Features).
+    pub features: Arc<crate::features::FeatureSet>,
+    /// True when this agent was launched with `--remote` on another host.
+    pub remote_mode: bool,
+    /// Handles of the background work started for features that are on.
+    pub background: crate::features::Background,
+    /// Open SFTP connections (shared with the `/api/sftp` routes).
+    pub sftp_manager: Arc<SftpManager>,
     pub provider: Arc<dyn DataProvider>,
     pub auth_token: String,
     /// Cached sanitizer for AI data scrubbing (None = needs rebuild from settings)
@@ -286,7 +294,8 @@ pub fn status_for_error_code(code: &str) -> StatusCode {
         | "INVALID_STEP"
         | "UNSUPPORTED_VERSION"
         | "NOT_CONFIGURED" => StatusCode::BAD_REQUEST,
-        "CONFLICT" | "INVALID_STATE" | "PHASE_IN_PROGRESS" => StatusCode::CONFLICT,
+        "CONFLICT" | "INVALID_STATE" | "PHASE_IN_PROGRESS" | "NSO_NOT_APPROVABLE"
+        | "NSO_DRY_RUN_CHANGED" => StatusCode::CONFLICT,
         "GIT_CMD_FAILED" => StatusCode::UNPROCESSABLE_ENTITY,
         "CONNECTION_FAILED" | "CHANNEL_ERROR" => StatusCode::BAD_GATEWAY,
         "RATE_LIMITED" => StatusCode::TOO_MANY_REQUESTS,
@@ -1259,11 +1268,23 @@ pub async fn get_setting(
     Ok(Json(value))
 }
 
+/// Feature switches change only through `/features`, which also starts and
+/// stops the feature's work; the generic settings routes refuse their keys.
+fn feature_setting_error() -> ApiError {
+    ApiError {
+        error: "Feature switches are changed in Settings → Features (the /features API), not as settings".to_string(),
+        code: "VALIDATION".to_string(),
+    }
+}
+
 /// Delete a setting value ("reset to default"). 204 whether or not it existed.
 pub async fn delete_setting(
     State(state): State<Arc<AppState>>,
     Path(key): Path<String>,
 ) -> Result<StatusCode, ApiError> {
+    if key.starts_with(crate::features::SETTING_PREFIX) {
+        return Err(feature_setting_error());
+    }
     state.provider.delete_setting(&key).await?;
     if key == "ai.sanitization_config" {
         *state.sanitizer.write().await = None;
@@ -1282,6 +1303,9 @@ pub async fn set_setting(
     // It used to flip a global "disable strict host-key checking" flag
     // for every SSH/SFTP/MOP connection; that flag is gone. Per-session
     // opt-in is the only remaining escape hatch.
+    if key.starts_with(crate::features::SETTING_PREFIX) {
+        return Err(feature_setting_error());
+    }
     if key == "ssh.hostKeyChecking" {
         return Err(ApiError {
             error: "ssh.hostKeyChecking is no longer configurable — strict host-key \
@@ -4205,6 +4229,22 @@ pub async fn ai_ssh_execute(
     State(state): State<Arc<AppState>>,
     Json(req): Json<AiSshExecuteRequest>,
 ) -> Result<Json<AiSshExecuteResponse>, ApiError> {
+    filtered_ssh_execute(&state, req).await.map(Json)
+}
+
+/// `POST /mop/test-command` — the MOP Test Terminal's own route, so testing a
+/// step does not depend on the AI feature. Same request, response and
+/// read-only filter as the AI tool route.
+pub async fn mop_test_command(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<AiSshExecuteRequest>,
+) -> Result<Json<AiSshExecuteResponse>, ApiError> {
+    filtered_ssh_execute(&state, req).await.map(Json)
+}
+
+/// Run one command (or a short batch) on a session's device after the
+/// read-only filter has passed every command.
+async fn filtered_ssh_execute(state: &Arc<AppState>, req: AiSshExecuteRequest) -> Result<AiSshExecuteResponse, ApiError> {
     use crate::tasks::tools::filter::CommandFilter;
 
     // Resolve `command` / `commands` into a single Vec<String>.
@@ -4329,7 +4369,7 @@ pub async fn ai_ssh_execute(
         )
         .await;
         let success = result.status == ssh::CommandStatus::Success;
-        return Ok(Json(AiSshExecuteResponse {
+        return Ok(AiSshExecuteResponse {
             success,
             output: result.output,
             error: result.error,
@@ -4337,7 +4377,7 @@ pub async fn ai_ssh_execute(
             results: None,
             exit_code: result.exit_code,
             request_id: None,
-        }));
+        });
     }
 
     // Batch path: open ONE shell session and run all commands sequentially
@@ -4429,7 +4469,7 @@ pub async fn ai_ssh_execute(
         (aggregated_output, None)
     };
 
-    Ok(Json(AiSshExecuteResponse {
+    Ok(AiSshExecuteResponse {
         success: all_success,
         output: final_output,
         error: if all_success {
@@ -4441,7 +4481,7 @@ pub async fn ai_ssh_execute(
         results: Some(results),
         exit_code: None,
         request_id: req_id,
-    }))
+    })
 }
 
 // === AI Bash Execution Endpoint ===
@@ -4970,7 +5010,7 @@ async fn get_session_name(state: &Arc<AppState>, session_id: &str) -> String {
 
 /// Shared SFTP state
 pub struct SftpState {
-    pub manager: SftpManager,
+    pub manager: Arc<SftpManager>,
     pub app_state: Arc<AppState>,
 }
 
@@ -5368,6 +5408,8 @@ pub async fn remote_agent_deploy(
     Json(req): Json<crate::remote_agents::DeployRequest>,
 ) -> Result<Json<crate::remote_agents::DeployResponse>, ApiError> {
     let result = state.remote_agent_manager.deploy(&state, req).await?;
+    // The new agent starts with every feature off; give it this app's set.
+    state.remote_agent_manager.push_features(&state.features.enabled()).await;
     Ok(Json(result))
 }
 
@@ -5531,22 +5573,7 @@ pub async fn export_mop_package(
     let steps: Vec<MopPackageStep> = change
         .mop_steps
         .iter()
-        .map(|s| MopPackageStep {
-            order: s.order,
-            step_type: s.step_type.clone(),
-            command: s.command.clone(),
-            description: s.description.clone(),
-            expected_output: s.expected_output.clone(),
-            execution_source: s.execution_source.clone(),
-            quick_action_id: s.quick_action_id.clone(),
-            quick_action_variables: s.quick_action_variables.clone(),
-            script_id: s.script_id.clone(),
-            script_args: s.script_args.clone(),
-            paired_step_id: s.paired_step_id.clone(),
-            output_format: s.output_format.clone(),
-            device_scope: s.device_scope.clone(),
-            device_ids: s.device_ids.clone(),
-        })
+        .map(mop_step_to_package_step)
         .collect();
 
     // Resolve device_overrides keys from session IDs to "name (host)"
@@ -5557,22 +5584,7 @@ pub async fn export_mop_package(
                 let key = session_map.get(&session_id).cloned().unwrap_or(session_id);
                 let pkg_steps: Vec<MopPackageStep> = steps
                     .iter()
-                    .map(|s| MopPackageStep {
-                        order: s.order,
-                        step_type: s.step_type.clone(),
-                        command: s.command.clone(),
-                        description: s.description.clone(),
-                        expected_output: s.expected_output.clone(),
-                        execution_source: s.execution_source.clone(),
-                        quick_action_id: s.quick_action_id.clone(),
-                        quick_action_variables: s.quick_action_variables.clone(),
-                        script_id: s.script_id.clone(),
-                        script_args: s.script_args.clone(),
-                        paired_step_id: s.paired_step_id.clone(),
-                        output_format: s.output_format.clone(),
-                        device_scope: s.device_scope.clone(),
-                        device_ids: s.device_ids.clone(),
-                    })
+                    .map(mop_step_to_package_step)
                     .collect();
                 (key, pkg_steps)
             })
@@ -5667,6 +5679,53 @@ pub async fn export_mop_package(
 }
 
 /// A package step becomes a fresh plan step: new id, `pending`, no output.
+/// Plan step → portable package step (instance data stripped).
+fn mop_step_to_package_step(s: &MopStep) -> MopPackageStep {
+    MopPackageStep {
+        id: Some(s.id.clone()),
+        order: s.order,
+        step_type: s.step_type.clone(),
+        command: s.command.clone(),
+        description: s.description.clone(),
+        expected_output: s.expected_output.clone(),
+        execution_source: s.execution_source.clone(),
+        quick_action_id: s.quick_action_id.clone(),
+        quick_action_variables: s.quick_action_variables.clone(),
+        script_id: s.script_id.clone(),
+        script_args: s.script_args.clone(),
+        paired_step_id: s.paired_step_id.clone(),
+        output_format: s.output_format.clone(),
+        device_scope: s.device_scope.clone(),
+        device_ids: s.device_ids.clone(),
+        nso: NsoStepSpec {
+            nso_devices: None,
+            ..s.nso.clone()
+        },
+        nso_path: s.nso_path.clone(),
+        nso_keys: s.nso_keys.clone(),
+        nso_operation: s.nso_operation.clone(),
+        nso_body: s.nso_body.clone(),
+        nso_body_format: s.nso_body_format.clone(),
+    }
+}
+
+/// Package steps → plan steps with fresh ids; an NSO rollback's target is
+/// re-pointed at the new id of the step it undoes.
+fn package_steps_to_mop_steps(steps: &[MopPackageStep]) -> Vec<MopStep> {
+    let mut out: Vec<MopStep> = steps.iter().map(package_step_to_mop_step).collect();
+    let ids: std::collections::HashMap<String, String> = steps
+        .iter()
+        .zip(out.iter())
+        .filter_map(|(p, m)| p.id.clone().map(|old| (old, m.id.clone())))
+        .collect();
+    for step in out.iter_mut() {
+        if let Some(target) = step.nso.nso_rollback_of.as_ref() {
+            step.nso.nso_rollback_of = ids.get(target).cloned();
+        }
+    }
+    out
+}
+
 fn package_step_to_mop_step(s: &MopPackageStep) -> MopStep {
     MopStep {
         id: uuid::Uuid::new_v4().to_string(),
@@ -5688,6 +5747,12 @@ fn package_step_to_mop_step(s: &MopPackageStep) -> MopStep {
         ai_feedback: None,
         device_scope: s.device_scope.clone(),
         device_ids: s.device_ids.clone(),
+        nso: s.nso.clone(),
+        nso_path: s.nso_path.clone(),
+        nso_keys: s.nso_keys.clone(),
+        nso_operation: s.nso_operation.clone(),
+        nso_body: s.nso_body.clone(),
+        nso_body_format: s.nso_body_format.clone(),
     }
 }
 
@@ -5724,7 +5789,7 @@ pub async fn import_mop_package(
 
     // Convert MopPackageStep → MopStep (new UUIDs, status=pending) and apply
     // the same validation as `POST /changes` (400 VALIDATION with the index).
-    let mop_steps: Vec<MopStep> = pkg.mop.steps.iter().map(package_step_to_mop_step).collect();
+    let mop_steps: Vec<MopStep> = package_steps_to_mop_steps(&pkg.mop.steps);
     validate_mop_steps("mop.steps", &mop_steps)?;
     let steps_imported = mop_steps.len();
 
@@ -5739,7 +5804,7 @@ pub async fn import_mop_package(
         let mut resolved: std::collections::HashMap<String, Vec<MopStep>> =
             std::collections::HashMap::new();
         for (key, pkg_steps) in overrides {
-            let steps: Vec<MopStep> = pkg_steps.iter().map(package_step_to_mop_step).collect();
+            let steps: Vec<MopStep> = package_steps_to_mop_steps(&pkg_steps);
             validate_mop_steps(&format!("mop.device_overrides[{}]", key), &steps)?;
             if let Some(session_id) = resolve_session_from_key(&key, &sessions) {
                 resolved_session_ids.push(session_id.clone());
@@ -8868,7 +8933,24 @@ fn validate_mop_steps(label: &str, steps: &[MopStep]) -> Result<(), ApiError> {
                 MOP_STEP_STATUSES.join(", ")
             )));
         }
-        if step.command.trim().is_empty() {
+        let nso = step.execution_source.as_deref() == Some("nso");
+        if nso {
+            if let Some(kind) = step.nso.nso_kind.as_deref() {
+                if !NSO_STEP_KINDS.contains(&kind) {
+                    return Err(validation_error(format!(
+                        "{}[{}].nso_kind '{}' is not one of {}",
+                        label,
+                        i,
+                        kind,
+                        NSO_STEP_KINDS.join(", ")
+                    )));
+                }
+            }
+        }
+        // NSO steps carry their request in nso_request; only a device-config
+        // step's payload is its command text.
+        let needs_command = !nso || step.nso.nso_kind.as_deref() == Some("config");
+        if needs_command && step.command.trim().is_empty() {
             return Err(validation_error(format!(
                 "{}[{}].command must be non-empty",
                 label, i
@@ -8877,6 +8959,8 @@ fn validate_mop_steps(label: &str, steps: &[MopStep]) -> Result<(), ApiError> {
     }
     Ok(())
 }
+
+const NSO_STEP_KINDS: [&str; 5] = ["service", "config", "payload", "check", "rollback"];
 
 /// `POST /changes` / `PUT /changes/:id`: the plan steps and every device
 /// override list obey the same rules as template steps. Override keys are
@@ -9321,12 +9405,40 @@ pub async fn abort_mop_execution(
     Ok(Json(execution))
 }
 
+/// What abort does to a step: running → failed, not yet run (or an NSO
+/// dry-run waiting for approval) → skipped; finished steps keep their verdict.
+fn abort_step_status(status: &StepExecutionStatus) -> Option<StepExecutionStatus> {
+    match status {
+        StepExecutionStatus::Running => Some(StepExecutionStatus::Failed),
+        StepExecutionStatus::Pending | StepExecutionStatus::AwaitingApproval => {
+            Some(StepExecutionStatus::Skipped)
+        }
+        _ => None,
+    }
+}
+
+/// What abort does to a device row: running, or an NSO lane waiting for an
+/// approval, is closed as failed.
+fn abort_device_status(status: &DeviceExecutionStatus) -> Option<DeviceExecutionStatus> {
+    match status {
+        DeviceExecutionStatus::Running | DeviceExecutionStatus::Waiting => {
+            Some(DeviceExecutionStatus::Failed)
+        }
+        _ => None,
+    }
+}
+
+/// NSO commit / reject decisions are only taken on a live execution.
+fn nso_decision_open(status: &ExecutionStatus) -> bool {
+    matches!(status, ExecutionStatus::Running | ExecutionStatus::Paused)
+}
+
 async fn cascade_abort(state: &AppState, exec_id: &str) -> Result<(), ApiError> {
     let now = chrono::Utc::now();
     for device in state.provider.list_mop_execution_devices(exec_id).await? {
-        if device.status == DeviceExecutionStatus::Running {
+        if let Some(status) = abort_device_status(&device.status) {
             let update = UpdateMopExecutionDevice {
-                status: Some(DeviceExecutionStatus::Failed),
+                status: Some(status),
                 error_message: Some(Some("aborted".to_string())),
                 completed_at: Some(Some(now)),
                 ..Default::default()
@@ -9337,10 +9449,8 @@ async fn cascade_abort(state: &AppState, exec_id: &str) -> Result<(), ApiError> 
                 .await?;
         }
         for step in state.provider.list_mop_execution_steps(&device.id).await? {
-            let new_status = match step.status {
-                StepExecutionStatus::Running => StepExecutionStatus::Failed,
-                StepExecutionStatus::Pending => StepExecutionStatus::Skipped,
-                _ => continue,
+            let Some(new_status) = abort_step_status(&step.status) else {
+                continue;
             };
             let update = UpdateMopExecutionStep {
                 status: Some(new_status),
@@ -9692,6 +9802,15 @@ pub async fn list_execution_steps(
     Ok(Json(steps))
 }
 
+/// The first step that is missing its command. NSO steps carry their request
+/// in `nso_*`, so only an NSO device-config step needs command text.
+fn blank_command_step(steps: &[NewMopExecutionStep]) -> Option<usize> {
+    steps.iter().position(|s| {
+        let nso_request_only = s.execution_source == "nso" && s.nso.nso_kind.as_deref() != Some("config");
+        s.command.trim().is_empty() && !nso_request_only
+    })
+}
+
 /// Add steps to a device (bulk create)
 pub async fn add_execution_steps(
     State(state): State<Arc<AppState>>,
@@ -9699,7 +9818,7 @@ pub async fn add_execution_steps(
     Json(steps): Json<Vec<NewMopExecutionStep>>,
 ) -> Result<(StatusCode, Json<Vec<MopExecutionStep>>), ApiError> {
     let _ = load_execution_device(state.provider.as_ref(), &exec_id, &device_id).await?;
-    if let Some(i) = steps.iter().position(|s| s.command.trim().is_empty()) {
+    if let Some(i) = blank_command_step(&steps) {
         return Err(validation_error(format!(
             "steps[{}].command must be non-empty",
             i
@@ -9810,7 +9929,7 @@ fn resolve_runtime_vars(template: &str, vars: &RuntimeVars<'_>) -> String {
 
 /// Placeholder names still present in `text` (after resolution), in order
 /// of first appearance, without duplicates.
-fn unresolved_placeholders(text: &str) -> Vec<String> {
+pub(crate) fn unresolved_placeholders(text: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     map_placeholders(text, |name| {
         if !names.iter().any(|n| n == name) {
@@ -9851,7 +9970,7 @@ fn resolve_runtime_vars_json(
 }
 
 /// Placeholders left in any string leaf of a resolved JSON value.
-fn unresolved_placeholders_json(value: &serde_json::Value) -> Vec<String> {
+pub(crate) fn unresolved_placeholders_json(value: &serde_json::Value) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     fn walk(value: &serde_json::Value, names: &mut Vec<String>) {
         match value {
@@ -10173,7 +10292,7 @@ fn evaluate_assertions(expected_output: &str, output: &str) -> (Vec<AssertionRes
 
 /// Outcome of running one step, ready to be persisted by `finalize_step_execution`.
 #[derive(Debug, Clone)]
-struct StepEvaluation {
+pub(crate) struct StepEvaluation {
     status: StepExecutionStatus,
     /// The step's OWN output — never the cumulative session transcript.
     output: String,
@@ -10298,6 +10417,7 @@ fn evaluate_generic_step(
 fn is_cli_step(step: &MopExecutionStep) -> bool {
     step.execution_source != "quick_action"
         && step.execution_source != "script"
+        && step.execution_source != "nso"
         && step.step_type != MopStepType::ApiAction
 }
 
@@ -10697,6 +10817,15 @@ async fn execute_step_inner(
     };
     let runtime_vars = RuntimeVars::for_device(&device);
 
+    if step.execution_source == "nso" {
+        let exec = state.provider.get_mop_execution(exec_id).await?;
+        let outcome =
+            crate::nso_mop::run_step(state, &exec, &device, &step, crate::nso_mop::NsoStage::Auto)
+                .await?;
+        return persist_nso_outcome(state.provider.as_ref(), Some(&guard), &step, outcome, start_time)
+            .await;
+    }
+
     // Handle quick_action execution source (or legacy api_action step type)
     if step.execution_source == "quick_action" || step.step_type == MopStepType::ApiAction {
         let action_id = step.quick_action_id.as_deref().unwrap_or(&step.command);
@@ -10820,12 +10949,166 @@ async fn finalize_step_guarded(
     finalize_step_execution(guard.provider, step_id, eval, started_at, extra_fields).await
 }
 
+/// Store what an NSO run produced: a finished step, or one waiting for approval.
+async fn persist_nso_outcome(
+    provider: &dyn DataProvider,
+    guard: Option<&PhaseGuard<'_>>,
+    step: &MopExecutionStep,
+    outcome: crate::nso_mop::NsoOutcome,
+    start_time: chrono::DateTime<chrono::Utc>,
+) -> Result<MopExecutionStep, ApiError> {
+    use crate::nso_mop::NsoOutcome;
+    match outcome {
+        NsoOutcome::AwaitingApproval { output, result } => {
+            let update = UpdateMopExecutionStep {
+                status: Some(StepExecutionStatus::AwaitingApproval),
+                output: Some(Some(output)),
+                error_message: Some(None),
+                nso_result: Some(result),
+                ..Default::default()
+            };
+            Ok(provider.update_mop_execution_step(&step.id, update).await?)
+        }
+        NsoOutcome::Finished {
+            status,
+            output,
+            error,
+            result,
+            assert,
+        } => {
+            let eval = if assert {
+                evaluate_generic_step(status, output, step.expected_output.as_deref())
+            } else {
+                StepEvaluation {
+                    status,
+                    output,
+                    error_message: error.clone(),
+                    assertion_results: None,
+                }
+            };
+            let eval = StepEvaluation {
+                error_message: eval.error_message.or(error),
+                ..eval
+            };
+            let extra = UpdateMopExecutionStep {
+                nso_result: Some(result),
+                ..Default::default()
+            };
+            match guard {
+                Some(g) => finalize_step_guarded(g, &step.id, eval, start_time, Some(extra)).await,
+                None => finalize_step_execution(provider, &step.id, eval, start_time, Some(extra)).await,
+            }
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct NsoCommitRequest {
+    pub approved_by: String,
+}
+
+/// Approve & commit an NSO step that is waiting for approval. The dry-run is
+/// re-run first; a different answer refuses the commit (409).
+pub async fn commit_nso_step(
+    State(state): State<Arc<AppState>>,
+    Path((exec_id, step_id)): Path<(String, String)>,
+    Json(req): Json<NsoCommitRequest>,
+) -> Result<Json<MopExecutionStep>, ApiError> {
+    let approved_by = req.approved_by.trim().to_string();
+    if approved_by.is_empty() {
+        return Err(validation_error("approved_by is required"));
+    }
+    let (step, device) =
+        load_step_in_execution(state.provider.as_ref(), &exec_id, &step_id).await?;
+    if step.execution_source != "nso" {
+        return Err(validation_error("not an NSO step"));
+    }
+    let exec = require_execution_status(
+        state.provider.as_ref(),
+        &exec_id,
+        &[ExecutionStatus::Running, ExecutionStatus::Paused],
+    )
+    .await?;
+    let _lock = PhaseLock::acquire(&state, &device.id)?;
+    // Re-read under the lock: a reject or another commit may have landed
+    // between the first read and the lock.
+    let (step, _) = load_step_in_execution(state.provider.as_ref(), &exec_id, &step_id).await?;
+    let start_time = step.started_at.unwrap_or_else(chrono::Utc::now);
+    let outcome = crate::nso_mop::run_step(
+        &state,
+        &exec,
+        &device,
+        &step,
+        crate::nso_mop::NsoStage::Commit { approved_by },
+    )
+    .await?;
+    let step = persist_nso_outcome(state.provider.as_ref(), None, &step, outcome, start_time).await?;
+    Ok(Json(step))
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct NsoRejectRequest {
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// Reject an NSO step's dry-run: the step fails and nothing is committed.
+pub async fn reject_nso_step(
+    State(state): State<Arc<AppState>>,
+    Path((exec_id, step_id)): Path<(String, String)>,
+    body: Option<Json<NsoRejectRequest>>,
+) -> Result<Json<MopExecutionStep>, ApiError> {
+    let req = body.map(|Json(r)| r).unwrap_or_default();
+    let (_, device) = load_step_in_execution(state.provider.as_ref(), &exec_id, &step_id).await?;
+    let exec = state.provider.get_mop_execution(&exec_id).await?;
+    if !nso_decision_open(&exec.status) {
+        return Err(ApiError {
+            error: format!("Execution is {}; nothing can be rejected", exec.status),
+            code: "INVALID_STATE".to_string(),
+        });
+    }
+    // Same lock as commit: a reject never races an in-flight commit.
+    let _lock = PhaseLock::acquire(&state, &device.id)?;
+    let (step, _) = load_step_in_execution(state.provider.as_ref(), &exec_id, &step_id).await?;
+    if step.status != StepExecutionStatus::AwaitingApproval {
+        return Err(ApiError {
+            error: format!("Step is {}, not waiting for approval", step.status),
+            code: "NSO_NOT_APPROVABLE".to_string(),
+        });
+    }
+    let reason = req
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+        .map(|r| format!("Rejected: {}", r))
+        .unwrap_or_else(|| "Rejected".to_string());
+    let eval = StepEvaluation::failed(step.output.clone().unwrap_or_default(), reason);
+    let start_time = step.started_at.unwrap_or_else(chrono::Utc::now);
+    let step =
+        finalize_step_execution(state.provider.as_ref(), &step.id, eval, start_time, None).await?;
+    Ok(Json(step))
+}
+
+/// An NSO step waiting for approval is approved by committing it, never by
+/// the generic "mark passed" override (that would skip the commit).
+fn generic_approve_allowed(step: &MopExecutionStep) -> Result<(), ApiError> {
+    if step.status == StepExecutionStatus::AwaitingApproval {
+        return Err(ApiError {
+            error: "This NSO step is waiting for Approve & commit".to_string(),
+            code: "NSO_NOT_APPROVABLE".to_string(),
+        });
+    }
+    Ok(())
+}
+
 /// Approve a step (mark as passed — engineer override, clears the error)
 pub async fn approve_step(
     State(state): State<Arc<AppState>>,
     Path((exec_id, step_id)): Path<(String, String)>,
 ) -> Result<Json<MopExecutionStep>, ApiError> {
     let (step, _) = load_step_in_execution(state.provider.as_ref(), &exec_id, &step_id).await?;
+    generic_approve_allowed(&step)?;
     let now = chrono::Utc::now();
     let duration_ms = step
         .started_at
@@ -10986,6 +11269,169 @@ pub struct PhaseExecutionResult {
     pub stopped_early: bool,
     /// First failing teardown command (`commit` / `write memory`), if any.
     pub post_command_error: Option<String>,
+    /// NSO lane: a step dry-ran and waits for Approve & commit / Reject; the
+    /// phase stopped there (not a failure) and resumes on the next run.
+    #[serde(default)]
+    pub awaiting_approval: bool,
+}
+
+/// What the NSO lane runs next in a phase.
+#[derive(Debug)]
+enum LanePlan {
+    /// Steps still pending, in order.
+    Run(Vec<MopExecutionStep>),
+    /// A step waits for approval (its id); nothing else runs until it is decided.
+    Blocked(String),
+}
+
+fn lane_plan(steps: &[MopExecutionStep], step_type: &MopStepType) -> LanePlan {
+    let mut phase: Vec<&MopExecutionStep> = steps.iter().filter(|s| &s.step_type == step_type).collect();
+    phase.sort_by_key(|s| s.step_order);
+    if let Some(w) = phase.iter().find(|s| s.status == StepExecutionStatus::AwaitingApproval) {
+        return LanePlan::Blocked(w.id.clone());
+    }
+    LanePlan::Run(
+        phase
+            .into_iter()
+            .filter(|s| s.status == StepExecutionStatus::Pending)
+            .cloned()
+            .collect(),
+    )
+}
+
+/// The lane row's status from its phase's steps.
+fn lane_device_status(steps: &[MopExecutionStep], step_type: &MopStepType) -> DeviceExecutionStatus {
+    let phase: Vec<&MopExecutionStep> = steps.iter().filter(|s| &s.step_type == step_type).collect();
+    if phase.iter().any(|s| s.status == StepExecutionStatus::Failed) {
+        DeviceExecutionStatus::Failed
+    } else if phase.iter().any(|s| s.status == StepExecutionStatus::AwaitingApproval) {
+        DeviceExecutionStatus::Waiting
+    } else if phase
+        .iter()
+        .any(|s| matches!(s.status, StepExecutionStatus::Pending | StepExecutionStatus::Running))
+    {
+        DeviceExecutionStatus::Running
+    } else {
+        DeviceExecutionStatus::Complete
+    }
+}
+
+/// The NSO lane: its steps run once (not per device), in order, each through
+/// the single-step path; a dry-run waiting for approval stops the phase.
+async fn run_lane_phase(
+    state: &Arc<AppState>,
+    exec_id: &str,
+    expected_status: ExecutionStatus,
+    device: &MopExecutionDevice,
+    step_type: MopStepType,
+    timeout: std::time::Duration,
+) -> Result<PhaseExecutionResult, ApiError> {
+    let guard = PhaseGuard {
+        provider: state.provider.as_ref(),
+        exec_id,
+        expected: expected_status,
+    };
+    let device_id = device.id.clone();
+    let steps = state.provider.list_mop_execution_steps(&device_id).await?;
+    let mut result = PhaseExecutionResult {
+        device_id: device_id.clone(),
+        step_type: step_type.to_string(),
+        steps_executed: 0,
+        steps_passed: 0,
+        steps_failed: 0,
+        steps_skipped: 0,
+        snapshot_id: None,
+        combined_output: String::new(),
+        stopped_early: false,
+        post_command_error: None,
+        awaiting_approval: false,
+    };
+    let queue = match lane_plan(&steps, &step_type) {
+        LanePlan::Blocked(id) => {
+            result.awaiting_approval = true;
+            result.combined_output = format!("Waiting for approval of step {}", id);
+            return Ok(result);
+        }
+        LanePlan::Run(q) => q,
+    };
+    if queue.is_empty() && steps.iter().all(|s| s.step_type != step_type) {
+        result.combined_output = "No steps to execute".to_string();
+        return Ok(result);
+    }
+    state
+        .provider
+        .update_mop_execution_device(
+            &device_id,
+            UpdateMopExecutionDevice {
+                status: Some(DeviceExecutionStatus::Running),
+                ..Default::default()
+            },
+        )
+        .await?;
+    let mut first_error: Option<String> = None;
+    for step in queue {
+        let label = step
+            .nso
+            .nso_target_label
+            .clone()
+            .or_else(|| step.description.clone())
+            .unwrap_or_else(|| format!("step {}", step.step_order + 1));
+        let done = execute_step_inner(state, exec_id, device, step, chrono::Utc::now(), timeout).await?;
+        if !result.combined_output.is_empty() {
+            result.combined_output.push_str("\n\n");
+        }
+        result.combined_output.push_str(&format!(
+            "=== [NSO] {} ===\n{}",
+            label,
+            done.output.clone().unwrap_or_default()
+        ));
+        match done.status {
+            StepExecutionStatus::AwaitingApproval => {
+                result.awaiting_approval = true;
+                break;
+            }
+            StepExecutionStatus::Failed => {
+                result.steps_failed += 1;
+                result.stopped_early = true;
+                first_error = done.error_message.clone();
+                break;
+            }
+            StepExecutionStatus::Skipped => result.steps_skipped += 1,
+            StepExecutionStatus::Passed | StepExecutionStatus::Mocked => result.steps_passed += 1,
+            _ => {}
+        }
+        if guard.interrupted_by().await?.is_some() {
+            result.stopped_early = true;
+            break;
+        }
+    }
+    result.steps_executed = result.steps_passed + result.steps_failed;
+    if let Some(status) = guard.interrupted_by().await? {
+        close_interrupted_device(state.provider.as_ref(), &device_id, &status).await?;
+        if status == ExecutionStatus::Aborted {
+            // An abort that landed during a dry-run: the cascade already ran,
+            // so close what this phase wrote after it (a fresh approval wait).
+            cascade_abort(state, exec_id).await?;
+        }
+        result.stopped_early = true;
+        return Ok(result);
+    }
+    let after = state.provider.list_mop_execution_steps(&device_id).await?;
+    let status = lane_device_status(&after, &step_type);
+    let finished = matches!(status, DeviceExecutionStatus::Complete | DeviceExecutionStatus::Failed);
+    state
+        .provider
+        .update_mop_execution_device(
+            &device_id,
+            UpdateMopExecutionDevice {
+                status: Some(status),
+                error_message: Some(first_error),
+                completed_at: Some(if finished { Some(chrono::Utc::now()) } else { None }),
+                ..Default::default()
+            },
+        )
+        .await?;
+    Ok(result)
 }
 
 /// Execute all steps of a phase for a device and capture snapshot
@@ -11162,6 +11608,9 @@ async fn run_device_phase(
         device.id,
         step_type
     );
+    if device.nso_source_id.is_some() {
+        return run_lane_phase(state, exec_id, expected_status, device, step_type, timeout).await;
+    }
     let device_id = device.id.clone();
     let guard = PhaseGuard {
         provider: state.provider.as_ref(),
@@ -11190,6 +11639,7 @@ async fn run_device_phase(
             combined_output: "No steps to execute".to_string(),
             stopped_early: false,
             post_command_error: None,
+            awaiting_approval: false,
         });
     }
 
@@ -11332,6 +11782,20 @@ async fn run_device_phase(
                 i += 1;
                 continue;
             }
+        }
+
+        // NSO steps run once on the NSO lane (`run_lane_phase`), never in a
+        // device's shell batch.
+        if step.execution_source == "nso" {
+            let step_start = mark_step_running(state.provider.as_ref(), &step.id).await?;
+            let eval = StepEvaluation::failed(String::new(), "NSO steps run on the NSO lane");
+            if !record_and_finalize(&guard, &mut tally, step, eval, " [NSO]", step_start, None)
+                .await?
+            {
+                break;
+            }
+            i += 1;
+            continue;
         }
 
         if step.execution_source == "quick_action" || step.step_type == MopStepType::ApiAction {
@@ -11557,6 +12021,7 @@ async fn run_device_phase(
             combined_output: tally.combined_output,
             stopped_early: true,
             post_command_error: tally.post_command_error,
+            awaiting_approval: false,
         });
     }
     let device_failed = tally.failed > 0 || tally.post_command_error.is_some();
@@ -11641,6 +12106,7 @@ async fn run_device_phase(
         combined_output: tally.combined_output,
         stopped_early: tally.stopped_early,
         post_command_error: tally.post_command_error,
+        awaiting_approval: false,
     })
 }
 
@@ -12301,13 +12767,12 @@ async fn load_mop_analysis_model(state: &AppState) -> MopAnalysisModel {
         Err(reason) => return MopAnalysisModel::Unavailable(reason),
     };
     let model = ai_config_model_label(&config);
-    let raw = ai::providers::create_provider(Some(config));
-    let provider: Box<dyn ai::providers::AiProvider> =
-        Box::new(ai::sanitizer::SanitizingProvider::new(
-            raw,
-            state.sanitizer.clone(),
-            state.provider.clone(),
-        ));
+    let provider = ai::sanitizer::SanitizingProvider::for_config(
+        Some(config),
+        state.sanitizer.clone(),
+        state.provider.clone(),
+        state.features.clone(),
+    );
     let profile = crate::db::ai_profile::get_profile(&state.pool)
         .await
         .ok()
@@ -13848,6 +14313,14 @@ pub async fn connect_mcp_server(
             error: e.to_string(),
             code: "CONNECTION_FAILED".to_string(),
         })?;
+    // AI switched off while this was connecting: do not keep the connection.
+    if !state.features.is_on(crate::features::Feature::Ai) {
+        let _ = state.mcp_client_manager.read().await.disconnect(&server_id).await;
+        return Err(ApiError {
+            error: "AI is turned off in Settings → Features".to_string(),
+            code: "FEATURE_DISABLED".to_string(),
+        });
+    }
 
     // Mark server as enabled
     sqlx::query("UPDATE mcp_servers SET enabled = 1 WHERE id = ?")
@@ -17779,6 +18252,7 @@ mod mop_tests {
             script_args: None,
             paired_step_id: None,
             output_format: None,
+            nso: Default::default(),
         })
     }
 
@@ -18166,7 +18640,90 @@ mod mop_tests {
             MopStepType::ApiAction,
             1,
             "cli"
-        )));
+        )));        assert!(!is_cli_step(&cli_step("d", MopStepType::Change, 1, "nso")));
+    }
+
+    #[test]
+    fn execution_steps_need_a_command_unless_nso_carries_the_request() {
+        let mk = |source: &str, command: &str, kind: Option<&str>| -> NewMopExecutionStep {
+            let mut v = serde_json::json!({
+                "execution_device_id": "d", "step_order": 0, "step_type": "pre_check",
+                "command": command, "execution_source": source, "mock_enabled": false,
+            });
+            if let Some(k) = kind { v["nso_kind"] = serde_json::json!(k); }
+            serde_json::from_value(v).unwrap()
+        };
+        assert_eq!(blank_command_step(&[mk("nso", "", Some("check")), mk("nso", "", Some("rollback"))]), None);
+        assert_eq!(blank_command_step(&[mk("cli", "show x", None), mk("cli", " ", None)]), Some(1));
+        // A device-config NSO step still needs its CLI text.
+        assert_eq!(blank_command_step(&[mk("nso", "", Some("config"))]), Some(0));
+    }
+
+    #[test]
+    fn abort_closes_nso_waits_too() {
+        use StepExecutionStatus as S;
+        assert_eq!(abort_step_status(&S::Running), Some(S::Failed));
+        assert_eq!(abort_step_status(&S::Pending), Some(S::Skipped));
+        assert_eq!(abort_step_status(&S::AwaitingApproval), Some(S::Skipped));
+        assert_eq!(abort_step_status(&S::Passed), None);
+        assert_eq!(abort_device_status(&DeviceExecutionStatus::Running), Some(DeviceExecutionStatus::Failed));
+        assert_eq!(abort_device_status(&DeviceExecutionStatus::Waiting), Some(DeviceExecutionStatus::Failed));
+        assert_eq!(abort_device_status(&DeviceExecutionStatus::Complete), None);
+    }
+
+    #[test]
+    fn nso_decisions_only_on_a_live_execution() {
+        assert!(nso_decision_open(&ExecutionStatus::Running));
+        assert!(nso_decision_open(&ExecutionStatus::Paused));
+        assert!(!nso_decision_open(&ExecutionStatus::Aborted));
+        assert!(!nso_decision_open(&ExecutionStatus::Complete));
+    }
+
+    #[test]
+    fn nso_lane_phase_stops_at_approval_and_resumes() {
+        let mk = |id: &str, order: i32, status: StepExecutionStatus| {
+            let mut s = cli_step("lane", MopStepType::Change, order, "nso");
+            s.id = id.to_string();
+            s.status = status;
+            s
+        };
+        let pre = {
+            let mut s = mk("p", 0, StepExecutionStatus::Pending);
+            s.step_type = MopStepType::PreCheck;
+            s
+        };
+        // First run: both change steps pending → both queued, in order.
+        let steps = vec![mk("b", 2, StepExecutionStatus::Pending), mk("a", 1, StepExecutionStatus::Pending), pre.clone()];
+        match lane_plan(&steps, &MopStepType::Change) {
+            LanePlan::Run(v) => assert_eq!(v.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a", "b"]),
+            LanePlan::Blocked(_) => panic!("nothing awaits yet"),
+        }
+        // Step a dry-ran and waits: the phase must not move on to b.
+        let waiting = vec![mk("a", 1, StepExecutionStatus::AwaitingApproval), mk("b", 2, StepExecutionStatus::Pending)];
+        assert!(matches!(lane_plan(&waiting, &MopStepType::Change), LanePlan::Blocked(id) if id == "a"));
+        // After the commit (a passed) the next run starts at b.
+        let resumed = vec![mk("a", 1, StepExecutionStatus::Passed), mk("b", 2, StepExecutionStatus::Pending)];
+        match lane_plan(&resumed, &MopStepType::Change) {
+            LanePlan::Run(v) => assert_eq!(v.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["b"]),
+            LanePlan::Blocked(_) => panic!("a is committed"),
+        }
+        // Device status from the phase's steps.
+        assert_eq!(lane_device_status(&waiting, &MopStepType::Change), DeviceExecutionStatus::Waiting);
+        assert_eq!(lane_device_status(&resumed, &MopStepType::Change), DeviceExecutionStatus::Running);
+        let done = vec![mk("a", 1, StepExecutionStatus::Passed), mk("b", 2, StepExecutionStatus::Skipped)];
+        assert_eq!(lane_device_status(&done, &MopStepType::Change), DeviceExecutionStatus::Complete);
+        let bad = vec![mk("a", 1, StepExecutionStatus::Failed)];
+        assert_eq!(lane_device_status(&bad, &MopStepType::Change), DeviceExecutionStatus::Failed);
+    }
+
+    #[test]
+    fn generic_approve_refuses_nso_steps_waiting_for_commit() {
+        let mut step = cli_step("d", MopStepType::Change, 1, "nso");
+        step.status = StepExecutionStatus::AwaitingApproval;
+        assert_eq!(generic_approve_allowed(&step).unwrap_err().code, "NSO_NOT_APPROVABLE");
+        step.status = StepExecutionStatus::Failed;
+        assert!(generic_approve_allowed(&step).is_ok());
+        assert!(generic_approve_allowed(&cli_step("d", MopStepType::Change, 1, "cli")).is_ok());
     }
 
     // --- state machine ---------------------------------------------------------
@@ -18287,6 +18844,49 @@ mod mop_tests {
         assert_eq!(converted.status, "pending");
         let err = validate_mop_steps("mop.steps", &[converted]).unwrap_err();
         assert_eq!(err.error, "mop.steps[0].command must be non-empty");
+    }
+
+    #[test]
+    fn nso_steps_need_no_command_but_must_say_what_they_send() {
+        let mut step: MopStep = serde_json::from_str(
+            r#"{"step_type":"change","command":"","execution_source":"nso","nso_kind":"service","nso_request":{"method":"PUT","path":"/data/x"}}"#,
+        )
+        .unwrap();
+        assert!(validate_mop_steps("mop_steps", std::slice::from_ref(&step)).is_ok());
+        // A draft NSO step (kind chosen, request not built yet) still saves.
+        step.nso.nso_request = None;
+        assert!(validate_mop_steps("mop_steps", std::slice::from_ref(&step)).is_ok());
+        // A config step is device CLI: it needs its commands.
+        step.nso.nso_kind = Some("config".into());
+        assert!(validate_mop_steps("mop_steps", std::slice::from_ref(&step)).is_err());
+        // An unknown kind is refused.
+        step.nso.nso_kind = Some("magic".into());
+        step.command = "x".into();
+        assert!(validate_mop_steps("mop_steps", std::slice::from_ref(&step)).is_err());
+    }
+
+    #[test]
+    fn package_round_trip_keeps_nso_steps_and_relinks_rollbacks() {
+        let change: MopStep = serde_json::from_str(
+            r#"{"id":"plan-a","order":1,"step_type":"change","command":"","execution_source":"nso","nso_kind":"service","nso_request":{"method":"PUT","path":"/data/x","body":{"a":1}},"nso_target_label":"svc a","nso_path":"/s:s/s","nso_keys":["a"],"nso_operation":"replace","nso_body":"{}","nso_body_format":"json"}"#,
+        )
+        .unwrap();
+        let rollback: MopStep = serde_json::from_str(
+            r#"{"id":"plan-r","order":1,"step_type":"rollback","command":"","execution_source":"nso","nso_kind":"rollback","nso_rollback_of":"plan-a"}"#,
+        )
+        .unwrap();
+        let pkg: Vec<MopPackageStep> = [change, rollback].iter().map(mop_step_to_package_step).collect();
+        let json = serde_json::to_value(&pkg).unwrap();
+        assert_eq!(json[0]["nso_kind"], "service");
+        assert_eq!(json[0]["nso_request"]["path"], "/data/x");
+        assert!(json[0].get("nso_source_id").is_none());
+
+        let back = package_steps_to_mop_steps(&pkg);
+        assert_eq!(back[0].nso.nso_kind.as_deref(), Some("service"));
+        assert_eq!(back[0].nso_keys.as_deref(), Some(&["a".to_string()][..]));
+        assert_eq!(back[0].nso_operation.as_deref(), Some("replace"));
+        assert_ne!(back[0].id, "plan-a", "imported steps get fresh ids");
+        assert_eq!(back[1].nso.nso_rollback_of.as_deref(), Some(back[0].id.as_str()));
     }
 
     // --- diff ------------------------------------------------------------------
@@ -18413,6 +19013,7 @@ mod mop_tests {
             pause_after_pre_checks: None,
             pause_after_changes: None,
             pause_after_post_checks: None,
+            nso: Default::default(),
         }
     }
 
@@ -18428,6 +19029,7 @@ mod mop_tests {
             cli_flavor: None,
             variables: None,
             device_order: 0,
+            nso_source_id: None,
         }
     }
 
@@ -18545,6 +19147,7 @@ mod mop_tests {
                         script_args: None,
                         paired_step_id: None,
                         output_format: None,
+                        nso: Default::default(),
                     })
                     .collect(),
             )
@@ -18748,6 +19351,7 @@ mod mop_tests {
                 script_args: None,
                 paired_step_id: None,
                 output_format: None,
+                nso: Default::default(),
             }])
             .await
             .unwrap()
@@ -18839,6 +19443,8 @@ mod mop_tests {
                 tags: vec!["vlan".into()],
                 session_ids: vec![session.id.clone()],
                 created_by: "test".into(),
+                nso_source_id: None,
+                nso_device_map: Default::default(),
             })
             .await
             .unwrap();
@@ -18949,6 +19555,7 @@ mod mop_tests {
             script_args: None,
             paired_step_id: None,
             output_format: None,
+            nso: Default::default(),
         };
         let mut blank = to_new(&steps[0]);
         blank.command = " ".into();
@@ -19471,6 +20078,8 @@ mod mop_tests {
                 tags: vec![],
                 session_ids: vec![],
                 created_by: "test".into(),
+                nso_source_id: None,
+                nso_device_map: Default::default(),
             })
             .await
             .unwrap();
@@ -19530,6 +20139,7 @@ mod mop_tests {
                 script_args: None,
                 paired_step_id: None,
                 output_format: None,
+                nso: Default::default(),
             }])
             .await
             .unwrap()

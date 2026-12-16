@@ -46,6 +46,8 @@ import { getErrorMessage } from '../api/errors'
 import DialogFooter from './DialogFooter';
 import Tooltip from './Tooltip';
 import ModalFrame from './ModalFrame';
+import { useFeatures } from '../features/store';
+import { integrationsTabSections } from '../lib/settingsTabs';
 const Icons = {
   export: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
@@ -56,7 +58,11 @@ const Icons = {
   ),
 };
 
-export default function IntegrationsTab() {
+export default function IntegrationsTab({ part }: { part: 'sources' | 'data' }) {
+  const featureIsOn = useFeatures()
+  const show = integrationsTabSections(part, featureIsOn)
+  const showSources = show.sources
+  const showData = show.data
   const [apiResources, setApiResources] = useState<ApiResource[]>([])
   const resourceName = (id: string) => apiResources.find(r => r.id === id)?.name ?? id
 
@@ -124,19 +130,21 @@ export default function IntegrationsTab() {
     };
     window.addEventListener('netstacks:prefill-integration', onPrefillIntegration);
     window.addEventListener('netstacks:ai-create-integration', onAiCreateIntegration);
-    listApiResources().then(setApiResources).catch(() => {});
-    void Promise.all([fetchSources(), fetchLibreSources(), fetchNetStacksCrawlerSources()]);
+    if (showSources) {
+      listApiResources().then(setApiResources).catch(() => {});
+      void Promise.all([fetchSources(), fetchLibreSources(), fetchNetStacksCrawlerSources()]);
+    }
     return () => {
       window.removeEventListener('netstacks:prefill-integration', onPrefillIntegration);
       window.removeEventListener('netstacks:ai-create-integration', onAiCreateIntegration);
     };
-    if (backupSupported()) {
+    if (showData && backupSupported()) {
       void getDbInfo().then(info => {
         setDbInfo(info);
         setDbPathDraft(info.path);
       }).catch(() => {/* non-fatal */});
     }
-  }, []);
+  }, [showSources, showData]);
 
   const fetchSources = async () => {
     try {
@@ -620,6 +628,7 @@ export default function IntegrationsTab() {
 
   return (
     <>
+      {showSources && (<>
       {aiIntegrationProposal && (
         <div className="ai-integration-proposal">
           <div className="ai-integration-proposal-icon">✦</div>
@@ -756,8 +765,11 @@ export default function IntegrationsTab() {
         )}
       </SettingsSection>
 
-      <NsoSettingsSection />
+      </>)}
 
+      {show.nso && <NsoSettingsSection />}
+
+      {showSources && (<>
       <SettingsSection
         title="NetStacks-Crawler Sources"
         description={<>
@@ -829,7 +841,9 @@ export default function IntegrationsTab() {
       </SettingsSection>
 
       <SmtpSettingsSection />
+      </>)}
 
+      {showData && (<>
       <SettingsSection title="Import / Export Sessions">
         <div className="settings-group">
           <SettingRow label="Import sessions from a file" description="JSON or CSV exported from NetStacks or another tool.">
@@ -906,6 +920,7 @@ export default function IntegrationsTab() {
           </div>
         </SettingsSection>
       )}
+      </>)}
 
       {/* NetBox Source Dialog */}
       <NetBoxSourceDialog

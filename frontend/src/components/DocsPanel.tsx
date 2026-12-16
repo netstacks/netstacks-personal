@@ -1,3 +1,4 @@
+import { useFeatures } from '../features/store';
 import AITabInput from './AITabInput';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import './DocsPanel.css';
@@ -15,7 +16,6 @@ import {
 import { downloadMopPackage, importMopPackage, parseMopPackageJson } from '../lib/mopExport';
 import { resolveDocSaveTarget } from '../lib/docSaveTargets';
 import { showToast } from './Toast';
-import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 import { Icon } from '@iconify/react';
 import { getIconForFile } from 'vscode-icons-js';
 import { DEFAULT_FILE_ICON, useFileIconsReady } from '../lib/iconifyInit';
@@ -184,11 +184,11 @@ const CONTENT_TYPE_OPTIONS: { value: ContentType; label: string }[] = [
 
 function DocsPanel({ onOpenDocument, onDocumentsDeleted, onDocumentRenamed, initialCategory }: DocsPanelProps) {
   const newDocFormRef = useRef<HTMLFormElement>(null);
-  const hasFeature = useCapabilitiesStore((s) => s.hasFeature);
+  const featureIsOn = useFeatures();
   const fileIconsReady = useFileIconsReady();
   const visibleCategories = CATEGORY_ORDER.filter((cat) => {
-    if (cat === 'mops') return hasFeature('mops');
-    if (cat === 'troubleshooting') return hasFeature('local_ai_tools');
+    if (cat === 'mops') return featureIsOn('mops', 'mops');
+    if (cat === 'troubleshooting') return featureIsOn('recording', 'local_ai_tools');
     return true;
   });
 

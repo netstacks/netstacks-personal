@@ -1,7 +1,7 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import './AIScriptGenerator.css';
 import { useShortcut } from '../hooks/useKeyboard'
-import { generateScript, createScript, type Script } from '../api/scripts';
+import { generateScript, type Script } from '../api/scripts';
 
 import { getErrorMessage } from '../api/errors'
 import Tooltip from './Tooltip';
@@ -9,8 +9,8 @@ import ModalFrame from './ModalFrame';
 interface AIScriptGeneratorProps {
   isOpen: boolean;
   onClose: () => void;
-  onEditInPanel: (script: Script) => void;
-  onSave: (script: Script) => void;
+  /** Called with the finished script (unsaved, no id): open it in the script editor. */
+  onOpenInEditor: (script: Script) => void;
 }
 
 // Icons
@@ -35,25 +35,6 @@ const Icons = {
       <polygon points="22 2 15 22 11 13 2 9 22 2" />
     </svg>
   ),
-  code: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <polyline points="16 18 22 12 16 6" />
-      <polyline points="8 6 2 12 8 18" />
-    </svg>
-  ),
-  save: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
-  ),
-  edit: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </svg>
-  ),
 };
 
 const EXAMPLE_PROMPTS = [
@@ -64,15 +45,21 @@ const EXAMPLE_PROMPTS = [
   'Generate network topology diagram',
 ];
 
-function AIScriptGenerator({ isOpen, onClose, onEditInPanel, onSave }: AIScriptGeneratorProps) {
+function AIScriptGenerator({ isOpen, onClose, onOpenInEditor }: AIScriptGeneratorProps) {
   const generateShortcut = useShortcut('aiGenerateScript');
   const [prompt, setPrompt] = useState('');
   const [generating, setGenerating] = useState(false);
-  const [generatedScript, setGeneratedScript] = useState<string | null>(null);
-  const [explanation, setExplanation] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+  // Seconds since Generate was pressed: the answer arrives in one piece, so
+  // this is the only sign of progress while the model writes.
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!generating) return;
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [generating]);
 
   const handleGenerate = useCallback(async () => {
     if (!prompt.trim()) return;
@@ -80,15 +67,27 @@ function AIScriptGenerator({ isOpen, onClose, onEditInPanel, onSave }: AIScriptG
     // Create new AbortController for this request
     abortControllerRef.current = new AbortController();
 
+    setElapsed(0);
     setGenerating(true);
     setError(null);
-    setGeneratedScript(null);
-    setExplanation(null);
 
     try {
       const result = await generateScript(prompt, abortControllerRef.current.signal);
-      setGeneratedScript(result.script);
-      setExplanation(result.explanation);
+      if (!result.script?.trim()) {
+        setError('The model returned no script. Try rewording the request.');
+        return;
+      }
+      // The script belongs in the script editor, not in this dialog.
+      const now = new Date().toISOString();
+      onOpenInEditor({
+        id: '',
+        name: `AI Script: ${prompt.slice(0, 50)}${prompt.length > 50 ? '...' : ''}`,
+        content: result.script,
+        last_run_at: null,
+        created_at: now,
+        updated_at: now,
+      });
+      setPrompt('');
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
         setError('Generation stopped');
@@ -99,45 +98,13 @@ function AIScriptGenerator({ isOpen, onClose, onEditInPanel, onSave }: AIScriptG
       setGenerating(false);
       abortControllerRef.current = null;
     }
-  }, [prompt]);
+  }, [prompt, onOpenInEditor]);
 
   const handleStop = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
   }, []);
-
-  const handleSaveScript = useCallback(async () => {
-    if (!generatedScript) return;
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      const script = await createScript({
-        name: `AI Script: ${prompt.slice(0, 50)}${prompt.length > 50 ? '...' : ''}`,
-        content: generatedScript,
-      });
-      onSave(script);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Failed to save script'));
-      setSaving(false);
-    }
-  }, [generatedScript, prompt, onSave]);
-
-  const handleEditInPanel = useCallback(() => {
-    if (!generatedScript) return;
-
-    const script: Script = {
-      id: '',
-      name: `AI Script: ${prompt.slice(0, 50)}${prompt.length > 50 ? '...' : ''}`,
-      content: generatedScript,
-      last_run_at: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    onEditInPanel(script);
-  }, [generatedScript, prompt, onEditInPanel]);
 
   const handlePromptKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -204,7 +171,7 @@ function AIScriptGenerator({ isOpen, onClose, onEditInPanel, onSave }: AIScriptG
         </div>
 
         {/* Example Prompts */}
-        {!generatedScript && !generating && (
+        {!generating && (
           <div className="ai-examples">
             <span className="ai-examples-label">Examples:</span>
             <div className="ai-examples-list">
@@ -223,48 +190,20 @@ function AIScriptGenerator({ isOpen, onClose, onEditInPanel, onSave }: AIScriptG
         )}
 
         {/* Error */}
+        {generating && (
+          <div className="ai-generating" role="status">
+            <span className="ai-generating-spinner" aria-hidden="true" />
+            <span>Generating script… {elapsed}s</span>
+            <span className="ai-generating-hint">Large models can take a minute or more.</span>
+          </div>
+        )}
+
         {error && (
-          <div className="ai-error">
+          <div className="ai-error" role="alert">
             {error}
           </div>
         )}
 
-        {/* Generated Script */}
-        {generatedScript && (
-          <div className="ai-result">
-            {explanation && (
-              <div className="ai-explanation">
-                <strong>Explanation:</strong> {explanation}
-              </div>
-            )}
-
-            <div className="ai-script-preview">
-              <div className="ai-script-header">
-                <span className="ai-script-icon">{Icons.code}</span>
-                <span>Generated Script</span>
-              </div>
-              <pre className="ai-script-code">{generatedScript}</pre>
-            </div>
-
-            <div className="ai-result-actions">
-              <Tooltip label="Edit in Script Editor"><button
-                className="ns-btn"
-                onClick={handleEditInPanel}
-              >
-                {Icons.edit}
-                <span>Edit in Panel</span>
-              </button></Tooltip>
-              <Tooltip label="Save Script"><button
-                className="ns-btn ns-btn--primary"
-                onClick={handleSaveScript}
-                disabled={saving}
-              >
-                {Icons.save}
-                <span>{saving ? 'Saving...' : 'Save Script'}</span>
-              </button></Tooltip>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="ai-generator-footer">

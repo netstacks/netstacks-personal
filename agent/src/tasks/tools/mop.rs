@@ -166,6 +166,12 @@ fn new_mop_step(
         ai_feedback: None,
         device_scope: None,
         device_ids: None,
+        nso: Default::default(),
+        nso_path: None,
+        nso_keys: None,
+        nso_operation: None,
+        nso_body: None,
+        nso_body_format: None,
     }
 }
 
@@ -635,7 +641,7 @@ impl Tool for MopPlanTool {
                         let steps: Vec<serde_json::Value> =
                             serde_json::from_str(&steps_json).unwrap_or_default();
                         let pkg_steps: Vec<serde_json::Value> = steps.iter().enumerate().map(|(i, s)| {
-                            json!({
+                            let mut step = json!({
                                 "order": s.get("order").and_then(|v| v.as_i64()).unwrap_or(i as i64 + 1),
                                 "step_type": stored_step_type(s),
                                 "command": s.get("command").and_then(|v| v.as_str()).unwrap_or(""),
@@ -648,7 +654,17 @@ impl Tool for MopPlanTool {
                                 "script_args": s.get("script_args"),
                                 "paired_step_id": s.get("paired_step_id").and_then(|v| v.as_str()),
                                 "output_format": s.get("output_format").and_then(|v| v.as_str()),
-                            })
+                            });
+                            // NSO step fields (and the id rollbacks refer to) pass through;
+                            // execution-only nso_devices does not.
+                            if let (Some(out), Some(src)) = (step.as_object_mut(), s.as_object()) {
+                                for (k, v) in src {
+                                    if (k == "id" || k.starts_with("nso_")) && k != "nso_devices" && !v.is_null() {
+                                        out.insert(k.clone(), v.clone());
+                                    }
+                                }
+                            }
+                            step
                         }).collect();
 
                         let platform_hints: Vec<String> = self
@@ -1452,6 +1468,32 @@ mod tests {
             out.output["package"]["metadata"]["platform_hints"],
             json!([])
         );
+    }
+
+    #[tokio::test]
+    async fn export_passes_nso_step_fields_through() {
+        let pool = test_pool().await;
+        let tool = MopPlanTool::new(pool.clone());
+        let plan_id = create_plan(&tool, json!([{ "step_type": "change", "command": "x" }])).await;
+        let steps = json!([{ "id": "p1", "order": 1, "step_type": "change", "command": "", "status": "pending",
+            "execution_source": "nso", "nso_kind": "service", "nso_target_label": "svc a",
+            "nso_request": { "method": "PUT", "path": "/data/x" }, "nso_keys": ["a"] }]);
+        sqlx::query("UPDATE changes SET mop_steps = ? WHERE id = ?")
+            .bind(steps.to_string())
+            .bind(&plan_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let out = tool
+            .execute(json!({ "action": "export", "plan_id": plan_id }), "t")
+            .await
+            .unwrap();
+        let step = &out.output["package"]["mop"]["steps"][0];
+        assert_eq!(step["execution_source"], "nso");
+        assert_eq!(step["nso_kind"], "service");
+        assert_eq!(step["nso_request"]["path"], "/data/x");
+        assert_eq!(step["nso_keys"], json!(["a"]));
+        assert_eq!(step["id"], "p1");
     }
 
     #[tokio::test]

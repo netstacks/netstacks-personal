@@ -53,6 +53,8 @@ export interface NsoRestconfRequest {
   /** Path relative to the RESTCONF root, e.g. `/data/tailf-ncs:devices`. */
   path: string
   body?: unknown
+  /** An XML body (sent as application/yang-data+xml) instead of `body`. */
+  body_xml?: string
   dry_run?: NsoDryRunFormat
 }
 
@@ -123,6 +125,18 @@ export async function nsoRestconf(sourceId: string, req: NsoRestconfRequest): Pr
     return data
   } catch (err) {
     throw apiError(err, 'NSO request failed')
+  }
+}
+
+/** Dry-runs device-config CLI in NSO's CLI (load, dry-run, revert). Nothing
+ *  is committed. Used by the MOP Test Terminal. */
+export async function nsoCliDryRun(sourceId: string, text: string, format: NsoDryRunFormat = 'cli'): Promise<{ ok: boolean; output: string; error: string | null }> {
+  if (getCurrentMode() === 'enterprise') throw new Error(NOT_IN_ENTERPRISE)
+  try {
+    const { data } = await getClient().http.post(`/nso-sources/${sourceId}/cli-dry-run`, { text, format })
+    return data
+  } catch (err) {
+    throw apiError(err, 'NSO dry-run failed')
   }
 }
 

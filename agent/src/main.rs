@@ -53,6 +53,8 @@ mod integrations;
 mod lsp;
 mod models;
 mod nso;
+mod nso_cli;
+mod nso_mop;
 mod providers;
 mod quick_actions;
 mod remote_agents;
@@ -66,6 +68,9 @@ mod tasks;
 mod telnet;
 mod terminal;
 mod tls;
+#[cfg(test)]
+mod app_tests;
+mod features;
 mod tracked_router;
 mod tunnels;
 mod utf8_decoder;
@@ -187,13 +192,10 @@ async fn evict_orphaned_agent() {
 
     // Confirm it's our agent via health check
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let client = match reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        .timeout(Duration::from_secs(2))
-        .build()
-    {
-        Ok(c) => c,
-        Err(_) => return,
+    // Our agent serves this machine's own certificate; trust only that one.
+    let client = match tls::local_cert_pem().and_then(|pem| tls::pinned_client(&pem, Duration::from_secs(2)).ok()) {
+        Some(c) => c,
+        None => return,
     };
     let probe_url = format!("https://{}/api/health", addr);
     let is_ours = matches!(
@@ -466,119 +468,9 @@ async fn async_main() {
     // Note: uv is downloaded on-demand when scripts are first run (no startup cost)
 
     // Create the data provider
-    let provider = Arc::new(LocalDataProvider::new(pool.clone()));
+    let app_state = build_app_state(pool.clone(), auth_token.clone(), is_remote).await;
 
-    // AUDIT FIX (REMOTE-002): the boot-time `SELECT … FROM settings WHERE
-    // key = 'ssh.hostKeyChecking'` reload that flipped a global "disable
-    // strict host-key checking" flag has been removed along with the flag
-    // itself. Strict host-key checking is always on; per-session opt-in is
-    // the only escape hatch.
 
-    // Create MCP client manager (Phase 06)
-    // Wrapped in RwLock for safe sharing with task executor and API
-    let mcp_client_manager = Arc::new(tokio::sync::RwLock::new(
-        integrations::McpClientManager::new(),
-    ));
-
-    // Create shared sanitizer cache (used by both API handlers and background tasks)
-    let sanitizer: Arc<tokio::sync::RwLock<Option<ai::sanitizer::Sanitizer>>> =
-        Arc::new(tokio::sync::RwLock::new(None));
-
-    // Create task management components (Phase 02)
-    let task_store = tasks::TaskStore::new(pool.clone());
-    // Feature B: fail-closed recovery — any interaction left 'pending' from a
-    // previous run is orphaned (its in-memory channel is gone). Mark expired so
-    // the UI never shows a phantom prompt.
-    match task_store.expire_orphaned_interactions().await {
-        Ok(n) if n > 0 => tracing::info!("Expired {} orphaned task interaction(s) on startup", n),
-        Ok(_) => {}
-        Err(e) => tracing::warn!("Failed to expire orphaned interactions on startup: {}", e),
-    }
-    let task_registry = Arc::new(tasks::TaskRegistry::new(3)); // Max 3 concurrent tasks
-    let progress_broadcaster = tasks::ProgressBroadcaster::new(100); // Buffer 100 events
-    // AUDIT FIX (EXEC-002): config mode starts disabled. One handle, shared by
-    // the API (AppState) and background tasks so both see the same live state.
-    let config_mode: ai::config_mode::ConfigModeHandle = Arc::new(tokio::sync::RwLock::new(None));
-    let task_executor = Arc::new(tasks::AgentTaskExecutor::new(tasks::AgentTaskExecutorDeps {
-        store: task_store.clone(),
-        registry: task_registry.clone(),
-        broadcaster: progress_broadcaster.clone(),
-        pool: pool.clone(),
-        provider: provider.clone(),
-        mcp_manager: mcp_client_manager.clone(),
-        sanitizer: sanitizer.clone(),
-        config_mode: config_mode.clone(),
-    }));
-
-    // Initialize cert manager for SSH certificate auth
-    let cert_manager = Arc::new(cert_manager::CertManager::new(pool.clone()));
-
-    // Create tunnel manager (before provider is moved into AppState)
-    let tunnel_manager = Arc::new(tunnels::TunnelManager::new(provider.clone()));
-
-    // Start the background health monitor: every 30s it probes each pooled SSH
-    // connection for liveness and auto-reconnects dropped tunnels (honoring each
-    // tunnel's auto_reconnect / max_retries). The manager resolves reconnect
-    // targets from its own active set, so it doubles as the TunnelProvider.
-    tunnel_manager.start_health_monitor(tunnel_manager.clone());
-
-    // Hover-enrichment: load matchers + sources from DB. The seed functions in
-    // db/mod.rs populated built-ins on first boot; user UI edits stack on top.
-    let db_matchers = provider
-        .list_enrichment_matchers()
-        .await
-        .unwrap_or_default();
-    let db_sources = provider.list_enrichment_sources().await.unwrap_or_default();
-    let sources_by_id: std::collections::HashMap<String, String> = db_sources
-        .iter()
-        .map(|s| (s.id.clone(), s.name.clone()))
-        .collect();
-    let sources_by_name: std::collections::HashMap<String, models::EnrichmentSource> = db_sources
-        .into_iter()
-        .map(|s| (s.name.clone(), s))
-        .collect();
-    let enrichment_registry = Arc::new(tokio::sync::RwLock::new(enrich::MatcherRegistry::from_db(
-        &db_matchers,
-        &sources_by_id,
-    )));
-    let enrichment_cache = Arc::new(tokio::sync::RwLock::new(
-        enrich::EnrichmentCache::new(300), // 5min default TTL
-    ));
-    let enrichment_sources = Arc::new(tokio::sync::RwLock::new(sources_by_name));
-
-    // Create app state
-    let app_state = Arc::new(AppState {
-        provider: provider as Arc<dyn providers::DataProvider>,
-        auth_token: auth_token.clone(),
-        sanitizer: sanitizer.clone(),
-        clip_sanitizer: Arc::new(tokio::sync::RwLock::new(None)),
-        task_store,
-        task_registry,
-        task_executor,
-        progress_broadcaster,
-        mcp_client_manager,
-        cert_manager: Some(cert_manager),
-        pool: pool.clone(),
-        tunnel_manager,
-        config_mode,
-        // AUDIT FIX (REMOTE-001): per-process host-key approval registry.
-        host_key_approvals: ssh::approvals::HostKeyApprovalService::new(),
-        // Multi-step API resource auth cache (resource_id → extracted vars +
-        // TTL). Empty at startup; populated lazily on first request.
-        auth_cache: api_resource_client::new_auth_cache(),
-        remote_agent_manager: Arc::new(remote_agents::RemoteAgentManager::new()),
-        output_cache: Arc::new(tokio::sync::RwLock::new(api::OutputCache::new())),
-        enrichment: enrichment_registry,
-        enrichment_cache,
-        enrichment_sources,
-        mop_phase_locks: std::sync::Mutex::new(std::collections::HashSet::new()),
-    });
-
-    // Background-refresh the local OUI vendor table (IEEE CSV ~7 MB). Empty DB
-    // triggers a first download immediately; otherwise refresh runs every
-    // 30 days. Startup is never blocked — the agent serves existing rows (or
-    // falls back to the macvendors.com API) in the meantime.
-    enrich::oui::spawn_refresh(app_state.provider.clone());
 
     // LSP plugin host (per-plugin merged registry + active sessions).
     // Built-in plugins are added in Phase 4 (Pyrefly); v1 ships with an
@@ -592,136 +484,10 @@ async fn async_main() {
         auth_token: auth_token.clone(),
     };
 
-    // Auto-connect enabled MCP servers on startup (non-blocking).
-    //
-    // AUDIT FIX (CRYPTO-002): servers that have an auth token are skipped
-    // when the vault is locked. The user must manually click "Connect" after
-    // unlocking the vault — at which point the per-server `connect_mcp_server`
-    // handler will load the encrypted token through the vault.
-    {
-        let pool_bg = pool.clone();
-        let manager_bg = app_state.mcp_client_manager.clone();
-        let provider_bg = app_state.provider.clone();
-        tokio::spawn(async move {
-            // Named-field row instead of an 11-element tuple — every time
-            // the mcp_servers schema gains a column the tuple type breaks
-            // in N places, while the struct only needs one field added.
-            // The query intentionally selects auth_token_encrypted /
-            // auth_token only so we can detect *presence* of a token; the
-            // actual secret is loaded server-side via the vault helper.
-            #[derive(sqlx::FromRow)]
-            struct McpServerAutoConnectRow {
-                id: String,
-                name: String,
-                transport_type: String,
-                command: String,
-                args: String,
-                url: Option<String>,
-                auth_type: String,
-                server_type: String,
-                auth_token_encrypted: Option<Vec<u8>>,
-                auth_token: Option<String>,
-            }
-
-            let rows: Vec<McpServerAutoConnectRow> = sqlx::query_as(
-                "SELECT id, name, transport_type, command, args, url, auth_type, server_type, auth_token_encrypted, auth_token FROM mcp_servers WHERE enabled = 1"
-            )
-            .fetch_all(&pool_bg)
-            .await
-            .unwrap_or_default();
-
-            // Connect every server concurrently: one unreachable endpoint
-            // (10 s timeout) must not delay the others' tool discovery.
-            let mut joins = Vec::new();
-            for row in rows {
-                let pool_bg = pool_bg.clone();
-                let manager_bg = manager_bg.clone();
-                let provider_bg = provider_bg.clone();
-                joins.push(tokio::spawn(async move {
-                let McpServerAutoConnectRow {
-                    id,
-                    name,
-                    transport_type,
-                    command,
-                    args: args_json,
-                    url,
-                    auth_type,
-                    server_type,
-                    auth_token_encrypted: enc_token,
-                    auth_token: plain_token,
-                } = row;
-                let has_token = enc_token.is_some() || plain_token.is_some();
-                let auth_token = if has_token {
-                    if !provider_bg.is_unlocked() {
-                        tracing::warn!(
-                            "Skipping MCP auto-connect for '{}' — vault locked and server has an auth token. Reconnect after unlocking the vault.",
-                            name
-                        );
-                        return;
-                    }
-                    match provider_bg.get_mcp_auth_token(&id).await {
-                        Ok(t) => t,
-                        Err(e) => {
-                            tracing::warn!("Failed to load MCP auth token for '{}': {} — skipping", name, e);
-                            return;
-                        }
-                    }
-                } else {
-                    None
-                };
-
-                let args: Vec<String> = serde_json::from_str(&args_json).unwrap_or_default();
-                let config = integrations::McpServerConfig {
-                    id: id.clone(),
-                    name: name.clone(),
-                    transport_type,
-                    command,
-                    args,
-                    url,
-                    auth_type,
-                    auth_token,
-                    server_type,
-                    enabled: true,
-                };
-                // Timeout each connection attempt to 10 seconds
-                match tokio::time::timeout(
-                    std::time::Duration::from_secs(10),
-                    manager_bg.read().await.connect(config),
-                ).await {
-                    Ok(Ok(tools)) => {
-                        tracing::info!("Auto-connected MCP server '{}' ({} tools)", name, tools.len());
-                        // Upsert discovered tools to database (preserves user's enabled state)
-                        for tool in &tools {
-                            let schema_json = serde_json::to_string(&tool.input_schema).unwrap_or_else(|_| "{}".to_string());
-                            let _ = sqlx::query(
-                                r#"INSERT INTO mcp_tools (id, server_id, name, description, input_schema, enabled)
-                                   VALUES (?, ?, ?, ?, ?, 0)
-                                   ON CONFLICT(server_id, name) DO UPDATE SET
-                                     description = excluded.description,
-                                     input_schema = excluded.input_schema,
-                                     updated_at = datetime('now')"#
-                            )
-                            .bind(&tool.id)
-                            .bind(&tool.server_id)
-                            .bind(&tool.name)
-                            .bind(&tool.description)
-                            .bind(&schema_json)
-                            .execute(&pool_bg)
-                            .await;
-                        }
-                    }
-                    Ok(Err(e)) => {
-                        tracing::warn!("Failed to auto-connect MCP server '{}': {}", name, e);
-                    }
-                    Err(_) => {
-                        tracing::warn!("Timed out connecting to MCP server '{}'", name);
-                    }
-                }
-                }));
-            }
-            futures::future::join_all(joins).await;
-        });
-    }
+    // Start the background work of the features that are on (tunnel health
+    // monitor, OUI table refresh, MCP auto-connect). Nothing optional runs
+    // for a feature that is off.
+    features::start_enabled_background(&app_state).await;
 
     // Build the application
     let app = create_app(app_state, pool, lsp_state);
@@ -819,6 +585,272 @@ async fn async_main() {
             }
         });
     }
+}
+
+/// Connect every enabled MCP server (part of the AI feature's background
+/// work: started only while AI is on).
+///
+/// AUDIT FIX (CRYPTO-002): servers that have an auth token are skipped
+/// when the vault is locked. The user must manually click "Connect" after
+/// unlocking the vault — at which point the per-server `connect_mcp_server`
+/// handler will load the encrypted token through the vault.
+pub(crate) async fn mcp_autoconnect(state: Arc<AppState>) {
+    let pool_bg = state.pool.clone();
+    let manager_bg = state.mcp_client_manager.clone();
+    let provider_bg = state.provider.clone();
+    let features_bg = state.features.clone();
+    // Named-field row instead of an 11-element tuple — every time
+    // the mcp_servers schema gains a column the tuple type breaks
+    // in N places, while the struct only needs one field added.
+    // The query intentionally selects auth_token_encrypted /
+    // auth_token only so we can detect *presence* of a token; the
+    // actual secret is loaded server-side via the vault helper.
+    #[derive(sqlx::FromRow)]
+    struct McpServerAutoConnectRow {
+        id: String,
+        name: String,
+        transport_type: String,
+        command: String,
+        args: String,
+        url: Option<String>,
+        auth_type: String,
+        server_type: String,
+        auth_token_encrypted: Option<Vec<u8>>,
+        auth_token: Option<String>,
+    }
+
+    let rows: Vec<McpServerAutoConnectRow> = sqlx::query_as(
+        "SELECT id, name, transport_type, command, args, url, auth_type, server_type, auth_token_encrypted, auth_token FROM mcp_servers WHERE enabled = 1"
+    )
+    .fetch_all(&pool_bg)
+    .await
+    .unwrap_or_default();
+
+    // Connect every server concurrently: one unreachable endpoint
+    // (10 s timeout) must not delay the others' tool discovery.
+    // A JoinSet aborts its tasks when dropped, so stopping this work (AI
+    // switched off) also stops connection attempts still in flight.
+    let mut joins = tokio::task::JoinSet::new();
+    for row in rows {
+        let pool_bg = pool_bg.clone();
+        let manager_bg = manager_bg.clone();
+        let provider_bg = provider_bg.clone();
+        let features_bg = features_bg.clone();
+        joins.spawn(async move {
+        let McpServerAutoConnectRow {
+            id,
+            name,
+            transport_type,
+            command,
+            args: args_json,
+            url,
+            auth_type,
+            server_type,
+            auth_token_encrypted: enc_token,
+            auth_token: plain_token,
+        } = row;
+        let has_token = enc_token.is_some() || plain_token.is_some();
+        let auth_token = if has_token {
+            if !provider_bg.is_unlocked() {
+                tracing::warn!(
+                    "Skipping MCP auto-connect for '{}' — vault locked and server has an auth token. Reconnect after unlocking the vault.",
+                    name
+                );
+                return;
+            }
+            match provider_bg.get_mcp_auth_token(&id).await {
+                Ok(t) => t,
+                Err(e) => {
+                    tracing::warn!("Failed to load MCP auth token for '{}': {} — skipping", name, e);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+
+        let args: Vec<String> = serde_json::from_str(&args_json).unwrap_or_default();
+        let config = integrations::McpServerConfig {
+            id: id.clone(),
+            name: name.clone(),
+            transport_type,
+            command,
+            args,
+            url,
+            auth_type,
+            auth_token,
+            server_type,
+            enabled: true,
+        };
+        // Timeout each connection attempt to 10 seconds
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            manager_bg.read().await.connect(config),
+        ).await {
+            Ok(Ok(tools)) => {
+                // AI switched off while this was connecting: do not keep the
+                // connection (dropping it ends the child process).
+                if !features_bg.is_on(crate::features::Feature::Ai) {
+                    let _ = manager_bg.read().await.disconnect(&id).await;
+                    return;
+                }
+                tracing::info!("Auto-connected MCP server '{}' ({} tools)", name, tools.len());
+                // Upsert discovered tools to database (preserves user's enabled state)
+                for tool in &tools {
+                    let schema_json = serde_json::to_string(&tool.input_schema).unwrap_or_else(|_| "{}".to_string());
+                    let _ = sqlx::query(
+                        r#"INSERT INTO mcp_tools (id, server_id, name, description, input_schema, enabled)
+                           VALUES (?, ?, ?, ?, ?, 0)
+                           ON CONFLICT(server_id, name) DO UPDATE SET
+                             description = excluded.description,
+                             input_schema = excluded.input_schema,
+                             updated_at = datetime('now')"#
+                    )
+                    .bind(&tool.id)
+                    .bind(&tool.server_id)
+                    .bind(&tool.name)
+                    .bind(&tool.description)
+                    .bind(&schema_json)
+                    .execute(&pool_bg)
+                    .await;
+                }
+            }
+            Ok(Err(e)) => {
+                tracing::warn!("Failed to auto-connect MCP server '{}': {}", name, e);
+            }
+            Err(_) => {
+                tracing::warn!("Timed out connecting to MCP server '{}'", name);
+            }
+        }
+        });
+    }
+    while joins.join_next().await.is_some() {}
+}
+
+/// Build the shared application state over an open database. Starts no
+/// background work, so tests can build the real router over a temp DB.
+async fn build_app_state(pool: SqlitePool, auth_token: String, remote_mode: bool) -> Arc<AppState> {
+    let provider = Arc::new(LocalDataProvider::new(pool.clone()));
+
+    // AUDIT FIX (REMOTE-002): the boot-time `SELECT … FROM settings WHERE
+    // key = 'ssh.hostKeyChecking'` reload that flipped a global "disable
+    // strict host-key checking" flag has been removed along with the flag
+    // itself. Strict host-key checking is always on; per-session opt-in is
+    // the only escape hatch.
+
+    // Create MCP client manager (Phase 06)
+    // Wrapped in RwLock for safe sharing with task executor and API
+    let mcp_client_manager = Arc::new(tokio::sync::RwLock::new(
+        integrations::McpClientManager::new(),
+    ));
+
+    // Create shared sanitizer cache (used by both API handlers and background tasks)
+    let sanitizer: Arc<tokio::sync::RwLock<Option<ai::sanitizer::Sanitizer>>> =
+        Arc::new(tokio::sync::RwLock::new(None));
+
+    // Create task management components (Phase 02)
+    let task_store = tasks::TaskStore::new(pool.clone());
+    // Feature B: fail-closed recovery — any interaction left 'pending' from a
+    // previous run is orphaned (its in-memory channel is gone). Mark expired so
+    // the UI never shows a phantom prompt.
+    match task_store.expire_orphaned_interactions().await {
+        Ok(n) if n > 0 => tracing::info!("Expired {} orphaned task interaction(s) on startup", n),
+        Ok(_) => {}
+        Err(e) => tracing::warn!("Failed to expire orphaned interactions on startup: {}", e),
+    }
+    let task_registry = Arc::new(tasks::TaskRegistry::new(3)); // Max 3 concurrent tasks
+    let progress_broadcaster = tasks::ProgressBroadcaster::new(100); // Buffer 100 events
+    // AUDIT FIX (EXEC-002): config mode starts disabled. One handle, shared by
+    // the API (AppState) and background tasks so both see the same live state.
+    let config_mode: ai::config_mode::ConfigModeHandle = Arc::new(tokio::sync::RwLock::new(None));
+    // Feature switches (Settings → Features), loaded before anything that
+    // must honour them is built.
+    // A remote agent keeps no switches of its own: it starts with everything
+    // off and takes the set its local agent pushes.
+    let feature_set = Arc::new(if remote_mode {
+        features::FeatureSet::all_off()
+    } else {
+        features::load(provider.as_ref()).await
+    });
+
+    let task_executor = Arc::new(tasks::AgentTaskExecutor::new(tasks::AgentTaskExecutorDeps {
+        store: task_store.clone(),
+        registry: task_registry.clone(),
+        broadcaster: progress_broadcaster.clone(),
+        pool: pool.clone(),
+        provider: provider.clone(),
+        mcp_manager: mcp_client_manager.clone(),
+        sanitizer: sanitizer.clone(),
+        config_mode: config_mode.clone(),
+        features: feature_set.clone(),
+    }));
+
+    // Initialize cert manager for SSH certificate auth
+    let cert_manager = Arc::new(cert_manager::CertManager::new(pool.clone()));
+
+    // Create tunnel manager (before provider is moved into AppState)
+    let tunnel_manager = Arc::new(tunnels::TunnelManager::new(provider.clone()));
+
+    // Start the background health monitor: every 30s it probes each pooled SSH
+    // connection for liveness and auto-reconnects dropped tunnels (honoring each
+    // tunnel's auto_reconnect / max_retries). The manager resolves reconnect
+    // targets from its own active set, so it doubles as the TunnelProvider.
+
+    // Hover-enrichment: load matchers + sources from DB. The seed functions in
+    // db/mod.rs populated built-ins on first boot; user UI edits stack on top.
+    let db_matchers = provider
+        .list_enrichment_matchers()
+        .await
+        .unwrap_or_default();
+    let db_sources = provider.list_enrichment_sources().await.unwrap_or_default();
+    let sources_by_id: std::collections::HashMap<String, String> = db_sources
+        .iter()
+        .map(|s| (s.id.clone(), s.name.clone()))
+        .collect();
+    let sources_by_name: std::collections::HashMap<String, models::EnrichmentSource> = db_sources
+        .into_iter()
+        .map(|s| (s.name.clone(), s))
+        .collect();
+    let enrichment_registry = Arc::new(tokio::sync::RwLock::new(enrich::MatcherRegistry::from_db(
+        &db_matchers,
+        &sources_by_id,
+    )));
+    let enrichment_cache = Arc::new(tokio::sync::RwLock::new(
+        enrich::EnrichmentCache::new(300), // 5min default TTL
+    ));
+    let enrichment_sources = Arc::new(tokio::sync::RwLock::new(sources_by_name));
+
+    // Create app state
+    Arc::new(AppState {
+        remote_mode,
+        features: feature_set.clone(),
+        background: features::Background::default(),
+        sftp_manager: Arc::new(sftp::SftpManager::new()),
+        provider: provider as Arc<dyn providers::DataProvider>,
+        auth_token: auth_token.clone(),
+        sanitizer: sanitizer.clone(),
+        clip_sanitizer: Arc::new(tokio::sync::RwLock::new(None)),
+        task_store,
+        task_registry,
+        task_executor,
+        progress_broadcaster,
+        mcp_client_manager,
+        cert_manager: Some(cert_manager),
+        pool: pool.clone(),
+        tunnel_manager,
+        config_mode,
+        // AUDIT FIX (REMOTE-001): per-process host-key approval registry.
+        host_key_approvals: ssh::approvals::HostKeyApprovalService::new(),
+        // Multi-step API resource auth cache (resource_id → extracted vars +
+        // TTL). Empty at startup; populated lazily on first request.
+        auth_cache: api_resource_client::new_auth_cache(),
+        remote_agent_manager: Arc::new(remote_agents::RemoteAgentManager::new()),
+        output_cache: Arc::new(tokio::sync::RwLock::new(api::OutputCache::new())),
+        enrichment: enrichment_registry,
+        enrichment_cache,
+        enrichment_sources,
+        mop_phase_locks: std::sync::Mutex::new(std::collections::HashSet::new()),
+    })
 }
 
 /// Locate the `frontend/dist` directory at runtime.
@@ -921,6 +953,10 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
         // Health & Info
         .route("/health", get(api::health))
         .route("/info", get(api::app_info))
+        // Feature switches (Settings → Features)
+        .route("/features", get(features::list_features))
+        .route("/features", put(features::put_feature_set))
+        .route("/features/:id", put(features::put_feature))
         // Bundled usage docs for the AI assistant (search must precede :slug)
         .route("/docs-kb", get(api::docs_kb_index))
         .route("/docs-kb/search", get(api::docs_kb_search))
@@ -1175,6 +1211,7 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
         )
         .route("/nso-sources/:id/test", post(nso::test_nso_source))
         .route("/nso-sources/:id/restconf", post(nso::nso_restconf))
+        .route("/nso-sources/:id/cli-dry-run", post(nso_mop::nso_cli_dry_run))
         .route("/nso-sources/:id/jsonrpc", post(nso::nso_jsonrpc))
         .route(
             "/nso-links",
@@ -1563,6 +1600,14 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
             post(api::approve_step),
         )
         .route(
+            "/mop-executions/:exec_id/steps/:step_id/nso/commit",
+            post(api::commit_nso_step),
+        )
+        .route(
+            "/mop-executions/:exec_id/steps/:step_id/nso/reject",
+            post(api::reject_nso_step),
+        )
+        .route(
             "/mop-executions/:exec_id/steps/:step_id/skip",
             post(api::skip_step),
         )
@@ -1593,6 +1638,8 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
         )
         // MOP Diff (paired step comparison)
         .route("/mop/diff", post(api::mop_diff))
+        // MOP Test Terminal: run a read-only command on a session's device.
+        .route("/mop/test-command", post(api::mop_test_command))
         // SNMP Operations (Phase 6)
         .route("/snmp/get", post(api::snmp_get))
         .route("/snmp/walk", post(api::snmp_walk))
@@ -1888,7 +1935,7 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
 
     // SFTP state (separate manager with access to app state for credentials)
     let sftp_state = Arc::new(api::SftpState {
-        manager: sftp::SftpManager::new(),
+        manager: app_state.sftp_manager.clone(),
         app_state: app_state.clone(),
     });
 
@@ -1955,17 +2002,18 @@ fn create_app(app_state: Arc<AppState>, pool: SqlitePool, lsp_state: LspState) -
     let api_router = api_composed.into_router();
     let ws_router = ws_composed.into_router();
 
-    let authenticated = api_router.layer(axum::middleware::from_fn_with_state(
-        app_state.clone(),
-        api::auth_middleware,
-    ));
+    // Layers run outermost-last: authentication first, then the feature gate.
+    let authenticated = api_router
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), features::feature_gate))
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), api::auth_middleware));
+    let ws_router = ws_router.layer(axum::middleware::from_fn_with_state(app_state.clone(), features::feature_gate));
 
     // LSP routes: split HTTP (auth via middleware) from WebSocket (auth via query token).
-    let lsp_http = lsp::http_router(lsp_state.clone()).layer(axum::middleware::from_fn_with_state(
-        app_state.clone(),
-        api::auth_middleware,
-    ));
-    let lsp_ws = lsp::ws_router(lsp_state);
+    let lsp_http = lsp::http_router(lsp_state.clone())
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), features::lsp_feature_gate))
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), api::auth_middleware));
+    let lsp_ws = lsp::ws_router(lsp_state)
+        .layer(axum::middleware::from_fn_with_state(app_state.clone(), features::lsp_feature_gate));
 
     Router::new()
         .merge(authenticated)

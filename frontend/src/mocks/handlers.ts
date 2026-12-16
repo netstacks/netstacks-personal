@@ -1,3 +1,4 @@
+import { FEATURES } from '../features/registry'
 import { http, HttpResponse, ws } from 'msw'
 import type { ConnectionHistory, Folder, JumpDependents, JumpHost, Session, VaultStatus } from '../api/sessions'
 import type { ActiveMatchersResult, EnrichmentMatcher, EnrichmentSource } from '../api/enrichment'
@@ -22,6 +23,7 @@ import type { UserPluginInput } from '../lsp/installationApi'
 import type { LibreNmsSource } from '../api/librenms'
 import type { NsoSource } from '../api/nso'
 import { nsoApiResources, nsoHandlers, nsoSources } from './nso'
+import { mopHandlers } from './mop'
 import type { NsoDeviceLink } from '../api/nsoLinks'
 import type { MappedKey } from '../api/mappedKeys'
 import type { McpServer } from '../api/mcp'
@@ -30,7 +32,6 @@ import type { PendingInteraction } from '../api/taskApprovals'
 import type { QuickPrompt } from '../api/quickPrompts'
 import type { TunnelRuntimeState, TunnelWithState } from '../api/tunnels'
 import type { Folder as TopologyFolder, SavedTopologyListItem } from '../api/topology'
-import type { Change } from '../types/change'
 import type { AgentDefinition } from '../api/agentDefinitions'
 import type { Script } from '../api/scripts'
 import type { ApiResource, QuickAction } from '../types/quickAction'
@@ -266,6 +267,9 @@ const smtpConfig: SmtpConfig = {
 const terminalSocket = ws.link('*/ws/terminal')
 const tasksSocket = ws.link('*/ws/tasks')
 
+const mockFeatureValues: Record<string, boolean> = Object.fromEntries(FEATURES.map(f => [f.id, true]))
+const mockFeatures = () => FEATURES.map(f => ({ id: f.id, name: f.name, enabled: mockFeatureValues[f.id] }))
+
 export const handlers = [
   // Vault + agent settings (an unset agent setting is JSON null)
   http.get(`${API}/vault/status`, () => HttpResponse.json(vaultStatus)),
@@ -274,6 +278,13 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.get(`${API}/vault/api-keys/:keyType/exists`, () => HttpResponse.json({ exists: false })),
+  // Feature switches: everything on in the UI mock, and switchable.
+  http.get(`${API}/features`, () => HttpResponse.json({ features: mockFeatures() })),
+  http.put(`${API}/features/:id`, async ({ params, request }) => {
+    const body = (await request.json()) as { enabled?: boolean }
+    mockFeatureValues[String(params.id)] = body.enabled === true
+    return HttpResponse.json({ features: mockFeatures() })
+  }),
   http.get(`${API}/settings/:key`, () => HttpResponse.json(null)),
   http.put(`${API}/settings/:key`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/vault/biometric/status`, () => HttpResponse.json(biometricStatus)),
@@ -371,6 +382,7 @@ export const handlers = [
   http.get(`${API}/task-approvals`, () => HttpResponse.json<PendingInteraction[]>([])),
   ...collection('librenms-sources', [] as LibreNmsSource[]),
   ...nsoHandlers,
+  ...mopHandlers,
   ...collection('nso-sources', nsoSources as NsoSource[]),
   http.get(`${API}/nso-links`, () => HttpResponse.json<NsoDeviceLink[]>([])),
   http.put(`${API}/sessions/:id/nso-link`, () => HttpResponse.json(null)),
@@ -379,7 +391,6 @@ export const handlers = [
   // Sidebar panels (topology, changes, agents, workspaces)
   http.get(`${API}/topologies`, () => HttpResponse.json<SavedTopologyListItem[]>([])),
   http.get(`${API}/topologies/folders`, () => HttpResponse.json<TopologyFolder[]>([])),
-  http.get(`${API}/changes`, () => HttpResponse.json<Change[]>([])),
   ...collection('agent-definitions', [] as AgentDefinition[]),
   ...collection('scripts', [] as Script[]),
   ...collection('api-resources', nsoApiResources as unknown as ApiResource[]),

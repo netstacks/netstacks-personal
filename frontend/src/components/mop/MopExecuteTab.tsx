@@ -1,5 +1,5 @@
 // MopExecuteTab — extracted from MopWorkspace.renderExecuteTab
-// Renders the Execute sub-tab: phase progress, config bar, executions list,
+// Renders the Execute sub-tab: phase progress, config bar,
 // phase/rollback controls, manual-mode drivers, device step list, output pane
 
 import { useCallback, useMemo, useState } from 'react';
@@ -9,8 +9,8 @@ import type { MopStep, MopStepType } from '../../types/change';
 import type { Session } from '../../api/sessions';
 import type { DeviceSummary } from '../../api/enterpriseDevices';
 import type {
-  MopExecution,
   MopExecutionDevice,
+  MopExecutionStep,
   ControlMode,
   ExecutionStrategy,
   OnFailureBehavior,
@@ -49,6 +49,9 @@ import {
 import DialogFooter from '../DialogFooter';
 import Tooltip from '../Tooltip';
 import ModalFrame from '../ModalFrame';
+import { MopNsoApprovalPanel, MopNsoRunOptions } from './MopNsoRun';
+import { withoutNsoSteps } from './nsoLane';
+import type { NsoExecutionOptions } from '../../types/mop';
 // ============================================================================
 // Props Interface
 // ============================================================================
@@ -99,19 +102,15 @@ export interface MopExecuteAiProps {
   aiRiskReason: string | null;
   aiRiskChecking: boolean;
   aiPilot: UseAiPilotReturn;
-}
-
-/** Executions list (personal mode; every execution created from this plan). */
-export interface MopExecuteExecutionsProps {
-  planExecutions: MopExecution[];
-  planExecutionsLoading: boolean;
-  handleOpenExecution: (id: string) => void;
-  handleRefreshExecutions: () => void;
+  /** An AI provider is set up; AI Pilot is offered only then. */
+  aiAvailable?: boolean;
 }
 
 export interface MopExecuteActions {
   startExecutionFlow: () => void;
   handleRunPhase: (stepType: PhaseStepType) => void;
+  /** Automatic mode: run every remaining phase (resumes a paused run first). */
+  handleRunAll: () => void;
   handleExecuteStep: (stepId: string) => void;
   handleSkipStep: (stepId: string) => void;
   handleRunNextStep: () => void;
@@ -131,16 +130,22 @@ export interface MopExecuteActions {
   formatDurationMs: (ms: number) => string;
 }
 
+/** Present only when the plan has NSO steps and NSO is on. */
+export interface MopExecuteNsoProps {
+  options: NsoExecutionOptions;
+  setOptions: (next: NsoExecutionOptions) => void;
+  /** Recorded as approved_by on commits. */
+  approver: string;
+}
+
 export interface MopExecuteTabProps {
-  // Enterprise context
-  isEnterprise: boolean;
+  nso?: MopExecuteNsoProps;
   /** Split-pane view state (selection, collapsed phases, rollback, editing). */
   view: UseMopExecuteViewReturn;
   exec: MopExecuteExecProps;
   plan: MopExecutePlanProps;
   actions: MopExecuteActions;
   ai: MopExecuteAiProps;
-  executions: MopExecuteExecutionsProps;
 }
 
 
@@ -163,7 +168,7 @@ function flavorLabel(flavor: string | null | undefined): string | null {
 // Component
 // ============================================================================
 
-export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions, ai, executions }: MopExecuteTabProps) {
+export default function MopExecuteTab({ view, exec, plan, actions, ai, nso }: MopExecuteTabProps) {
   const {
     execution,
     devices: executionDevices,
@@ -201,11 +206,11 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
     variableMaps,
     variableIssues,
   } = plan;
-  const { aiRiskLevel, aiRiskReason, aiRiskChecking, aiPilot } = ai;
-  const { planExecutions, planExecutionsLoading, handleOpenExecution, handleRefreshExecutions } = executions;
+  const { aiRiskLevel, aiRiskReason, aiRiskChecking, aiPilot, aiAvailable = false } = ai;
   const {
     startExecutionFlow,
     handleRunPhase,
+    handleRunAll,
     handleExecuteStep,
     handleSkipStep,
     handleRunNextStep,
@@ -225,7 +230,6 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
   // Local UI state
   const { dialog, abortReason, setAbortReason, openDialog, closeDialog } = view.dialog;
   const [runAnyway, setRunAnyway] = useState<Set<string>>(new Set());
-  const [executionsOpen, setExecutionsOpen] = useState(false);
 
   const phaseIndex = PHASES.findIndex(p => {
     if (currentPhase === 'pre_checks' && p.key === 'pre_checks') return true;
@@ -253,6 +257,57 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
     () => executionDevices.some(d => (execState.stepsByDevice[d.id] || []).some(s => s.step_type === 'rollback')),
     [executionDevices, execState.stepsByDevice],
   );
+  const stepsOf = useCallback((type: MopStepType) => executionDevices.flatMap(d => (execState.stepsByDevice[d.id] || []).filter(s => s.step_type === type)), [executionDevices, execState.stepsByDevice]);
+  const awaitingApproval = useMemo(
+    () => executionDevices.some(d => (execState.stepsByDevice[d.id] || []).some(s => s.status === 'awaiting_approval')),
+    [executionDevices, execState.stepsByDevice],
+  );
+  // Rollback only makes sense once something may have been changed: a CLI
+  // change that ran (even a failed one can be half-applied), or an NSO change
+  // NSO actually committed. A dry-run awaiting approval, or one rejected or
+  // refused by NSO, changed nothing.
+  const changeApplied = stepsOf('change').some(s => s.execution_source === 'nso'
+    ? s.nso_rollback_id != null || s.status === 'passed'
+    : s.status === 'passed' || s.status === 'failed' || s.status === 'mocked');
+  const canRollback = anyRollbackSteps && changeApplied;
+  const [confirm, setConfirm] = useState<{ kind: 'rollback'; deviceId?: string } | { kind: 'phase'; stepType: PhaseStepType } | null>(null);
+  const requestRollback = (deviceId?: string) => setConfirm({ kind: 'rollback', deviceId });
+
+  // Step by step: crossing into a phase nobody has started yet asks first.
+  const runNextWithGate = useCallback(() => {
+    const next = findNextPendingStep(executionDevices, execState.stepsByDevice, selectedExecStepData?.device.id ?? null);
+    if (next) {
+      const t = next.step.step_type as MopStepType;
+      const earlier: Partial<Record<MopStepType, MopStepType>> = { change: 'pre_check', post_check: 'change' };
+      const before = earlier[t];
+      if (before && stepsOf(before).length > 0 && stepsOf(t).every(s => s.status === 'pending')) {
+        setConfirm({ kind: 'phase', stepType: t as PhaseStepType });
+        return;
+      }
+    }
+    handleRunNextStep();
+  }, [executionDevices, execState.stepsByDevice, selectedExecStepData, stepsOf, handleRunNextStep]);
+
+  const phaseName = (t: string) => PHASES.find(p => p.stepType === t)?.label ?? t.replace('_', ' ');
+  const statusText = (() => {
+    if (!execution || isFinished) return null;
+    if (awaitingApproval) return 'Waiting on you: review the NSO dry-run and approve or reject it.';
+    if (execState.phaseRunning) return `Running ${phaseName(execState.phaseRunning.stepType).toLowerCase()} on ${execState.phaseRunning.deviceIds.length} device${execState.phaseRunning.deviceIds.length !== 1 ? 's' : ''}…`;
+    if (rollbackRunning) return 'Rolling back…';
+    if (busy || executingStepId) return 'Running…';
+    if (pendingSteps === 0) {
+      return failedSteps > 0
+        ? `Finished with ${failedSteps} step${failedSteps !== 1 ? 's' : ''} failed. Retry or skip them, roll back, or complete.`
+        : 'All steps passed. Complete the execution, or roll back.';
+    }
+    if (isPaused) {
+      return failedSteps > 0
+        ? `Stopped: ${failedSteps} step${failedSteps !== 1 ? 's' : ''} failed. Retry or skip them, then ${controlMode === 'auto_run' ? 'Continue' : 'resume'}.`
+        : `Paused. ${controlMode === 'auto_run' ? 'Continue' : 'Resume'} when ready.`;
+    }
+    return controlMode === 'manual' ? 'Ready: Run next step (Enter).' : controlMode === 'auto_run' ? 'Ready: press Continue.' : null;
+  })();
+
   const rollbackTitle = !anyRollbackSteps
     ? 'No rollback steps in this plan'
     : busy ? 'Wait for the current phase to finish'
@@ -269,6 +324,13 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
       done += phaseSteps.filter(s => s.status === 'passed' || s.status === 'skipped' || s.status === 'mocked').length;
     }
     return `${done}/${total}`;
+  };
+
+  // A phase is ticked only when every step in it finished (pending = not done).
+  const phaseFinished = (stepType?: PhaseStepType): boolean => {
+    if (!stepType || !execution) return true;
+    const list = stepsOf(stepType);
+    return list.length > 0 && list.every(s => s.status === 'passed' || s.status === 'mocked' || (s.status === 'skipped' && s.error_message !== 'aborted'));
   };
 
   // Notes from the last phase / rollback (failures, skips, save errors, 409s)
@@ -291,7 +353,7 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
     }
     const extras: string[] = [];
     if (summary.aborted) extras.push('Execution aborted (On Failure = Abort).');
-    if (summary.paused) extras.push('Execution paused after this phase — Resume to continue.');
+    if (summary.paused) extras.push('Stopped after this phase.');
     if (lines.length === 0 && extras.length === 0) return null;
     return { stepType: summary.stepType, lines, extras };
   }, [execState.lastPhaseSummary, execState.phaseResults, executionDevices]);
@@ -306,8 +368,9 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
     if (e.key === 'Enter') {
       e.preventDefault();
       if (busy || executingStepId) return;
+      if (awaitingApproval) return;
       if (selected && selected.status === 'pending' && isActive) handleExecuteStep(selected.id);
-      else handleRunNextStep();
+      else runNextWithGate();
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault();
       if (selected && (selected.status === 'pending' || selected.status === 'failed') && isActive) handleSkipStep(selected.id);
@@ -316,7 +379,45 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
       const next = findNextPendingStep(executionDevices, execState.stepsByDevice, selectedExecStepData?.device.id ?? null);
       if (next) setSelectedExecStepId(next.step.id);
     }
-  }, [execution, isFinished, controlMode, selectedExecStepData, busy, executingStepId, isActive, handleExecuteStep, handleRunNextStep, handleSkipStep, executionDevices, execState.stepsByDevice, setSelectedExecStepId]);
+  }, [execution, isFinished, controlMode, selectedExecStepData, busy, executingStepId, isActive, awaitingApproval, handleExecuteStep, handleSkipStep, executionDevices, execState.stepsByDevice, setSelectedExecStepId, runNextWithGate]);
+
+  const approvalPanel = (() => {
+    if (!(nso && execution && !isFinished)) return null;
+    const lanes = executionDevices.filter(d => !!d.nso_source_id);
+    const waiting = lanes.flatMap(d => (execState.stepsByDevice[d.id] || []).filter(s => s.status === 'awaiting_approval'));
+    const continueAfter = (stepId: string, done: MopExecutionStep | undefined) => {
+      const step = waiting.find(s => s.id === stepId);
+      if (!step || controlMode === 'manual') return;
+      if (done?.status !== 'passed' && onFailure !== 'skip') {
+        // A failed commit is a failed lane: on_failure decides, the phase stops.
+        if (onFailure === 'abort') actions.handleAbort('NSO commit failed');
+        else void execHook.pauseExecution().catch(() => {});
+        return;
+      }
+      if (step.step_type === 'rollback') actions.handleRunRollback(step.execution_device_id);
+      else if (controlMode === 'auto_run') handleRunAll();
+      else actions.handleRunPhase(step.step_type as PhaseStepType);
+    };
+    return (
+      <MopNsoApprovalPanel
+        steps={waiting}
+        approver={nso.approver}
+        onCommit={async id => { continueAfter(id, await execHook.commitNsoStep(id, nso.approver)); }}
+        onReject={async (id, reason) => { await execHook.rejectNsoStep(id, reason); }}
+        onRefresh={async () => { for (const l of lanes) await execHook.loadSteps(l.id); }}
+      />
+    );
+        })();
+
+  const rollbackAllBtn = canRollback ? (
+    <Tooltip label={rollbackTitle}><button
+      className="ns-btn ns-btn--small mop-execute-rollback-btn"
+      disabled={busy || awaitingApproval || !(isActive || isFinished)}
+      onClick={() => requestRollback()}
+    >
+      {rollbackRunning ? 'Rolling back...' : 'Roll back all devices'}
+    </button></Tooltip>
+  ) : null;
 
   const onCompleteClick = () => {
     if (failedSteps > 0 || pendingSteps > 0) openDialog('complete');
@@ -332,8 +433,8 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
         {PHASES.map((phase, idx) => (
           <span key={phase.key} style={{ display: 'contents' }}>
             {idx > 0 && <span className="mop-execute-phase-arrow">&rarr;</span>}
-            <span className={`mop-execute-phase ${idx === phaseIndex ? 'active' : ''} ${idx < phaseIndex ? 'complete' : ''}`}>
-              {idx < phaseIndex && (
+            <span className={`mop-execute-phase ${idx === phaseIndex ? 'active' : ''} ${idx < phaseIndex && phaseFinished(phase.stepType) ? 'complete' : ''}`}>
+              {idx < phaseIndex && phaseFinished(phase.stepType) && (
                 <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" style={{ marginRight: 4 }}>
                   <path d="M6.5 12l-4-4 1.4-1.4L6.5 9.2l5.6-5.6L13.5 5z" />
                 </svg>
@@ -384,75 +485,29 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
         )}
 
         <div className="mop-execute-config-group">
-          <label>Control Mode</label>
-          <div className="ns-segmented mop-execute-config-select">
-            {(['manual', 'auto_run', 'ai_pilot'] as ControlMode[]).map(m => (
-              <button
-                key={m}
+          <label>Run</label>
+          <div className="ns-segmented mop-execute-config-select" role="group" aria-label="How to run">
+            {(['auto_run', 'manual', ...(aiAvailable ? ['ai_pilot'] : [])] as ControlMode[]).map(m => (
+              <Tooltip key={m} label={
+                m === 'auto_run' ? 'Runs pre-checks, changes and post-checks back to back; stops on a failure or an NSO approval'
+                  : m === 'manual' ? 'You run each step (Enter = next step)'
+                  : 'An AI assistant comments on and can drive the run'
+              }><button
                 className={`ns-segment mop-execute-config-option ${controlMode === m ? 'active' : ''}`}
                 onClick={() => setControlMode(m)}
-                disabled={!!execution}
+                // Switch between automatic and step-by-step any time the run is idle; AI Pilot is chosen up front.
+                disabled={!!execution && (busy || m === 'ai_pilot' || controlMode === 'ai_pilot' || isFinished)}
               >
-                {m === 'manual' ? 'Manual' : m === 'auto_run' ? 'Auto-Run' : 'AI Pilot'}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mop-execute-config-group">
-          <label>Strategy</label>
-          <div className="ns-segmented mop-execute-config-select">
-            {(['sequential', 'parallel_by_phase'] as ExecutionStrategy[]).map(strategy => (
-              <Tooltip key={strategy} label={strategy === 'sequential' ? 'One device at a time per phase' : 'All devices at once per phase'}><button
-                className={`ns-segment mop-execute-config-option ${executionStrategy === strategy ? 'active' : ''}`}
-                onClick={() => setExecutionStrategy(strategy)}
-                disabled={!!execution}
-              >
-                {strategy === 'sequential' ? 'Sequential' : 'Parallel'}
+                {m === 'manual' ? 'Step by step' : m === 'auto_run' ? 'Automatic' : 'AI Pilot'}
               </button></Tooltip>
             ))}
           </div>
         </div>
 
-        {controlMode === 'ai_pilot' && !execution && (
-          <div className="mop-execute-config-group">
-            <label>Trust Level</label>
-            <div className="ns-segmented mop-execute-config-select">
-              {([1, 2, 3, 4] as const).map(level => (
-                <Tooltip key={level} label={
-                    level === 1 ? 'Observer: AI comments on every step result (saved as AI feedback)'
-                      : level === 2 ? 'Advisor: AI proposes the next step or phase, you approve'
-                      : level === 3 ? 'Co-Pilot: you start a phase; when the AI gate says proceed the next phase runs automatically'
-                      : 'Autopilot: after you approve the plan, pre-checks → change → post-checks run back to back, stopping on any failure or non-proceed gate'
-                  }><button
-                  className={`ns-segment mop-execute-config-option ${aiPilot.state.level === level ? 'active' : ''}`}
-                  onClick={() => aiPilot.setLevel(level)}
-                >
-                  L{level}
-                </button></Tooltip>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {controlMode !== 'manual' && !execution && (
-          <div className="mop-execute-config-group">
-            <label>On Failure</label>
-            <div className="ns-segmented mop-execute-config-select">
-              {(['pause', 'skip', 'abort'] as OnFailureBehavior[]).map(b => (
-                <Tooltip key={b} label={
-                    b === 'pause' ? 'Pause the execution after a phase with failures'
-                      : b === 'skip' ? 'Keep going on the remaining devices'
-                      : 'Abort the execution after the first device with failures'
-                  }><button
-                  className={`ns-segment mop-execute-config-option ${onFailure === b ? 'active' : ''}`}
-                  onClick={() => setOnFailure(b)}
-                >
-                  {capitalize(b)}
-                </button></Tooltip>
-              ))}
-            </div>
-          </div>
+        {!execution && (
+          <span className="mop-execute-summary">
+            {selectedDeviceIds.size} device{selectedDeviceIds.size !== 1 ? 's' : ''} · {stepCount} step{stepCount !== 1 ? 's' : ''}
+          </span>
         )}
 
         <div style={{ flex: 1 }} />
@@ -468,7 +523,7 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
               disabled={!canStart}
               onClick={startExecutionFlow}
             >
-              {executionStarting ? 'Starting...' : 'Start Execution'}
+              {executionStarting ? 'Starting...' : 'Start'}
             </button></Tooltip>
           )
         ) : isFinished ? (
@@ -476,7 +531,7 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
             <span className="mop-execute-finished-label" style={{ color: EXEC_STATUS_COLORS[execution.status] }}>
               {EXEC_STATUS_LABELS[execution.status] || capitalize(execution.status)}
             </span>
-            <Tooltip label="Reset the view for another run — this execution stays in the Executions list"><button
+            <Tooltip label="Reset the view for another run — this execution stays available in Review"><button
               className="ns-btn mop-workspace-header-btn"
               onClick={() => openDialog('new')}
             >
@@ -496,7 +551,7 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
                 Pause
               </button>
             )}
-            {isPaused && (
+            {isPaused && controlMode !== 'auto_run' && (
               <button className="ns-btn mop-workspace-header-btn ns-btn--primary" onClick={() => execHook.resumeExecution()} disabled={busy}>
                 Resume
               </button>
@@ -518,70 +573,92 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
         )}
       </div>
 
-      {/* Executions list (personal mode) */}
-      {!isEnterprise && (planExecutions.length > 0 || planExecutionsLoading) && (
-        <div className="mop-execute-executions">
-          <div className="mop-execute-executions-header" onClick={() => setExecutionsOpen(o => !o)}>
-            <span className={`mop-execute-step-group-chevron ${executionsOpen ? 'expanded' : ''}`}>
-              <svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor">
-                <path d="M6 4l4 4-4 4z" />
-              </svg>
-            </span>
-            <span>Executions</span>
-            <span className="mop-execute-step-group-count">{planExecutions.length}</span>
-            <span style={{ flex: 1 }} />
-            <Tooltip label="Refresh"><button
-              className="ns-btn ns-btn--ghost ns-icon-btn ns-btn--small mop-plan-step-action-btn"
-              onClick={(e) => { e.stopPropagation(); handleRefreshExecutions(); }}
-              disabled={planExecutionsLoading}
-            >
-              {planExecutionsLoading ? <span className="mop-ai-loading small" /> : 'Refresh'}
-            </button></Tooltip>
-          </div>
-          {executionsOpen && (
-            <div className="mop-execute-executions-list">
-              {planExecutions.map(exec => {
-                const isCurrent = execution?.id === exec.id;
-                // The open execution's row follows the live status (pause/resume don't refetch the list)
-                const status = isCurrent && execution ? execution.status : exec.status;
-                return (
-                  <div key={exec.id} className={`mop-execute-executions-row ${isCurrent ? 'current' : ''}`}>
-                    <span className="mop-execute-executions-status" style={{ color: EXEC_STATUS_COLORS[status] || 'var(--text-secondary)' }}>
-                      {EXEC_STATUS_LABELS[status] || status}
-                    </span>
-                    <span className="mop-execute-executions-name">{exec.name}</span>
-                    <span className="mop-execute-executions-meta">
-                      {exec.control_mode} · {new Date(exec.started_at || exec.created_at).toLocaleString()}
-                    </span>
-                    <span style={{ flex: 1 }} />
-                    {isCurrent ? (
-                      <span className="mop-execute-executions-current">Open</span>
-                    ) : (
-                      <button
-                        className="ns-btn mop-workspace-header-btn"
-                        onClick={() => handleOpenExecution(exec.id)}
-                        disabled={busy || !!executingStepId}
-                      >
-                        Open
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+      {/* Advanced settings (before the run; every one has a default) */}
+      {!execution && (
+        <details className="mop-execute-advanced">
+          <summary>Advanced</summary>
+          <div className="mop-execute-advanced-body">
+            <div className="mop-execute-config-group">
+              <label>Devices</label>
+              <div className="ns-segmented mop-execute-config-select">
+                {(['sequential', 'parallel_by_phase'] as ExecutionStrategy[]).map(strategy => (
+                  <Tooltip key={strategy} label={strategy === 'sequential' ? 'One device at a time per phase' : 'All devices at once per phase'}><button
+                    className={`ns-segment mop-execute-config-option ${executionStrategy === strategy ? 'active' : ''}`}
+                    onClick={() => setExecutionStrategy(strategy)}
+                  >
+                    {strategy === 'sequential' ? 'Sequential' : 'Parallel'}
+                  </button></Tooltip>
+                ))}
+              </div>
             </div>
+            <div className="mop-execute-config-group">
+              <label>When a step fails</label>
+              <div className="ns-segmented mop-execute-config-select">
+                {(['pause', 'skip', 'abort'] as OnFailureBehavior[]).map(b => (
+                  <Tooltip key={b} label={
+                      b === 'pause' ? 'Stop after the phase so you can look'
+                        : b === 'skip' ? 'Keep going on the remaining devices and phases'
+                        : 'Abort the execution after the first device with failures'
+                    }><button
+                    className={`ns-segment mop-execute-config-option ${onFailure === b ? 'active' : ''}`}
+                    onClick={() => setOnFailure(b)}
+                  >
+                    {b === 'pause' ? 'Stop' : b === 'skip' ? 'Keep going' : 'Abort'}
+                  </button></Tooltip>
+                ))}
+              </div>
+            </div>
+            {controlMode === 'ai_pilot' && (
+              <div className="mop-execute-config-group">
+                <label>AI involvement</label>
+                <select
+                  className="ns-select"
+                  aria-label="AI involvement"
+                  value={aiPilot.state.level}
+                  onChange={e => aiPilot.setLevel(Number(e.target.value) as 1 | 2 | 3 | 4)}
+                >
+                  <option value={1}>Comment on each result</option>
+                  <option value={2}>Suggest the next step, you approve</option>
+                  <option value={3}>Run the next phase when the AI says proceed</option>
+                  <option value={4}>Run every phase after you approve the plan</option>
+                </select>
+              </div>
+            )}
+            {nso && <MopNsoRunOptions options={nso.options} onChange={nso.setOptions} />}
+          </div>
+        </details>
+      )}
+
+      {statusText && (
+        <div className={`mop-execute-status ${awaitingApproval ? 'waiting' : isPaused && failedSteps > 0 ? 'stopped' : ''}`} role="status">{statusText}</div>
+      )}
+
+      {/* Automatic: one Continue (runs every remaining phase) */}
+      {execution && controlMode === 'auto_run' && !isFinished && (
+        <div className="mop-execute-autorun-bar">
+          {(pendingSteps > 0 || isPaused) && (
+            <Tooltip label={awaitingApproval ? 'Approve or reject the NSO dry-run first' : 'Run the remaining phases; stops on a failure or an NSO approval'}><button
+              className="ns-btn mop-workspace-header-btn ns-btn--primary"
+              disabled={busy || !!executingStepId || awaitingApproval || !isActive}
+              onClick={handleRunAll}
+            >
+              {busy ? 'Running…' : 'Continue'}
+            </button></Tooltip>
           )}
+          <span style={{ flex: 1 }} />
+          {rollbackAllBtn}
         </div>
       )}
 
       {/* Phase controls (auto-run / AI pilot) + rollback */}
-      {execution && controlMode !== 'manual' && !isFinished && (
+      {execution && controlMode === 'ai_pilot' && !isFinished && (
         <div className="mop-execute-autorun-bar">
           {PHASE_STEP_TYPES.map(stepType => {
             const phase = PHASES.find(p => p.stepType === stepType)!;
             const isCurrentPhaseRunning = runningPhase === stepType || execState.phaseRunning?.stepType === stepType;
             const eligible = devicesEligibleForPhase(executionDevices, execState.stepsByDevice, stepType).length;
             const blocked = previousPhaseIncomplete(executionDevices, execState.stepsByDevice, stepType) && !runAnyway.has(stepType);
-            const disabled = busy || eligible === 0 || blocked;
+            const disabled = busy || awaitingApproval || eligible === 0 || blocked;
             const title = isCurrentPhaseRunning ? `Running ${phase.label}…`
               : eligible === 0 ? `No pending ${phase.label.toLowerCase()} on any device`
               : blocked ? 'Run the previous phase first (or use "Run anyway")'
@@ -607,23 +684,17 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
             );
           })}
           <span style={{ flex: 1 }} />
-          <Tooltip label={rollbackTitle}><button
-            className="ns-btn ns-btn--small mop-execute-rollback-btn"
-            disabled={!anyRollbackSteps || busy || !isActive}
-            onClick={() => handleRunRollback()}
-          >
-            {rollbackRunning ? 'Rolling back...' : 'Roll back all devices'}
-          </button></Tooltip>
+          {rollbackAllBtn}
         </div>
       )}
 
-      {/* Manual-mode driver bar */}
+      {/* Step by step */}
       {execution && controlMode === 'manual' && !isFinished && (
         <div className="mop-execute-autorun-bar mop-execute-manual-bar">
-          <Tooltip label={!isActive ? 'Resume the execution first' : pendingSteps === 0 ? 'No pending steps' : 'Run the next pending step (Enter)'}><button
+          <Tooltip label={awaitingApproval ? 'Approve or reject the NSO dry-run first' : !isActive ? 'Resume the execution first' : pendingSteps === 0 ? 'No pending steps' : 'Run the next pending step (Enter)'}><button
             className="ns-btn mop-workspace-header-btn ns-btn--primary"
-            onClick={handleRunNextStep}
-            disabled={busy || !!executingStepId || !isActive || pendingSteps === 0}
+            onClick={runNextWithGate}
+            disabled={busy || !!executingStepId || !isActive || pendingSteps === 0 || awaitingApproval}
           >
             Run next step
           </button></Tooltip>
@@ -634,38 +705,16 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
           >
             Skip selected
           </button></Tooltip>
-          <Tooltip label="Select the next pending step (N)"><button
-            className="ns-btn mop-workspace-header-btn"
-            onClick={() => {
-              const next = findNextPendingStep(executionDevices, execState.stepsByDevice, selectedExecStepData?.device.id ?? null);
-              if (next) setSelectedExecStepId(next.step.id);
-            }}
-            disabled={pendingSteps === 0}
-          >
-            Next
-          </button></Tooltip>
-          <span className="mop-execute-manual-hint">Enter = run · S = skip · N = next (focus this panel)</span>
+          <span className="mop-execute-manual-hint">Enter = run · S = skip · N = select next</span>
           <span style={{ flex: 1 }} />
-          <Tooltip label={rollbackTitle}><button
-            className="ns-btn ns-btn--small mop-execute-rollback-btn"
-            disabled={!anyRollbackSteps || busy || !isActive}
-            onClick={() => handleRunRollback()}
-          >
-            {rollbackRunning ? 'Rolling back...' : 'Roll back all devices'}
-          </button></Tooltip>
+          {rollbackAllBtn}
         </div>
       )}
 
-      {/* Rollback affordance once the execution is finished (the agent accepts rollback in complete/failed/aborted) */}
-      {execution && isFinished && anyRollbackSteps && (
+      {/* Rollback once the execution is finished (the agent accepts rollback in complete/failed/aborted) */}
+      {execution && isFinished && canRollback && (
         <div className="mop-execute-autorun-bar">
-          <Tooltip label={rollbackTitle}><button
-            className="ns-btn ns-btn--small mop-execute-rollback-btn"
-            disabled={busy}
-            onClick={() => handleRunRollback()}
-          >
-            {rollbackRunning ? 'Rolling back...' : 'Roll back all devices'}
-          </button></Tooltip>
+          {rollbackAllBtn}
           <span className="mop-execute-manual-hint">Runs each device's rollback steps with the platform's config wrapper.</span>
         </div>
       )}
@@ -889,13 +938,44 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
           /* Pre-execution preview: show plan steps and selected devices */
           <div className="mop-execute-split-pane">
             <div className="mop-execute-left">
+              {/* NSO lane preview: NSO steps run once, through the NSO server */}
+              {nso && selectedDeviceList.length > 0 && (
+                <div className="mop-execute-device-panel pending">
+                  <div className="mop-execute-device-header" style={{ cursor: 'default' }}>
+                    <span className="mop-execute-device-status pending" />
+                    <span className="mop-step-source-badge nso">NSO</span>
+                    <span className="mop-execute-device-name">NSO lane</span>
+                    <span style={{ flex: 1 }} />
+                    <span className="mop-execute-device-progress">{stepCountLabel(steps.filter(s => s.execution_source === 'nso').length)}</span>
+                  </div>
+                  <div className="mop-execute-device-steps">
+                    {sortPlanSteps(steps.filter(s => s.execution_source === 'nso')).map((step, idx) => (
+                      <div key={step.id} className="mop-execute-step pending">
+                        <div className="mop-execute-step-main">
+                          <span className="mop-execute-step-status pending" style={{ background: '#6e7681' }} />
+                          <span className="mop-execute-step-order">{idx + 1}</span>
+                          <span className="mop-execute-step-command">{step.step_type.replace('_', '-')} · {step.nso_kind ?? 'nso'}: {step.nso_target_label || step.description || 'not configured'}</span>
+                          <span style={{ flex: 1 }} />
+                          <span className="mop-execute-step-status-label pending">
+                            {step.nso_kind === 'check' ? 'Runs directly' : step.nso_kind === 'rollback' ? 'Preview, then approve' : 'Dry-run, then approve'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Selected devices summary */}
               {selectedDeviceList.length > 0 ? (
                 selectedDeviceList.map(device => {
                   const deviceName = 'name' in device ? device.name : (device as Session).name;
                   const deviceHost = 'host' in device ? device.host : '';
-                  const devicePlanSteps = hasPerDeviceSteps ? (perDeviceSteps[device.id] || steps) : steps;
+                  // NSO steps run once on the NSO lane (previewed above), not per device.
+                  const devicePlanSteps = withoutNsoSteps(hasPerDeviceSteps ? (perDeviceSteps[device.id] || steps) : steps);
                   const scopedSteps = sortPlanSteps(devicePlanSteps).filter(s => stepAppliesToDevice(s, device.id));
+                  // Matches the start flow: with an NSO lane, a session with nothing of its own is left out.
+                  if (nso && scopedSteps.length === 0) return null;
                   const flavor = flavorLabel((device as Session).cli_flavor);
                   return (
                     <div key={device.id} className="mop-execute-device-panel pending">
@@ -1022,11 +1102,11 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
                       <span className="mop-execute-device-progress">
                         {statusInfo.label}
                       </span>
-                      {hasRollback && !isDeviceSkipped && (
+                      {hasRollback && !isDeviceSkipped && canRollback && (
                         <Tooltip label={busy ? 'Wait for the current phase to finish' : !(isActive || isFinished) ? 'Start the execution first' : 'Run this device\'s rollback steps'}><button
                           className="ns-btn ns-btn--small mop-execute-rollback-btn ns-btn--danger"
                           disabled={busy || !(isActive || isFinished)}
-                          onClick={(e) => { e.stopPropagation(); handleRunRollback(device.id); }}
+                          onClick={(e) => { e.stopPropagation(); requestRollback(device.id); }}
                         >
                           <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
                             <polygon points="4,2 13,8 4,14" />
@@ -1059,6 +1139,7 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
                         </svg>
                       </span>
                     </div>
+                    {device.nso_source_id && approvalPanel}
 
                     {isExpanded && (
                       <div className="mop-execute-device-steps">
@@ -1141,8 +1222,13 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
                                       <span className="mop-execute-step-order" style={{ color }}>{idx + 1}</span>
                                       {step.execution_source === 'quick_action' && <span className="mop-step-source-badge api">API</span>}
                                       {step.execution_source === 'script' && <span className="mop-step-source-badge script">Script</span>}
+                                      {step.execution_source === 'nso' && <span className="mop-step-source-badge nso">NSO</span>}
 
-                                      {isEditing ? (
+                                      {step.execution_source === 'nso' && !isEditing ? (
+                                        <span className="mop-execute-step-command">
+                                          {step.nso_kind ?? 'nso'}: {step.nso_target_label || 'NSO step'}
+                                        </span>
+                                      ) : isEditing ? (
                                         <input data-ai-fill="off" aria-label="Step command"
                                           className="mop-execute-step-edit-input"
                                           value={editingStepCommand}
@@ -1231,7 +1317,8 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
                                             </svg>
                                           </button></Tooltip>
                                         )}
-                                        {canEdit && !isEditing && (
+                                        {/* The inline input is single-line; multi-line blocks are edited in the Plan tab */}
+                                        {canEdit && !isEditing && !step.command.includes('\n') && (
                                           <Tooltip label="Edit command before running"><button
                                             className="ns-btn ns-btn--ghost ns-icon-btn ns-btn--small mop-execute-step-action-btn"
                                             onClick={(e) => { e.stopPropagation(); handleStartEditStep(step); }}
@@ -1397,6 +1484,38 @@ export default function MopExecuteTab({ isEnterprise, view, exec, plan, actions,
           </div>
         )}
       </div>
+
+      {/* Confirm: crossing into the next phase (step by step) or rolling back */}
+      {confirm && (() => {
+        if (confirm.kind === 'phase') {
+          const before: PhaseStepType = confirm.stepType === 'change' ? 'pre_check' : 'change';
+          const done = stepsOf(before);
+          const passed = done.filter(s => s.status === 'passed' || s.status === 'mocked').length;
+          const failed = done.filter(s => s.status === 'failed').length;
+          const title = `Start ${phaseName(confirm.stepType).toLowerCase()}?`;
+          return (
+            <ModalFrame id="mop-execute-confirm" onDismiss={() => setConfirm(null)} className="mop-workspace-dialog" label="MOP">
+              <h3>{title}</h3>
+              <p>{phaseName(before)} done: {passed} passed{failed > 0 ? `, ${failed} failed` : ''}.</p>
+              <DialogFooter primary={{ label: title.replace('?', ''), onClick: () => { setConfirm(null); handleRunNextStep(); } }} onCancel={() => setConfirm(null)} inline />
+            </ModalFrame>
+          );
+        }
+        const targets = confirm.deviceId
+          ? executionDevices.filter(d => d.id === confirm.deviceId)
+          : executionDevices.filter(d => (execState.stepsByDevice[d.id] || []).some(s => s.step_type === 'rollback'));
+        const label = confirm.deviceId ? `Roll back ${targets[0]?.device_name ?? 'device'}` : 'Roll back all devices';
+        return (
+          <ModalFrame id="mop-execute-confirm" onDismiss={() => setConfirm(null)} className="mop-workspace-dialog" label="MOP">
+            <h3>{label}?</h3>
+            <p>Runs the rollback steps on:</p>
+            <ul className="mop-execute-confirm-list">
+              {targets.map(d => <li key={d.id}>{d.device_name}{d.nso_source_id ? ' (NSO rollback: preview, then approve)' : ''}</li>)}
+            </ul>
+            <DialogFooter primary={{ label, danger: true, onClick: () => { setConfirm(null); handleRunRollback(confirm.deviceId); } }} onCancel={() => setConfirm(null)} inline />
+          </ModalFrame>
+        );
+      })()}
 
       {/* Confirmation dialogs: Abort (with reason), Complete with failures/pending, New Execution */}
       {dialog && (

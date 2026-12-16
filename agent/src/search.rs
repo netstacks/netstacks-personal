@@ -91,7 +91,7 @@ pub async fn search(
     }
 
     // Topologies
-    if wants(&types, "topology") {
+    if wants(&types, "topology") && hit_type_allowed(&state.features, "topology") {
         if let Ok(tops) = state.provider.list_topologies().await {
             for t in tops {
                 if let Some(score) = score_match(&t.name, &q) {
@@ -108,7 +108,7 @@ pub async fn search(
     }
 
     // MOP templates
-    if wants(&types, "mop") {
+    if wants(&types, "mop") && hit_type_allowed(&state.features, "mop") {
         if let Ok(mops) = state.provider.list_mop_templates().await {
             for m in mops {
                 if let Some(score) = score_match(&m.name, &q) {
@@ -127,7 +127,7 @@ pub async fn search(
     // quick-action & snippet omitted from v1 search: no first-class opener yet (see plan follow-ups)
 
     // Bundled KB docs (in-memory FTS)
-    if wants(&types, "doc") {
+    if wants(&types, "doc") && hit_type_allowed(&state.features, "doc") {
         for h in crate::docs_kb::search(&q) {
             hits.push(SearchHit {
                 r#type: "doc".into(),
@@ -144,9 +144,39 @@ pub async fn search(
     Json(SearchResponse { results: hits })
 }
 
+/// Search is a core route, so it must not return a disabled feature's data:
+/// a hit type is read only while the feature that owns it is on.
+fn hit_type_allowed(features: &crate::features::FeatureSet, hit_type: &str) -> bool {
+    use crate::features::Feature;
+    match hit_type {
+        "topology" => features.is_on(Feature::Topology),
+        "mop" => features.is_on(Feature::Mops),
+        // The bundled knowledge base belongs to AI (`/docs-kb`).
+        "doc" => features.is_on(Feature::Ai),
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::score_match;
+    use super::{hit_type_allowed, score_match};
+    use crate::features::{Feature, FeatureSet};
+
+    #[test]
+    fn a_core_search_returns_nothing_from_a_feature_that_is_off() {
+        let off = FeatureSet::all_off();
+        assert!(hit_type_allowed(&off, "session"));
+        for t in ["topology", "mop", "doc"] {
+            assert!(!hit_type_allowed(&off, t), "{t}");
+        }
+        off.set(Feature::Topology, true);
+        assert!(hit_type_allowed(&off, "topology"));
+        assert!(!hit_type_allowed(&off, "mop"));
+        let on = FeatureSet::all_on();
+        for t in ["session", "topology", "mop", "doc"] {
+            assert!(hit_type_allowed(&on, t), "{t}");
+        }
+    }
 
     #[test]
     fn exact_beats_prefix_beats_substring_beats_none() {

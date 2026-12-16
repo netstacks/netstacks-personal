@@ -41,6 +41,8 @@ pub struct AgentTaskExecutor {
     /// Live AI config-mode state (shared with the API) — lifts the read-only
     /// device-command rule for the SSH tool and the permission resolver.
     config_mode: ConfigModeHandle,
+    /// Feature switches: no task starts while AI is off.
+    features: Arc<crate::features::FeatureSet>,
 }
 
 /// Shared services an [`AgentTaskExecutor`] is built from (one per process).
@@ -53,6 +55,7 @@ pub struct AgentTaskExecutorDeps {
     pub mcp_manager: Arc<RwLock<McpClientManager>>,
     pub sanitizer: Arc<RwLock<Option<Sanitizer>>>,
     pub config_mode: ConfigModeHandle,
+    pub features: Arc<crate::features::FeatureSet>,
 }
 
 impl AgentTaskExecutor {
@@ -66,6 +69,7 @@ impl AgentTaskExecutor {
             mcp_manager,
             sanitizer,
             config_mode,
+            features,
         } = deps;
         Self {
             // Evaluate the clone before `store` is moved by the shorthand below.
@@ -78,6 +82,7 @@ impl AgentTaskExecutor {
             mcp_manager,
             sanitizer,
             config_mode,
+            features,
         }
     }
 
@@ -96,6 +101,11 @@ impl AgentTaskExecutor {
         task_id: String,
         failure_policy: FailurePolicy,
     ) -> Result<(), ExecutorError> {
+        // No agent loop starts while the AI feature is off. Checked before
+        // anything is read, registered or spawned.
+        if !self.features.is_on(crate::features::Feature::Ai) {
+            return Err(ExecutorError::AiDisabled);
+        }
         // Check if task exists and is pending
         let task = self
             .store
@@ -130,6 +140,7 @@ impl AgentTaskExecutor {
         let provider = self.provider.clone();
         let mcp_manager = self.mcp_manager.clone();
         let sanitizer = self.sanitizer.clone();
+        let features = self.features.clone();
         let approval_service = self.approval_service.clone();
         let config_mode = self.config_mode.clone();
         // Self-handle so the delegate_to_agent tool can spawn child agents.
@@ -208,17 +219,14 @@ impl AgentTaskExecutor {
             let mut tool_registry = ToolRegistry::new();
             tool_registry.register(Arc::new(SshCommandTool::new(provider.clone(), config_mode.clone())));
             tool_registry.register(Arc::new(DeviceQueryTool::new(pool.clone())));
-            tool_registry.register(Arc::new(SendEmailTool::new(pool.clone())));
-            tool_registry.register(Arc::new(MopPlanTool::new(pool.clone())));
-            tool_registry.register(Arc::new(MopExecutionTool::new(pool.clone())));
-            tool_registry.register(Arc::new(MopAnalysisTool::new(pool.clone())));
+            // Tools that act for another feature exist only while it is on.
+            for tool in feature_tools(&pool, &features) {
+                tool_registry.register(tool);
+            }
             // Feature B: ask_user lets the agent pause and ask a clarifying
             // question. Clone the approval service (it's moved into the react
             // loop below). It IS the user prompt, so it is never gated.
             tool_registry.register(Arc::new(AskUserTool::new(approval_service.clone())));
-            // Save artifacts (reports/configs/notes) as app documents the user
-            // can open in a tab + split-view.
-            tool_registry.register(Arc::new(SaveDocumentTool::new(pool.clone())));
             // Sub-agent orchestration: discover specialist agents + delegate a
             // sub-job to a specialist or an ephemeral child (correlated to this
             // run). delegate_to_agent parks (releases its slot) while awaiting.
@@ -264,6 +272,7 @@ impl AgentTaskExecutor {
                 approval_service,
                 config_mode,
                 failure_policy,
+                features,
             };
             let result =
                 execute_task_with_react(&react_task, agent_definition, sanitizer, &mut permit_guard)
@@ -437,6 +446,8 @@ pub enum ExecutorError {
     InvalidState(String),
     #[error("Execution error: {0}")]
     _ExecutionError(String),
+    #[error("AI is turned off in Settings → Features")]
+    AiDisabled,
 }
 
 /// Execute a task using the ReAct loop with Claude API
@@ -644,6 +655,56 @@ async fn load_enabled_mcp_tools(
             warn!(error = %e, "Failed to load MCP tools from database");
             vec![]
         }
+    }
+}
+
+/// The task tools that act on behalf of another feature. A background task
+/// gets one only while that feature is on (AI being on is not enough): email
+/// needs Integrations, the MOP tools need MOPs, saving a document needs Documents.
+fn feature_tools(pool: &SqlitePool, features: &crate::features::FeatureSet) -> Vec<SharedTool> {
+    use crate::features::Feature;
+    let mut tools: Vec<SharedTool> = Vec::new();
+    if features.is_on(Feature::Integrations) {
+        tools.push(Arc::new(SendEmailTool::new(pool.clone())));
+    }
+    if features.is_on(Feature::Mops) {
+        tools.push(Arc::new(MopPlanTool::new(pool.clone())));
+        tools.push(Arc::new(MopExecutionTool::new(pool.clone())));
+        tools.push(Arc::new(MopAnalysisTool::new(pool.clone())));
+    }
+    if features.is_on(Feature::Docs) {
+        tools.push(Arc::new(SaveDocumentTool::new(pool.clone())));
+    }
+    tools
+}
+
+#[cfg(test)]
+mod feature_tool_tests {
+    use super::feature_tools;
+    use crate::features::{Feature, FeatureSet};
+
+    async fn names(features: FeatureSet) -> Vec<String> {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new().connect("sqlite::memory:").await.unwrap();
+        let mut names: Vec<String> = feature_tools(&pool, &features).iter().map(|t| t.name().to_string()).collect();
+        names.sort();
+        names
+    }
+
+    fn only(f: Feature) -> FeatureSet {
+        let set = FeatureSet::all_off();
+        set.set(Feature::Ai, true);
+        set.set(f, true);
+        set
+    }
+
+    #[tokio::test]
+    async fn a_background_task_gets_a_tool_only_while_its_feature_is_on() {
+        let all = names(FeatureSet::all_on()).await;
+        assert_eq!(all.len(), 5, "{all:?}");
+        assert!(names(only(Feature::Ai)).await.is_empty());
+        assert_eq!(names(only(Feature::Mops)).await.len(), 3);
+        assert_eq!(names(only(Feature::Docs)).await.len(), 1);
+        assert_eq!(names(only(Feature::Integrations)).await.len(), 1);
     }
 }
 

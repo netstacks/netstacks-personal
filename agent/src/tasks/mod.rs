@@ -14,6 +14,8 @@ mod registry;
 mod store;
 pub mod tools;
 
+#[cfg(test)]
+pub use executor::ExecutorError;
 pub use executor::{AgentTaskExecutor, AgentTaskExecutorDeps, CancelOutcome};
 pub use models::{AgentTask, CreateTaskRequest, TaskMessage, TaskStatus};
 pub use permit::{PermitGuard, ReacquireError};

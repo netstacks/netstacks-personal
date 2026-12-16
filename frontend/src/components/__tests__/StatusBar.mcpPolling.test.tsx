@@ -19,6 +19,7 @@ vi.mock('../../api/client', async () => {
 
 import StatusBar from '../StatusBar'
 import { useCapabilitiesStore } from '../../stores/capabilitiesStore'
+import { setFeaturesForTests } from '../../features/store'
 import { DEFAULT_STATUS_BAR_SETTINGS, saveStatusBarSettings } from '../../api/statusBarSettings'
 
 let hidden = false
@@ -83,8 +84,8 @@ describe('StatusBar MCP polling', () => {
     expect(mocks.listMcp).not.toHaveBeenCalled()
   })
 
-  it('does not poll without the AI tools feature', async () => {
-    useCapabilitiesStore.setState({ capabilities: null })
+  it('does not poll while the AI feature is off', async () => {
+    setFeaturesForTests({ ai: false, docs: true })
     renderBar()
     await advance(60_000)
     expect(mocks.listMcp).not.toHaveBeenCalled()

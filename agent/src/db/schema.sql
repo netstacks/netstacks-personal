@@ -369,7 +369,9 @@ CREATE TABLE IF NOT EXISTS changes (
     tags TEXT NOT NULL DEFAULT '[]',          -- JSON array of strings
     session_ids TEXT NOT NULL DEFAULT '[]',   -- JSON array of session ids (Devices tab selection)
     variables TEXT NOT NULL DEFAULT '[]',     -- JSON array of MopVariable ({{name}} placeholders)
-    device_variables TEXT NOT NULL DEFAULT '{}' -- JSON { session_id: { name: value } }
+    device_variables TEXT NOT NULL DEFAULT '{}', -- JSON { session_id: { name: value } }
+    nso_source_id TEXT,                       -- NSO server for the plan's NSO steps
+    nso_device_map TEXT NOT NULL DEFAULT '{}' -- JSON { session_id: nso device name }
 );
 
 CREATE INDEX IF NOT EXISTS idx_changes_session_id ON changes(session_id);
@@ -580,7 +582,8 @@ CREATE TABLE IF NOT EXISTS mop_executions (
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     started_at TEXT,
     completed_at TEXT,
-    last_checkpoint TEXT
+    last_checkpoint TEXT,
+    nso_options TEXT              -- JSON NsoExecutionOptions (dry-run format, label, comment, queue)
 );
 
 CREATE INDEX IF NOT EXISTS idx_mop_executions_status ON mop_executions(status);
@@ -607,6 +610,7 @@ CREATE TABLE IF NOT EXISTS mop_execution_devices (
     started_at TEXT,
     completed_at TEXT,
     error_message TEXT,
+    nso_source_id TEXT,           -- NSO lane: the NSO server (session_id is NULL)
     UNIQUE(execution_id, session_id)
 );
 
@@ -638,7 +642,9 @@ CREATE TABLE IF NOT EXISTS mop_execution_steps (
     paired_step_id TEXT,
     output_format TEXT,
     assertion_results TEXT,       -- JSON array of AssertionResult
-    error_message TEXT
+    error_message TEXT,
+    nso_spec TEXT,                -- JSON NsoStepSpec (kind, request, target, rollback_of, devices)
+    nso_result TEXT               -- JSON NsoStepResult (dry-run, rollback id, approval)
 );
 
 CREATE INDEX IF NOT EXISTS idx_mop_exec_steps_device ON mop_execution_steps(execution_device_id);

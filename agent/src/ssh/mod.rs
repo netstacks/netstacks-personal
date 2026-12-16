@@ -1433,6 +1433,20 @@ fn strip_echo(output: &str, command: &str) -> String {
     output.to_string()
 }
 
+/// The lines to type for one step command: a single-line command is sent as
+/// is; a multi-line block is split on newlines (CRLF tolerated) with blank
+/// lines dropped, each line sent on its own.
+fn command_lines(command: &str) -> Vec<&str> {
+    if !command.contains('\n') {
+        return vec![command];
+    }
+    command
+        .lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| !l.trim().is_empty())
+        .collect()
+}
+
 /// Reduce one command's raw (ANSI-stripped) PTY exchange to just its own
 /// output: drop the echoed command line, the trailing prompt line, and any
 /// pager artifacts (`--More--` plus the backspaces that erase it).
@@ -1906,20 +1920,38 @@ pub async fn execute_commands_via_shell(
 
         let cmd_start = Instant::now();
 
-        match send_cmd(
-            &mut channel,
-            command,
-            timeout_per_command,
-            exec_prompt_only,
-            &mut transcript,
-        )
-        .await
-        {
-            Ok(cleaned) => {
+        // A multi-line step (config block) is typed one line at a time, each
+        // waiting for its own prompt; the output is every line's output.
+        let mut outputs: Vec<String> = Vec::new();
+        let mut line_error: Option<String> = None;
+        for line in command_lines(command) {
+            match send_cmd(
+                &mut channel,
+                line,
+                timeout_per_command,
+                exec_prompt_only,
+                &mut transcript,
+            )
+            .await
+            {
+                Ok(cleaned) => {
+                    let out = per_command_output(&cleaned, line);
+                    if !out.is_empty() {
+                        outputs.push(out);
+                    }
+                }
+                Err(e) => {
+                    line_error = Some(e);
+                    break;
+                }
+            }
+        }
+        match line_error.map_or(Ok(outputs.join("\n")), Err) {
+            Ok(output) => {
                 results.push(ShellCommandResult {
                     step_id: step_id.clone(),
                     status: CommandStatus::Success,
-                    output: per_command_output(&cleaned, command),
+                    output,
                     error: None,
                     execution_time_ms: cmd_start.elapsed().as_millis() as u64,
                     transcript: transcript.clone(),
@@ -2490,6 +2522,38 @@ mod shell_tests {
         assert_eq!(r.post_command_results.len(), 1);
         assert_eq!(r.post_command_results[0].step_id, "end");
         assert_eq!(r.post_command_results[0].status, CommandStatus::Success);
+    }
+
+    /// A multi-line change step (config block) is typed one line at a time,
+    /// each waiting for its prompt, and the step's output is every line's.
+    #[tokio::test]
+    async fn multiline_command_is_sent_line_by_line() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let addr = device(
+            seen.clone(),
+            |line| match line.trim() {
+                "interface Gi0/1" => "ONE".to_string(),
+                "description uplink" => "TWO".to_string(),
+                _ => String::new(),
+            },
+            None::<fn(&str) -> Option<Vec<(Duration, String)>>>,
+        )
+        .await;
+
+        let r = run(
+            addr,
+            batch(&[("s1", "interface Gi0/1\r\n description uplink\n\n no shutdown"), ("s2", "show b")]),
+        )
+        .await;
+
+        assert_eq!(r.commands[0].status, CommandStatus::Success);
+        assert_eq!(r.commands[0].output, "ONE\nTWO");
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen.contains(&"interface Gi0/1".to_string()), "{seen:?}");
+        assert!(seen.contains(&"description uplink".to_string()), "{seen:?}");
+        assert!(seen.contains(&"no shutdown".to_string()), "{seen:?}");
+        assert!(!seen.iter().any(|l| l.is_empty()), "blank line was sent: {seen:?}");
+        assert_eq!(r.commands[1].status, CommandStatus::Success);
     }
 
     /// `--More--` is answered with a space and stitched out of the output.

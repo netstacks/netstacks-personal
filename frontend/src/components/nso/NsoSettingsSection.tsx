@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import AITabInput from '../AITabInput'
 import SettingsSection from '../settings/SettingsSection'
 import SettingsItem from '../settings/SettingsItem'
-import SettingRow from '../settings/SettingRow'
-import Switch from '../Switch'
 import ApiResourcePicker from '../ApiResourcePicker'
 import DialogFooter from '../DialogFooter'
 import { listApiResources } from '../../api/quickActions'
@@ -13,7 +11,6 @@ import type { ApiResource } from '../../types/quickAction'
 import {
   createNsoSource, deleteNsoSource, listNsoSources, testNsoSource, updateNsoSource, type NsoSource,
 } from '../../api/nso'
-import { useSettings } from '../../hooks/useSettings'
 import { useSubmitting } from '../../hooks/useSubmitting'
 import { useApiClientChanged } from '../api/apiClientEvents'
 import { getErrorMessage } from '../../api/errors'
@@ -21,10 +18,10 @@ import { confirmDialog } from '../ConfirmDialog'
 import { showToast } from '../Toast'
 import { notifyNsoSourcesChanged, openNso } from './nsoEvents'
 
-/** Settings → Integrations: the Cisco NSO on/off switch and its servers. */
+/** Settings → Integrations: the Cisco NSO servers. */
 export default function NsoSettingsSection() {
-  const { settings, updateSetting } = useSettings()
-  const enabled = settings['integrations.nsoEnabled'] === true
+  // Shown only while the Cisco NSO feature is on (Settings → Features).
+  const enabled = true
   const [sources, setSources] = useState<NsoSource[]>([])
   const [resources, setResources] = useState<ApiResource[]>([])
   const [editingId, setEditingId] = useState<string | 'new' | null>(null)
@@ -126,14 +123,6 @@ export default function NsoSettingsSection() {
         <button className="ns-btn ns-btn--small" onClick={() => { setForm(blank); setEditingId('new') }}>+ Add NSO server</button>
       )}
     >
-      <div className="settings-group">
-        <SettingRow
-          label="Enable Cisco NSO"
-          description="Off hides the NSO window, its menu entries and the AI assistant's NSO tools. Saved servers are kept."
-        >
-          <Switch checked={enabled} onChange={v => updateSetting('integrations.nsoEnabled', v)} label="Enable Cisco NSO" />
-        </SettingRow>
-      </div>
       {enabled && (
         <>
           {editingId !== null && (

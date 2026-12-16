@@ -94,6 +94,26 @@ async fn generate_and_save(cert_path: &Path, key_path: &Path) -> Result<LocalTls
     Ok(LocalTls { cert_pem, server_config })
 }
 
+/// An HTTP client for talking to a NetStacks agent, which serves a
+/// self-signed certificate. It trusts exactly that certificate and nothing
+/// else — certificate checking is never switched off.
+pub fn pinned_client(cert_pem: &str, timeout: std::time::Duration) -> Result<reqwest::Client, anyhow::Error> {
+    if rustls_pemfile::certs(&mut cert_pem.as_bytes()).next().and_then(|c| c.ok()).is_none() {
+        anyhow::bail!("No certificate found in PEM");
+    }
+    let cert = reqwest::Certificate::from_pem(cert_pem.as_bytes())?;
+    Ok(reqwest::Client::builder()
+        .tls_built_in_root_certs(false)
+        .add_root_certificate(cert)
+        .timeout(timeout)
+        .build()?)
+}
+
+/// The PEM of this machine's agent certificate, if one has been generated.
+pub fn local_cert_pem() -> Option<String> {
+    std::fs::read_to_string(data_dir().join(CERT_FILE)).ok()
+}
+
 fn build_server_config(cert_pem: &str, key_pem: &str) -> Result<Arc<ServerConfig>, anyhow::Error> {
     let certs: Vec<CertificateDer<'static>> = rustls_pemfile::certs(&mut cert_pem.as_bytes())
         .collect::<Result<Vec<_>, _>>()?;
@@ -131,3 +151,54 @@ fn generate_cert() -> Result<(String, String), anyhow::Error> {
     Ok((cert.pem(), key_pair.serialize_pem()))
 }
 
+
+#[cfg(test)]
+mod pinning_tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A one-request HTTPS server presenting `cert_pem`; returns its port.
+    async fn serve_once(cert_pem: &str, key_pem: &str) -> u16 {
+        let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
+        let acceptor = tokio_rustls::TlsAcceptor::from(build_server_config(cert_pem, key_pem).unwrap());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((sock, _)) = listener.accept().await {
+                let acceptor = acceptor.clone();
+                tokio::spawn(async move {
+                    if let Ok(mut tls) = acceptor.accept(sock).await {
+                        let mut buf = [0u8; 2048];
+                        let _ = tls.read(&mut buf).await;
+                        let _ = tls
+                            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok")
+                            .await;
+                        let _ = tls.shutdown().await;
+                    }
+                });
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn a_pinned_client_trusts_only_the_agent_certificate_it_was_given() {
+        let (cert, key) = generate_cert().unwrap();
+        let (other_cert, _) = generate_cert().unwrap();
+        let port = serve_once(&cert, &key).await;
+        let url = format!("https://127.0.0.1:{}/api/health", port);
+        let timeout = std::time::Duration::from_secs(5);
+
+        let ok = pinned_client(&cert, timeout).unwrap().get(&url).send().await;
+        assert!(ok.is_ok_and(|r| r.status().is_success()), "the agent's own certificate must be accepted");
+
+        let wrong = pinned_client(&other_cert, timeout).unwrap().get(&url).send().await;
+        assert!(wrong.is_err(), "a server presenting a different certificate must be refused");
+
+        // Public roots are not trusted either: only the pinned certificate is.
+        let default_client = reqwest::Client::builder().timeout(timeout).build().unwrap();
+        assert!(default_client.get(&url).send().await.is_err());
+
+        assert!(pinned_client("not a certificate", timeout).is_err());
+    }
+}

@@ -1,3 +1,5 @@
+import type { FeatureId } from '../features/registry'
+import { customActionTypeFeature } from './terminalMenuFeatures'
 import { useEffect, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useClampedMenuPosition } from '../hooks/useClampedMenuPosition'
 import { popupNativeMenu } from '../lib/nativeMenu'
@@ -536,6 +538,10 @@ export const getDeviceAIMenuItems = (
 }
 
 // Pre-built AI menu items
+const AI_ITEM_IDS = new Set(['ask-ai', 'divider-0', 'ai-explain', 'ai-fix', 'ai-suggest', 'divider-1'])
+// Detection items that hand the value to the AI.
+const AI_DETECTION_IDS = new Set(['detection-interface-info', 'detection-vlan-info', 'detection-subnet-calc'])
+
 export const getAIMenuItems = (
   selectedText: string,
   onExplain: () => void,
@@ -544,11 +550,13 @@ export const getAIMenuItems = (
   onCopy: () => void,
   onPaste: () => void,
   onAskAI: () => void,
-  onSessionSettings?: () => void
+  onSessionSettings?: () => void,
+  /** False while the AI feature is off: the AI items are left out. */
+  ai = true,
 ): MenuItem[] => {
   const hasSelection = selectedText.trim().length > 0
 
-  const items: MenuItem[] = [
+  let items: MenuItem[] = [
     {
       id: 'ask-ai',
       label: 'Ask AI',
@@ -636,6 +644,8 @@ export const getAIMenuItems = (
   ]
 
   // Add session settings if callback provided (for saved sessions)
+  if (!ai) items = items.filter(i => !AI_ITEM_IDS.has(i.id))
+
   if (onSessionSettings) {
     items.push(
       {
@@ -662,6 +672,12 @@ export const getAIMenuItems = (
 }
 
 // Bolt icon for custom commands
+const LinkIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+)
+
 const BoltIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
     <path d="M13 2L3 14h9l-1 10 10-12h-9l1-10z" />
@@ -680,10 +696,18 @@ export const getCustomCommandMenuItems = (
   onRunCommand: (cmd: string) => void,
   onRunQuickAction?: (quickActionId: string, variableName: string, value: string) => void,
   onRunScript?: (scriptId: string, detectedValue: string | null) => void,
+  /** "Open URL" actions: the URL template and the detected value (or ''). */
+  onOpenUrl?: (urlTemplate: string, value: string) => void,
+  /** Feature switches: an action whose type needs an off feature is omitted. */
+  on: (id: FeatureId) => boolean = () => true,
 ): MenuItem[] => {
   const items: MenuItem[] = []
   const applicableCommands = commands.filter(cmd => {
     if (!cmd.enabled) return false
+    const needs = customActionTypeFeature(cmd.action_type)
+    if (needs && !on(needs)) return false
+    // An Open URL action is never typed into the terminal.
+    if (cmd.action_type === 'url' && !onOpenUrl) return false
     if (!cmd.detection_types) {
       // Static command: always show regardless of context
       return true
@@ -715,6 +739,13 @@ export const getCustomCommandMenuItems = (
         label: cmd.name,
         icon: <ScriptIcon />,
         action: () => onRunScript?.(cmd.script_id!, detection?.value ?? null),
+      })
+    } else if (cmd.action_type === 'url') {
+      items.push({
+        id: `custom-cmd-${cmd.id}`,
+        label: cmd.name,
+        icon: <LinkIcon />,
+        action: () => onOpenUrl!(cmd.command, detection?.value ?? ''),
       })
     } else if (cmd.action_type === 'quick_action' && cmd.quick_action_id && cmd.quick_action_variable) {
       items.push({
@@ -964,7 +995,9 @@ export const getDetectionMenuItems = (
   onRunCommand: (cmd: string) => void,
   onCopy: (text: string) => void,
   onAIAction: (action: string, context: string) => void,
-  onSnmpQuickLook?: (interfaceName: string) => void
+  onSnmpQuickLook?: (interfaceName: string) => void,
+  /** False while the AI feature is off: items that ask the AI are left out. */
+  ai = true,
 ): MenuItem[] => {
   const { type, value, normalizedValue, metadata } = detection
   const items: MenuItem[] = []
@@ -1167,14 +1200,20 @@ export const getDetectionMenuItems = (
       break
   }
 
-  // Add divider before copy action
-  items.push(
+  if (!ai) {
+    for (let i = items.length - 1; i >= 0; i--) if (AI_DETECTION_IDS.has(items[i].id)) items.splice(i, 1)
+  }
+
+  // Add divider before copy action (none when nothing precedes it)
+  if (items.length > 0) items.push(
     {
       id: 'detection-divider',
       label: '',
       divider: true,
       action: () => {}
     },
+  )
+  items.push(
     {
       id: 'detection-copy',
       label: `Copy: ${normalizedValue}`,

@@ -1915,6 +1915,84 @@ impl ChangeStatus {
     }
 }
 
+/// What an NSO MOP step sends (plan steps and execution steps). Flattened
+/// on the wire as `nso_kind`, `nso_request`, … next to the step's own fields.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct NsoStepSpec {
+    /// "service" | "config" | "payload" | "check" | "rollback"
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_kind: Option<String>,
+    /// service / payload / check: `{method, path, body?, body_xml?}` (RESTCONF).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_request: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_target_label: Option<String>,
+    /// rollback: the NSO change step whose commit to undo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_rollback_of: Option<String>,
+    /// config (execution steps): the NSO devices the step changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_devices: Option<Vec<String>>,
+}
+
+impl NsoStepSpec {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// What NSO answered for an execution step (dry-run, commit, approval).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct NsoStepResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_dry_run_output: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_dry_run_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_rollback_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_commit_queue_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_modifications: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_at: Option<DateTime<Utc>>,
+}
+
+impl NsoStepResult {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Execution-level NSO commit options (flattened on the wire).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct NsoExecutionOptions {
+    /// "native" | "cli" | "xml"
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_dry_run_format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_commit_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_commit_comment: Option<String>,
+    /// "none" | "async" | "sync" | "bypass"
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_commit_queue: Option<String>,
+}
+
+impl NsoExecutionOptions {
+    /// `other`'s set fields win (partial update).
+    pub fn merged(&self, other: &NsoExecutionOptions) -> NsoExecutionOptions {
+        NsoExecutionOptions {
+            nso_dry_run_format: other.nso_dry_run_format.clone().or_else(|| self.nso_dry_run_format.clone()),
+            nso_commit_label: other.nso_commit_label.clone().or_else(|| self.nso_commit_label.clone()),
+            nso_commit_comment: other.nso_commit_comment.clone().or_else(|| self.nso_commit_comment.clone()),
+            nso_commit_queue: other.nso_commit_queue.clone().or_else(|| self.nso_commit_queue.clone()),
+        }
+    }
+}
+
 /// A step in a Method of Procedure (MOP)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MopStep {
@@ -1934,7 +2012,7 @@ pub struct MopStep {
     pub executed_at: Option<DateTime<Utc>>,
     // Execution source routing
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub execution_source: Option<String>, // "cli" | "quick_action" | "script"
+    pub execution_source: Option<String>, // "cli" | "quick_action" | "script" | "nso"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quick_action_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1955,6 +2033,20 @@ pub struct MopStep {
     pub device_scope: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_ids: Option<Vec<String>>,
+    /// NSO steps: what to send (stored inside the plan's step JSON).
+    #[serde(flatten, default)]
+    pub nso: NsoStepSpec,
+    /// NSO editor state, kept so the plan editor can reopen the step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_keys: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_operation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_body_format: Option<String>,
 }
 
 fn new_uuid_string() -> String {
@@ -2032,6 +2124,12 @@ pub struct Change {
     /// stays as the legacy single-device pointer.
     #[serde(default)]
     pub session_ids: Vec<String>,
+    /// NSO server the plan's NSO steps go to.
+    #[serde(default)]
+    pub nso_source_id: Option<String>,
+    /// Session id → NSO device name, for device-config NSO steps.
+    #[serde(default)]
+    pub nso_device_map: std::collections::HashMap<String, String>,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -2063,6 +2161,10 @@ pub struct NewChange {
     pub tags: Vec<String>,
     #[serde(default)]
     pub session_ids: Vec<String>,
+    #[serde(default)]
+    pub nso_source_id: Option<String>,
+    #[serde(default)]
+    pub nso_device_map: std::collections::HashMap<String, String>,
     /// Author stamp. Empty/absent → the agent records the OS user it runs as (NS-FEAT-28).
     #[serde(default)]
     pub created_by: String,
@@ -2102,6 +2204,10 @@ pub struct UpdateChange {
     pub change_ticket: Option<Option<String>>,
     pub tags: Option<Vec<String>>,
     pub session_ids: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub nso_source_id: Option<Option<String>>,
+    /// Whole map replaces the stored one.
+    pub nso_device_map: Option<std::collections::HashMap<String, String>>,
 }
 
 impl Change {
@@ -2125,6 +2231,8 @@ impl Change {
             change_ticket: data.change_ticket,
             tags: data.tags,
             session_ids: data.session_ids,
+            nso_source_id: data.nso_source_id,
+            nso_device_map: data.nso_device_map,
             created_by: data.created_by,
             created_at: now,
             updated_at: now,
@@ -3330,6 +3438,8 @@ pub enum StepExecutionStatus {
     Failed,
     Skipped,
     Mocked,
+    /// NSO step: dry-run done, waiting for Approve & commit / Reject.
+    AwaitingApproval,
 }
 
 impl std::fmt::Display for StepExecutionStatus {
@@ -3341,6 +3451,7 @@ impl std::fmt::Display for StepExecutionStatus {
             Self::Failed => write!(f, "failed"),
             Self::Skipped => write!(f, "skipped"),
             Self::Mocked => write!(f, "mocked"),
+            Self::AwaitingApproval => write!(f, "awaiting_approval"),
         }
     }
 }
@@ -3355,6 +3466,7 @@ impl std::str::FromStr for StepExecutionStatus {
             "failed" => Ok(Self::Failed),
             "skipped" => Ok(Self::Skipped),
             "mocked" => Ok(Self::Mocked),
+            "awaiting_approval" => Ok(Self::AwaitingApproval),
             _ => Err(format!("Unknown step execution status: {}", s)),
         }
     }
@@ -3453,6 +3565,8 @@ pub struct MopExecution {
     pub completed_at: Option<DateTime<Utc>>,
     /// JSON-encoded checkpoint for resume capability
     pub last_checkpoint: Option<String>,
+    #[serde(flatten, default)]
+    pub nso: NsoExecutionOptions,
 }
 
 /// Stored alongside `MopExecution.ai_analysis` (`mop_executions.ai_analysis_meta`).
@@ -3498,6 +3612,8 @@ pub struct NewMopExecution {
     pub pause_after_changes: Option<bool>,
     #[serde(default)]
     pub pause_after_post_checks: Option<bool>,
+    #[serde(flatten, default)]
+    pub nso: NsoExecutionOptions,
 }
 
 /// Request to update a MOP execution
@@ -3527,6 +3643,9 @@ pub struct UpdateMopExecution {
     pub completed_at: Option<Option<DateTime<Utc>>>,
     #[serde(default, deserialize_with = "double_option")]
     pub last_checkpoint: Option<Option<String>>,
+    /// Set fields replace the stored ones.
+    #[serde(flatten, default)]
+    pub nso: NsoExecutionOptions,
 }
 
 impl MopExecution {
@@ -3556,10 +3675,12 @@ impl MopExecution {
             started_at: None,
             completed_at: None,
             last_checkpoint: None,
+            nso: data.nso,
         }
     }
 
     pub fn apply_update(&mut self, update: UpdateMopExecution) {
+        self.nso = self.nso.merged(&update.nso);
         if let Some(name) = update.name {
             self.name = name;
         }
@@ -3637,6 +3758,9 @@ pub struct MopExecutionDevice {
     /// overrides). The `device.*` built-ins are derived, never stored.
     #[serde(default)]
     pub variables: Option<std::collections::HashMap<String, String>>,
+    /// NSO lane: the NSO server this row sends NSO steps to (no session).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_source_id: Option<String>,
     pub device_order: i32,
     pub status: DeviceExecutionStatus,
     pub current_step_id: Option<String>,
@@ -3671,6 +3795,8 @@ pub struct NewMopExecutionDevice {
     pub variables: Option<std::collections::HashMap<String, String>>,
     #[serde(default)]
     pub device_order: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_source_id: Option<String>,
 }
 
 /// Request to update a MOP execution device
@@ -3718,6 +3844,7 @@ impl MopExecutionDevice {
             role: data.role,
             cli_flavor: data.cli_flavor,
             variables: data.variables,
+            nso_source_id: data.nso_source_id,
             device_order: data.device_order,
             status: DeviceExecutionStatus::Pending,
             current_step_id: None,
@@ -3812,6 +3939,11 @@ impl std::str::FromStr for MopStepType {
 /// Portable MOP step (strips instance-specific data like id, status, output)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MopPackageStep {
+    /// The step's id in the exported plan — only so references between
+    /// steps (an NSO rollback's target) survive the round trip; import
+    /// assigns fresh ids.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub order: i32,
     pub step_type: String,
     pub command: String,
@@ -3840,6 +3972,19 @@ pub struct MopPackageStep {
     pub device_scope: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_ids: Option<Vec<String>>,
+    /// NSO steps (the server and device map stay with the plan, never the package).
+    #[serde(flatten, default)]
+    pub nso: NsoStepSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_keys: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_operation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nso_body_format: Option<String>,
 }
 
 /// Embedded document in a MOP package
@@ -4012,6 +4157,10 @@ pub struct MopExecutionStep {
     /// line, failed assertion, "not run: …").
     #[serde(default)]
     pub error_message: Option<String>,
+    #[serde(flatten, default)]
+    pub nso: NsoStepSpec,
+    #[serde(flatten, default)]
+    pub nso_result: NsoStepResult,
 }
 
 fn default_execution_source() -> String {
@@ -4038,6 +4187,8 @@ pub struct NewMopExecutionStep {
     pub script_args: Option<serde_json::Value>,
     pub paired_step_id: Option<String>,
     pub output_format: Option<String>,
+    #[serde(flatten, default)]
+    pub nso: NsoStepSpec,
 }
 
 /// Request to update a MOP execution step
@@ -4081,6 +4232,9 @@ pub struct UpdateMopExecutionStep {
     pub assertion_results: Option<Option<Vec<AssertionResult>>>,
     #[serde(default, deserialize_with = "double_option")]
     pub error_message: Option<Option<String>>,
+    /// Replaces the stored NSO results (agent-internal; never from a client).
+    #[serde(skip)]
+    pub nso_result: Option<NsoStepResult>,
 }
 
 impl MopExecutionStep {
@@ -4108,12 +4262,17 @@ impl MopExecutionStep {
             script_args: data.script_args,
             paired_step_id: data.paired_step_id,
             output_format: data.output_format,
+            nso: data.nso,
+            nso_result: NsoStepResult::default(),
             assertion_results: None,
             error_message: None,
         }
     }
 
     pub fn apply_update(&mut self, update: UpdateMopExecutionStep) {
+        if let Some(result) = update.nso_result {
+            self.nso_result = result;
+        }
         if let Some(order) = update.step_order {
             self.step_order = order;
         }
@@ -4247,6 +4406,20 @@ pub struct UpdateGroupRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn step_status_awaiting_approval_serde() {
+        let s = StepExecutionStatus::AwaitingApproval;
+        assert_eq!(serde_json::to_value(&s).unwrap(), "awaiting_approval");
+        assert_eq!(s.to_string(), "awaiting_approval");
+        assert_eq!("awaiting_approval".parse::<StepExecutionStatus>().unwrap(), s);
+        // Steps without NSO fields serialize without any nso_* key.
+        let step: MopStep =
+            serde_json::from_value(serde_json::json!({"step_type": "change", "command": "x"}))
+                .unwrap();
+        let wire = serde_json::to_value(&step).unwrap();
+        assert!(wire.as_object().unwrap().keys().all(|k| !k.starts_with("nso_")));
+    }
 
     /// A plan step may omit the instance fields (`id`, `order`, `status`,
     /// `output`, `executed_at`) — the workspace and the AI mop tool should

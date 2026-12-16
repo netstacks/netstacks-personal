@@ -38,6 +38,7 @@ import { showToast } from './Toast';
 import { logger } from '../lib/logger';
 import { NETSTACKS_CONCEPTS_PRIMER } from '../lib/aiModes';
 import { getFormAiContext } from '../lib/aiFormContext';
+import { useFeature } from '../features/store';
 import { SparkleIcon } from './icons/SparkleIcon';
 import './AITabInput.css';
 
@@ -82,7 +83,9 @@ const AITabInput = forwardRef<HTMLInputElement, AITabInputProps>(function AITabI
 
   const isEmpty = !value.trim();
   // Secrets are never generated.
-  const aiAllowed = rest.type !== 'password';
+  // With the AI feature off this is a plain input: no badge, Tab moves focus.
+  const aiOn = useFeature('ai');
+  const aiAllowed = aiOn && rest.type !== 'password';
   const offerAi = focused && isEmpty && !loading && aiAllowed;
 
   const handleKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLInputElement & HTMLTextAreaElement>) => {

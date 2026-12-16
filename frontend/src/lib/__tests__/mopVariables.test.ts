@@ -4,7 +4,6 @@ import {
   MOP_VARIABLE_NAME_RE,
   findPlaceholders,
   resolveMopVariables,
-  unresolvedPlaceholders,
   resolveScriptArgs,
   planPlaceholders,
   undeclaredPlaceholders,
@@ -40,10 +39,6 @@ describe('resolveMopVariables', () => {
 
   it('resolves to an empty string when the value is empty', () => {
     expect(resolveMopVariables('desc "{{desc}}"', { desc: '' })).toBe('desc ""');
-  });
-
-  it('lists unresolved names', () => {
-    expect(unresolvedPlaceholders('{{a}} {{b}} {{ a }}', { a: '1' })).toEqual(['b']);
   });
 
   it('resolves string leaves of script args only', () => {
@@ -155,3 +150,11 @@ describe('preStartVariableIssues', () => {
     expect(preStartVariableIssues(plan, [{ id: 'sw1', device: { name: 'sw1' }, steps: [step({ command: 'vlan {{vlan}}' })] }])).toEqual([]);
   });
 });
+
+describe('NSO steps', () => {
+  it('scans the NSO payload and request for placeholders', () => {
+    const s = { id: 'n', order: 0, step_type: 'change', command: '', status: 'pending', execution_source: 'nso',
+      nso_body: '{"a":"{{one}}"}', nso_request: { method: 'POST', path: '/data/x={{two}}', body: { b: ['{{three}}'] } } } as MopStep
+    expect(planPlaceholders([s])).toEqual(['one', 'two', 'three'])
+  })
+})

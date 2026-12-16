@@ -1,3 +1,6 @@
+import { useFeatures } from '../features/store';
+import { turnOnHint } from '../features/registry';
+import { customActionTypeFeature } from './terminalMenuFeatures';
 import { Fragment, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   listCustomCommands,
@@ -7,6 +10,7 @@ import {
   type CustomCommand,
 } from '../api/customCommands';
 import { listQuickActions } from '../api/quickActions';
+import { listSources, type EnrichmentSource } from '../api/enrichment';
 import { listScripts, analyzeScript, type Script, type ScriptAnalysis } from '../api/scripts';
 import { extractActionVariables } from '../lib/quickActionVariables';
 import type { QuickAction } from '../types/quickAction';
@@ -46,7 +50,22 @@ function formatDetectionTypes(dt: string | null): string {
   }
 }
 
+type ActionType = 'terminal' | 'quick_action' | 'script' | 'url';
+
+/** An Open URL template must be an http(s) link or start with a lookup
+ *  ({source.field}) that yields one; anything else could open a local file. */
+function isUrlTemplate(t: string): boolean {
+  const v = t.trim();
+  return /^https?:\/\/\S/i.test(v) || /^\{[A-Za-z0-9_-]+\.[A-Za-z0-9_.-]+\}/.test(v);
+}
+
 export default function CustomCommandsSettingsTab() {
+  const featureIsOn = useFeatures();
+  // A saved action whose type needs a feature that is off: it stays listed, marked Unavailable.
+  const unavailableNote = (actionType: string | undefined): string | null => {
+    const needs = customActionTypeFeature(actionType);
+    return needs && !featureIsOn(needs) ? `${turnOnHint(needs)} to use this action` : null;
+  };
   const [commands, setCommands] = useState<CustomCommand[]>([]);
   const [quickActions, setQuickActions] = useState<QuickAction[]>([]);
   const [scripts, setScripts] = useState<Script[]>([]);
@@ -63,7 +82,15 @@ export default function CustomCommandsSettingsTab() {
   const [formDetectionTypes, setFormDetectionTypes] = useState<DetectionType[]>([]);
   const [formCustomRegex, setFormCustomRegex] = useState('');
   const [formEnabled, setFormEnabled] = useState(true);
-  const [formActionType, setFormActionType] = useState<'terminal' | 'quick_action' | 'script'>('terminal');
+  const [formActionType, setFormActionType] = useState<ActionType>('terminal');
+  // Hover-enrichment sources an Open URL template can read ({source.field}).
+  const [enrichSources, setEnrichSources] = useState<EnrichmentSource[] | null>(null);
+  useEffect(() => {
+    if (formActionType !== 'url' || enrichSources) return;
+    let live = true;
+    listSources().then(list => { if (live) setEnrichSources(list); }).catch(() => { if (live) setEnrichSources([]); });
+    return () => { live = false; };
+  }, [formActionType, enrichSources]);
   const [formQuickActionId, setFormQuickActionId] = useState('');
   const [formQuickActionVariable, setFormQuickActionVariable] = useState('');
   const [formScriptId, setFormScriptId] = useState('');
@@ -168,7 +195,7 @@ export default function CustomCommandsSettingsTab() {
       setFormCustomRegex('');
     }
     setFormEnabled(cmd.enabled);
-    setFormActionType((cmd.action_type === 'script' ? 'script' : cmd.action_type === 'quick_action' ? 'quick_action' : 'terminal') as 'terminal' | 'quick_action' | 'script');
+    setFormActionType(cmd.action_type === 'script' || cmd.action_type === 'quick_action' || cmd.action_type === 'url' ? cmd.action_type : 'terminal');
     setFormQuickActionId(cmd.quick_action_id ?? '');
     setFormQuickActionVariable(cmd.quick_action_variable ?? '');
     setFormScriptId(cmd.script_id ?? '');
@@ -187,6 +214,7 @@ export default function CustomCommandsSettingsTab() {
   const handleSave = useCallback(async () => {
     if (!formName.trim()) return;
     if (formActionType === 'terminal' && !formCommand.trim()) return;
+    if (formActionType === 'url' && !isUrlTemplate(formCommand)) return;
     if (formActionType === 'quick_action' && (!formQuickActionId || !formQuickActionVariable)) return;
     if (formActionType === 'script' && !formScriptId) return;
     if (formMode === 'dynamic' && formDetectionTypes.length === 0) return;
@@ -202,7 +230,7 @@ export default function CustomCommandsSettingsTab() {
       if (editingId) {
         const updated = await updateCustomCommand(editingId, {
           name: formName.trim(),
-          command: formActionType === 'terminal' ? formCommand.trim() : '',
+          command: formActionType === 'terminal' || formActionType === 'url' ? formCommand.trim() : '',
           detection_types: detectionTypes,
           enabled: formEnabled,
           action_type: formActionType,
@@ -216,7 +244,7 @@ export default function CustomCommandsSettingsTab() {
       } else {
         const created = await createCustomCommand({
           name: formName.trim(),
-          command: formActionType === 'terminal' ? formCommand.trim() : '',
+          command: formActionType === 'terminal' || formActionType === 'url' ? formCommand.trim() : '',
           detection_types: detectionTypes,
           enabled: formEnabled,
           action_type: formActionType,
@@ -277,6 +305,7 @@ export default function CustomCommandsSettingsTab() {
     && (formMode === 'static' || formDetectionTypes.length > 0)
     && (!formDetectionTypes.includes('regex') || formCustomRegex.trim())
     && (formActionType === 'terminal' ? formCommand.trim()
+      : formActionType === 'url' ? isUrlTemplate(formCommand)
       : formActionType === 'quick_action' ? formQuickActionId
       : formScriptId);
 
@@ -304,21 +333,52 @@ export default function CustomCommandsSettingsTab() {
           >
             Terminal Command
           </button>
-          <button
+          {/* A type that needs another feature is offered only while that feature is on. */}
+          {featureIsOn('apis') && <button
             className={`ns-segment ${formActionType === 'quick_action' ? 'active' : ''}`}
             onClick={() => setFormActionType('quick_action')}
           >
             API Quick Action
-          </button>
-          <button
+          </button>}
+          {featureIsOn('scripts') && <button
             className={`ns-segment ${formActionType === 'script' ? 'active' : ''}`}
             onClick={() => setFormActionType('script')}
           >
             Script
+          </button>}
+          <button
+            className={`ns-segment ${formActionType === 'url' ? 'active' : ''}`}
+            onClick={() => setFormActionType('url')}
+          >
+            Open URL
           </button>
         </div>
       </div>
-      {formActionType === 'terminal' ? (
+      {formActionType === 'url' ? (
+        <div className="form-group">
+          <label htmlFor="custom-action-url">URL</label>
+          <input
+            id="custom-action-url"
+            className="ns-input"
+            value={formCommand}
+            onChange={e => setFormCommand(e.target.value)}
+            placeholder="e.g. https://netbox.example.com/search/?q={value} or {netbox_ip.display_url}"
+            spellCheck={false}
+          />
+          <p className="form-hint">
+            Opens in your default browser. &#123;value&#125; is the detected value.
+            &#123;source.field&#125; reads a field from that hover-enrichment source's result for the value,
+            for example its page link or id. Only http(s) links open.
+          </p>
+          {enrichSources && enrichSources.length > 0 && (
+            <ul className="custom-action-url-sources">
+              {enrichSources.map(src => (
+                <li key={src.id}><code>{src.name}</code> <span className="form-hint">{src.description}</span></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : formActionType === 'terminal' ? (
         <div className="form-group">
           <label>Command</label>
           <AITabInput
@@ -503,6 +563,7 @@ export default function CustomCommandsSettingsTab() {
   );
 
   const getCommandSummary = (cmd: CustomCommand) => {
+    if (cmd.action_type === 'url') return `↗ ${cmd.command.length > 60 ? cmd.command.substring(0, 60) + '...' : cmd.command}`;
     if (cmd.action_type === 'quick_action') {
       const qa = quickActions.find(q => q.id === cmd.quick_action_id);
       return qa ? `API: ${qa.name}` : 'API: (unknown action)';
@@ -559,12 +620,16 @@ export default function CustomCommandsSettingsTab() {
                   <>
                     {cmd.action_type === 'quick_action' && <span className="settings-badge settings-badge--accent">API</span>}
                     {cmd.action_type === 'script' && <span className="settings-badge settings-badge--warning">Script</span>}
+                    {cmd.action_type === 'url' && <span className="settings-badge settings-badge--accent">URL</span>}
+                    {unavailableNote(cmd.action_type) && <span className="settings-badge">Unavailable</span>}
                     <span className={cmd.detection_types ? 'settings-badge settings-badge--success' : 'settings-badge'}>
                       {formatDetectionTypes(cmd.detection_types)}
                     </span>
                   </>
                 }
-                meta={<code>{getCommandSummary(cmd)}</code>}
+                meta={unavailableNote(cmd.action_type)
+                  ? <span>{unavailableNote(cmd.action_type)}</span>
+                  : <code>{getCommandSummary(cmd)}</code>}
                 actions={
                   <>
                     <button

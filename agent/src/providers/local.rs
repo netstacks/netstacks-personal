@@ -728,6 +728,26 @@ struct ChangeRow {
     session_ids: Option<String>,
     variables: Option<String>,
     device_variables: Option<String>,
+    nso_source_id: Option<String>,
+    nso_device_map: Option<String>,
+}
+
+/// `None` when empty so non-NSO rows stay NULL.
+fn nso_json<T: serde::Serialize>(v: &T, empty: bool) -> Option<String> {
+    if empty {
+        None
+    } else {
+        serde_json::to_string(v).ok()
+    }
+}
+
+/// `None` for empty options so old rows and new rows look the same.
+fn nso_options_json(o: &NsoExecutionOptions) -> Option<String> {
+    if *o == NsoExecutionOptions::default() {
+        None
+    } else {
+        serde_json::to_string(o).ok()
+    }
 }
 
 /// Parse a persisted `MopStep[]` JSON array, keeping every element that
@@ -829,6 +849,11 @@ impl ChangeRow {
             &format!("change {} device_variables", self.id),
         );
 
+        let nso_device_map: std::collections::HashMap<String, String> = parse_json_column(
+            self.nso_device_map.as_deref(),
+            &format!("change {} nso_device_map", self.id),
+        );
+
         let executed_at = self.executed_at.map(|s| parse_datetime(&s)).transpose()?;
 
         let completed_at = self.completed_at.map(|s| parse_datetime(&s)).transpose()?;
@@ -851,6 +876,8 @@ impl ChangeRow {
             change_ticket: self.change_ticket,
             tags,
             session_ids,
+            nso_source_id: self.nso_source_id,
+            nso_device_map,
             created_by: self.created_by,
             created_at: parse_datetime(&self.created_at)?,
             updated_at: parse_datetime(&self.updated_at)?,
@@ -6184,9 +6211,9 @@ impl DataProvider for LocalDataProvider {
             INSERT INTO changes (
                 id, session_id, name, description, status, mop_steps,
                 device_overrides, document_id, risk_level, change_ticket, tags, session_ids,
-                variables, device_variables,
+                variables, device_variables, nso_source_id, nso_device_map,
                 created_by, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(&id)
@@ -6202,6 +6229,8 @@ impl DataProvider for LocalDataProvider {
         .bind(&session_ids_json)
         .bind(&variables_json)
         .bind(&device_variables_json)
+        .bind(&change.nso_source_id)
+        .bind(serde_json::to_string(&change.nso_device_map).unwrap_or_else(|_| "{}".into()))
         .bind(&created_by)
         .bind(&now)
         .bind(&now)
@@ -6236,6 +6265,8 @@ impl DataProvider for LocalDataProvider {
         let session_ids = update.session_ids.unwrap_or(current.session_ids);
         let variables = update.variables.unwrap_or(current.variables);
         let device_variables = update.device_variables.unwrap_or(current.device_variables);
+        let nso_source_id = update.nso_source_id.unwrap_or(current.nso_source_id);
+        let nso_device_map = update.nso_device_map.unwrap_or(current.nso_device_map);
         let tags_json = serde_json::to_string(&tags)
             .map_err(|e| ProviderError::Database(format!("Failed to serialize tags: {}", e)))?;
         let session_ids_json = serde_json::to_string(&session_ids).map_err(|e| {
@@ -6270,6 +6301,7 @@ impl DataProvider for LocalDataProvider {
                 ai_analysis = ?, executed_at = ?, completed_at = ?,
                 risk_level = ?, change_ticket = ?, tags = ?, session_ids = ?,
                 variables = ?, device_variables = ?,
+                nso_source_id = ?, nso_device_map = ?,
                 updated_at = ?
             WHERE id = ?
             "#,
@@ -6292,6 +6324,8 @@ impl DataProvider for LocalDataProvider {
         .bind(&session_ids_json)
         .bind(&variables_json)
         .bind(&device_variables_json)
+        .bind(&nso_source_id)
+        .bind(serde_json::to_string(&nso_device_map).unwrap_or_else(|_| "{}".into()))
         .bind(&now)
         .bind(id)
         .execute(&self.pool)
@@ -8501,7 +8535,7 @@ impl DataProvider for LocalDataProvider {
                     status, current_phase, ai_analysis, ai_analysis_meta, ai_autonomy_level, on_failure,
                     pause_after_pre_checks, pause_after_changes, pause_after_post_checks,
                     created_by, created_at, updated_at,
-                    started_at, completed_at, last_checkpoint
+                    started_at, completed_at, last_checkpoint, nso_options
              FROM mop_executions ORDER BY created_at DESC"
         )
         .fetch_all(&self.pool)
@@ -8552,6 +8586,10 @@ impl DataProvider for LocalDataProvider {
                 started_at,
                 completed_at,
                 last_checkpoint: row.get("last_checkpoint"),
+                nso: parse_json_column(
+                    row.get::<Option<String>, _>("nso_options").as_deref(),
+                    "mop_execution nso_options",
+                ),
             });
         }
         Ok(executions)
@@ -8563,7 +8601,7 @@ impl DataProvider for LocalDataProvider {
                     status, current_phase, ai_analysis, ai_analysis_meta, ai_autonomy_level, on_failure,
                     pause_after_pre_checks, pause_after_changes, pause_after_post_checks,
                     created_by, created_at, updated_at,
-                    started_at, completed_at, last_checkpoint
+                    started_at, completed_at, last_checkpoint, nso_options
              FROM mop_executions WHERE id = ?"
         )
         .bind(id)
@@ -8614,6 +8652,10 @@ impl DataProvider for LocalDataProvider {
             started_at,
             completed_at,
             last_checkpoint: row.get("last_checkpoint"),
+            nso: parse_json_column(
+                row.get::<Option<String>, _>("nso_options").as_deref(),
+                "mop_execution nso_options",
+            ),
         })
     }
 
@@ -8638,8 +8680,8 @@ impl DataProvider for LocalDataProvider {
                                          on_failure, pause_after_pre_checks, pause_after_changes,
                                          pause_after_post_checks,
                                          created_by, created_at, updated_at, started_at,
-                                         completed_at, last_checkpoint)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                         completed_at, last_checkpoint, nso_options)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .bind(&execution.id)
         .bind(&execution.template_id)
@@ -8662,6 +8704,7 @@ impl DataProvider for LocalDataProvider {
         .bind::<Option<String>>(None)
         .bind::<Option<String>>(None)
         .bind(&execution.last_checkpoint)
+        .bind(nso_options_json(&execution.nso))
         .execute(&self.pool)
         .await
         .map_err(|e| ProviderError::Database(e.to_string()))?;
@@ -8696,7 +8739,7 @@ impl DataProvider for LocalDataProvider {
                 on_failure = ?,
                 pause_after_pre_checks = ?, pause_after_changes = ?, pause_after_post_checks = ?,
                 updated_at = ?,
-                started_at = ?, completed_at = ?, last_checkpoint = ?
+                started_at = ?, completed_at = ?, last_checkpoint = ?, nso_options = ?
              WHERE id = ?"
         )
         .bind(&execution.name)
@@ -8716,6 +8759,7 @@ impl DataProvider for LocalDataProvider {
         .bind(&started_at)
         .bind(&completed_at)
         .bind(&execution.last_checkpoint)
+        .bind(nso_options_json(&execution.nso))
         .bind(id)
         .execute(&self.pool)
         .await
@@ -8738,7 +8782,8 @@ impl DataProvider for LocalDataProvider {
         let rows = sqlx::query(
             "SELECT id, execution_id, session_id, device_id, credential_id, device_name, device_host, role,
                     cli_flavor, variables, device_order, status, current_step_id,
-                    pre_snapshot_id, post_snapshot_id, ai_analysis, started_at, completed_at, error_message
+                    pre_snapshot_id, post_snapshot_id, ai_analysis, started_at, completed_at, error_message,
+                    nso_source_id
              FROM mop_execution_devices WHERE execution_id = ? ORDER BY device_order"
         )
         .bind(execution_id)
@@ -8784,6 +8829,7 @@ impl DataProvider for LocalDataProvider {
                 variables: parse_device_variables(
                     row.get::<Option<String>, _>("variables").as_deref(),
                 ),
+                nso_source_id: row.get("nso_source_id"),
                 device_order: row.get("device_order"),
                 status: status_str.parse().unwrap_or_default(),
                 current_step_id: row.get("current_step_id"),
@@ -8805,7 +8851,8 @@ impl DataProvider for LocalDataProvider {
         let row = sqlx::query(
             "SELECT id, execution_id, session_id, device_id, credential_id, device_name, device_host, role,
                     cli_flavor, variables, device_order, status, current_step_id,
-                    pre_snapshot_id, post_snapshot_id, ai_analysis, started_at, completed_at, error_message
+                    pre_snapshot_id, post_snapshot_id, ai_analysis, started_at, completed_at, error_message,
+                    nso_source_id
              FROM mop_execution_devices WHERE id = ?"
         )
         .bind(id)
@@ -8848,6 +8895,7 @@ impl DataProvider for LocalDataProvider {
             role: row.get("role"),
             cli_flavor: row.get("cli_flavor"),
             variables: parse_device_variables(row.get::<Option<String>, _>("variables").as_deref()),
+            nso_source_id: row.get("nso_source_id"),
             device_order: row.get("device_order"),
             status: status_str.parse().unwrap_or_default(),
             current_step_id: row.get("current_step_id"),
@@ -8926,8 +8974,8 @@ impl DataProvider for LocalDataProvider {
             "INSERT INTO mop_execution_devices (id, execution_id, session_id, device_id, credential_id,
                                                 device_name, device_host, role, cli_flavor, variables, device_order, status,
                                                 current_step_id, pre_snapshot_id, post_snapshot_id,
-                                                ai_analysis, started_at, completed_at, error_message)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                                ai_analysis, started_at, completed_at, error_message, nso_source_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .bind(&device.id)
         .bind(&device.execution_id)
@@ -8948,6 +8996,7 @@ impl DataProvider for LocalDataProvider {
         .bind::<Option<String>>(None)
         .bind::<Option<String>>(None)
         .bind(&device.error_message)
+        .bind(&device.nso_source_id)
         .execute(&self.pool)
         .await
         .map_err(|e| ProviderError::Database(e.to_string()))?;
@@ -9010,7 +9059,7 @@ impl DataProvider for LocalDataProvider {
                     started_at, completed_at, duration_ms,
                     execution_source, quick_action_id, quick_action_variables,
                     script_id, script_args, paired_step_id, output_format,
-                    assertion_results, error_message
+                    assertion_results, error_message, nso_spec, nso_result
              FROM mop_execution_steps WHERE execution_device_id = ? ORDER BY step_order",
         )
         .bind(execution_device_id)
@@ -9069,6 +9118,14 @@ impl DataProvider for LocalDataProvider {
                     .get::<Option<String>, _>("assertion_results")
                     .and_then(|s| serde_json::from_str(&s).ok()),
                 error_message: row.get("error_message"),
+                nso: parse_json_column(
+                    row.get::<Option<String>, _>("nso_spec").as_deref(),
+                    "mop_execution_step nso_spec",
+                ),
+                nso_result: parse_json_column(
+                    row.get::<Option<String>, _>("nso_result").as_deref(),
+                    "mop_execution_step nso_result",
+                ),
             });
         }
         Ok(steps)
@@ -9081,7 +9138,7 @@ impl DataProvider for LocalDataProvider {
                     started_at, completed_at, duration_ms,
                     execution_source, quick_action_id, quick_action_variables,
                     script_id, script_args, paired_step_id, output_format,
-                    assertion_results, error_message
+                    assertion_results, error_message, nso_spec, nso_result
              FROM mop_execution_steps WHERE id = ?",
         )
         .bind(id)
@@ -9140,6 +9197,14 @@ impl DataProvider for LocalDataProvider {
                 .get::<Option<String>, _>("assertion_results")
                 .and_then(|s| serde_json::from_str(&s).ok()),
             error_message: row.get("error_message"),
+            nso: parse_json_column(
+                row.get::<Option<String>, _>("nso_spec").as_deref(),
+                "mop_execution_step nso_spec",
+            ),
+            nso_result: parse_json_column(
+                row.get::<Option<String>, _>("nso_result").as_deref(),
+                "mop_execution_step nso_result",
+            ),
         })
     }
 
@@ -9158,8 +9223,8 @@ impl DataProvider for LocalDataProvider {
                                               status, output, ai_feedback, started_at, completed_at, duration_ms,
                                               execution_source, quick_action_id, quick_action_variables,
                                               script_id, script_args, paired_step_id, output_format,
-                                              assertion_results, error_message)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                              assertion_results, error_message, nso_spec, nso_result)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .bind(&step.id)
         .bind(&step.execution_device_id)
@@ -9185,6 +9250,8 @@ impl DataProvider for LocalDataProvider {
         .bind(&step.output_format)
         .bind::<Option<String>>(None)
         .bind(&step.error_message)
+        .bind(nso_json(&step.nso, step.nso.is_empty()))
+        .bind(nso_json(&step.nso_result, step.nso_result.is_empty()))
         .execute(&self.pool)
         .await
         .map_err(|e| ProviderError::Database(e.to_string()))?;
@@ -9221,7 +9288,7 @@ impl DataProvider for LocalDataProvider {
                 started_at = ?, completed_at = ?, duration_ms = ?,
                 execution_source = ?, quick_action_id = ?, quick_action_variables = ?,
                 script_id = ?, script_args = ?, paired_step_id = ?, output_format = ?,
-                assertion_results = ?, error_message = ?
+                assertion_results = ?, error_message = ?, nso_spec = ?, nso_result = ?
              WHERE id = ?",
         )
         .bind(step.step_order)
@@ -9246,6 +9313,8 @@ impl DataProvider for LocalDataProvider {
         .bind(&step.output_format)
         .bind(&assertion_results_json)
         .bind(&step.error_message)
+        .bind(nso_json(&step.nso, step.nso.is_empty()))
+        .bind(nso_json(&step.nso_result, step.nso_result.is_empty()))
         .bind(id)
         .execute(&self.pool)
         .await
@@ -9269,7 +9338,8 @@ impl DataProvider for LocalDataProvider {
         // Unknown device → 404 (not a foreign-key 500); blank command → 400.
         let mut checked_devices: std::collections::HashSet<&str> = std::collections::HashSet::new();
         for data in &steps_data {
-            if data.command.trim().is_empty() {
+            // NSO steps carry their request in `nso_*`; the command may be empty.
+            if data.command.trim().is_empty() && data.execution_source != "nso" {
                 return Err(ProviderError::Validation(
                     "step command must be non-empty".to_string(),
                 ));
@@ -9305,8 +9375,8 @@ impl DataProvider for LocalDataProvider {
                                                   status, output, ai_feedback, started_at, completed_at, duration_ms,
                                                   execution_source, quick_action_id, quick_action_variables,
                                                   script_id, script_args, paired_step_id, output_format,
-                                                  assertion_results, error_message)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                                  assertion_results, error_message, nso_spec, nso_result)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             )
             .bind(&step.id)
             .bind(&step.execution_device_id)
@@ -9332,6 +9402,8 @@ impl DataProvider for LocalDataProvider {
             .bind(&step.output_format)
             .bind::<Option<String>>(None)
             .bind(&step.error_message)
+            .bind(nso_json(&step.nso, step.nso.is_empty()))
+            .bind(nso_json(&step.nso_result, step.nso_result.is_empty()))
             .execute(&mut *tx)
             .await
             .map_err(|e| ProviderError::Database(e.to_string()))?;
@@ -11307,5 +11379,123 @@ mod nso_link_tests {
         assert_eq!(upd.nso_device_name, "pe9");
         p.delete_nso_device_link(&l.id).await.unwrap();
         assert!(matches!(p.delete_nso_device_link(&l.id).await, Err(ProviderError::NotFound(_))));
+    }
+}
+
+#[cfg(test)]
+mod nso_mop_tests {
+    use super::tests::setup_provider;
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn nso_mop_fields_round_trip() {
+        let provider = setup_provider().await;
+
+        // Plan: NSO server, device map and an NSO step survive a round trip.
+        let step: MopStep = serde_json::from_value(json!({
+            "step_type": "change", "command": "", "execution_source": "nso",
+            "nso_kind": "service",
+            "nso_request": {"method": "POST", "path": "/data/l3vpn:vpn", "body": {"l3vpn:l3vpn": [{"name": "acme"}]}},
+            "nso_target_label": "l3vpn acme", "nso_path": "/l3vpn:vpn/l3vpn",
+            "nso_keys": ["acme"], "nso_operation": "create", "nso_body": "{}", "nso_body_format": "json"
+        }))
+        .unwrap();
+        let mut device_map = std::collections::HashMap::new();
+        device_map.insert("sess-1".to_string(), "pe1".to_string());
+        let change = provider
+            .create_change(NewChange {
+                session_id: None,
+                name: "nso plan".into(),
+                description: None,
+                mop_steps: vec![step],
+                device_overrides: None,
+                variables: vec![],
+                device_variables: Default::default(),
+                document_id: None,
+                risk_level: None,
+                change_ticket: None,
+                tags: vec![],
+                session_ids: vec![],
+                created_by: "t".into(),
+                nso_source_id: Some("nso-lab".into()),
+                nso_device_map: device_map.clone(),
+            })
+            .await
+            .unwrap();
+        let got = provider.get_change(&change.id).await.unwrap();
+        assert_eq!(got.nso_source_id.as_deref(), Some("nso-lab"));
+        assert_eq!(got.nso_device_map, device_map);
+        let wire = serde_json::to_value(&got.mop_steps[0]).unwrap();
+        assert_eq!(wire["nso_kind"], "service");
+        assert_eq!(wire["nso_request"]["method"], "POST");
+        assert_eq!(wire["nso_keys"], json!(["acme"]));
+
+        // Execution: options, NSO lane and an NSO step with results.
+        let exec: NewMopExecution = serde_json::from_value(json!({
+            "plan_id": change.id, "name": "run", "execution_strategy": "sequential", "control_mode": "manual",
+            "nso_dry_run_format": "native", "nso_commit_label": "MOP run", "nso_commit_comment": "CHG1", "nso_commit_queue": "async"
+        }))
+        .unwrap();
+        let exec = provider.create_mop_execution(exec).await.unwrap();
+        let exec = provider.get_mop_execution(&exec.id).await.unwrap();
+        assert_eq!(exec.nso.nso_commit_label.as_deref(), Some("MOP run"));
+        assert_eq!(exec.nso.nso_commit_queue.as_deref(), Some("async"));
+
+        let lane = provider
+            .create_mop_execution_device(NewMopExecutionDevice {
+                execution_id: exec.id.clone(),
+                session_id: None,
+                device_id: None,
+                credential_id: None,
+                device_name: Some("NSO: Lab".into()),
+                device_host: Some("nso.example.net".into()),
+                role: None,
+                cli_flavor: None,
+                variables: None,
+                device_order: 0,
+                nso_source_id: Some("nso-lab".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(lane.nso_source_id.as_deref(), Some("nso-lab"));
+
+        let new_step: NewMopExecutionStep = serde_json::from_value(json!({
+            "execution_device_id": lane.id, "step_order": 0, "step_type": "change", "command": "",
+            "description": null, "expected_output": null, "mock_enabled": false, "mock_output": null,
+            "execution_source": "nso", "quick_action_id": null, "quick_action_variables": null,
+            "script_id": null, "script_args": null, "paired_step_id": null, "output_format": null,
+            "nso_kind": "config", "nso_devices": ["pe1", "pe2"], "nso_target_label": "2 devices"
+        }))
+        .unwrap();
+        let created = provider.bulk_create_mop_execution_steps(vec![new_step]).await.unwrap().remove(0);
+        assert_eq!(created.nso.nso_devices, Some(vec!["pe1".to_string(), "pe2".to_string()]));
+
+        let updated = provider
+            .update_mop_execution_step(
+                &created.id,
+                UpdateMopExecutionStep {
+                    status: Some(StepExecutionStatus::AwaitingApproval),
+                    nso_result: Some(NsoStepResult {
+                        nso_dry_run_output: Some("device pe1\n hostname x".into()),
+                        nso_dry_run_hash: Some("abc".into()),
+                        nso_rollback_id: Some(7),
+                        approved_by: Some("casey".into()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let again = provider.get_mop_execution_step(&updated.id).await.unwrap();
+        assert_eq!(again.status, StepExecutionStatus::AwaitingApproval);
+        assert_eq!(again.nso_result.nso_rollback_id, Some(7));
+        assert_eq!(again.nso_result.approved_by.as_deref(), Some("casey"));
+        assert_eq!(again.nso.nso_kind.as_deref(), Some("config"));
+        let wire = serde_json::to_value(&again).unwrap();
+        assert_eq!(wire["status"], "awaiting_approval");
+        assert_eq!(wire["nso_dry_run_output"], "device pe1\n hostname x");
+        assert_eq!(wire["nso_devices"], json!(["pe1", "pe2"]));
     }
 }

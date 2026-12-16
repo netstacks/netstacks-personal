@@ -13,8 +13,9 @@ use tokio::sync::RwLock;
 
 use super::providers::{
     AgentChatOptions, AgentContent, AgentContentBlock, AgentMessage, AgentResponse, AiContext,
-    AiError, AiProvider, ChatMessage, StreamEvent,
+    AiError, AiProvider, ChatMessage, StreamEvent, create_provider, AiProviderConfig,
 };
+use crate::features::{Feature, FeatureSet};
 use crate::providers::DataProvider;
 
 // =============================================================================
@@ -575,25 +576,44 @@ fn sanitize_chat_request(
 // SanitizingProvider Decorator
 // =============================================================================
 
-/// A decorator that sanitizes all inputs before delegating to an inner AiProvider.
-/// Automatically covers all current and future providers.
+/// The gate every model call passes through. It sanitizes all inputs before
+/// delegating to an inner AiProvider, and refuses outright while the AI
+/// feature is off. It is the only way code outside `crate::ai` can obtain a
+/// provider, so with AI off no model call is possible.
 pub struct SanitizingProvider {
     inner: Box<dyn AiProvider>,
     sanitizer_cache: Arc<RwLock<Option<Sanitizer>>>,
     data_provider: Arc<dyn DataProvider>,
+    features: Arc<FeatureSet>,
 }
 
 impl SanitizingProvider {
-    pub fn new(
+    pub(in crate::ai) fn new(
         inner: Box<dyn AiProvider>,
         sanitizer_cache: Arc<RwLock<Option<Sanitizer>>>,
         data_provider: Arc<dyn DataProvider>,
+        features: Arc<FeatureSet>,
     ) -> Self {
         Self {
             inner,
             sanitizer_cache,
             data_provider,
+            features,
         }
+    }
+
+    /// The provider for this configuration, behind the gate.
+    pub fn for_config(
+        config: Option<AiProviderConfig>,
+        sanitizer_cache: Arc<RwLock<Option<Sanitizer>>>,
+        data_provider: Arc<dyn DataProvider>,
+        features: Arc<FeatureSet>,
+    ) -> Box<dyn AiProvider> {
+        Box::new(Self::new(create_provider(config), sanitizer_cache, data_provider, features))
+    }
+
+    fn ai_on(&self) -> bool {
+        self.features.is_on(Feature::Ai)
     }
 
     /// The cached sanitizer, loading it from settings on first use.
@@ -668,6 +688,9 @@ impl AiProvider for SanitizingProvider {
         messages: Vec<ChatMessage>,
         context: Option<AiContext>,
     ) -> Result<String, AiError> {
+        if !self.ai_on() {
+            return Err(AiError::Disabled);
+        }
         let (sanitized_messages, sanitized_context) = {
             let fresh;
             let cache = self.cached_sanitizer().await;
@@ -693,6 +716,9 @@ impl AiProvider for SanitizingProvider {
         tools: Option<Vec<serde_json::Value>>,
         options: Option<AgentChatOptions>,
     ) -> Result<AgentResponse, AiError> {
+        if !self.ai_on() {
+            return Err(AiError::Disabled);
+        }
         // Sanitize system prompt (may contain terminal output, device IPs, etc.)
         let sanitized_prompt = self.sanitize_text(&system_prompt).await;
 
@@ -716,6 +742,10 @@ impl AiProvider for SanitizingProvider {
         options: Option<AgentChatOptions>,
     ) -> Pin<Box<dyn futures::Stream<Item = Result<StreamEvent, AiError>> + Send + '_>> {
         Box::pin(async_stream::stream! {
+            if !self.ai_on() {
+                yield Err(AiError::Disabled);
+                return;
+            }
             // Sanitize system prompt (may contain terminal output, device IPs, etc.)
             let sanitized_prompt = self.sanitize_text(&system_prompt).await;
 
@@ -729,6 +759,11 @@ impl AiProvider for SanitizingProvider {
             let mut stream = self.inner.agent_chat_stream(sanitized_prompt, sanitized_messages, tools, options);
             use futures::StreamExt;
             while let Some(item) = stream.next().await {
+                // Switched off mid-stream: forward nothing further.
+                if !self.ai_on() {
+                    yield Err(AiError::Disabled);
+                    return;
+                }
                 yield item;
             }
         })
@@ -779,6 +814,120 @@ mod tests {
     fn paloalto_keeps_both_tags() {
         let out = sanitizer().sanitize("<password>hunter2</password>");
         assert_eq!(out.sanitized, "<password>[REDACTED]</password>");
+    }
+
+    /// Counts every call that reaches it; its stream yields three deltas,
+    /// running `between` after the first.
+    struct RecordingProvider {
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+        between: Option<Arc<dyn Fn() + Send + Sync>>,
+    }
+
+    #[async_trait]
+    impl AiProvider for RecordingProvider {
+        async fn chat_completion(&self, _m: Vec<ChatMessage>, _c: Option<AiContext>) -> Result<String, AiError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok("ok".into())
+        }
+        async fn agent_chat(
+            &self,
+            _s: String,
+            _m: Vec<AgentMessage>,
+            _t: Option<Vec<serde_json::Value>>,
+            _o: Option<AgentChatOptions>,
+        ) -> Result<AgentResponse, AiError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err(AiError::Timeout)
+        }
+        fn agent_chat_stream(
+            &self,
+            _s: String,
+            _m: Vec<AgentMessage>,
+            _t: Option<Vec<serde_json::Value>>,
+            _o: Option<AgentChatOptions>,
+        ) -> Pin<Box<dyn futures::Stream<Item = Result<StreamEvent, AiError>> + Send + '_>> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Box::pin(async_stream::stream! {
+                yield Ok(StreamEvent::ContentDelta { text: "one".into() });
+                if let Some(f) = &self.between { f(); }
+                yield Ok(StreamEvent::ContentDelta { text: "two".into() });
+                yield Ok(StreamEvent::ContentDelta { text: "three".into() });
+            })
+        }
+        fn provider_name(&self) -> &str {
+            "recording"
+        }
+    }
+
+    type Gated = (SanitizingProvider, Arc<std::sync::atomic::AtomicUsize>, Arc<crate::features::FeatureSet>);
+
+    fn gated(on: &[crate::features::Feature], between: Option<Arc<dyn Fn() + Send + Sync>>) -> Gated {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let features = Arc::new(crate::features::FeatureSet::all_off());
+        features.replace(on);
+        let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+        let data: Arc<dyn DataProvider> = Arc::new(crate::providers::LocalDataProvider::new(pool));
+        let cache = Arc::new(RwLock::new(Some(sanitizer())));
+        let inner = RecordingProvider { calls: calls.clone(), between };
+        (SanitizingProvider::new(Box::new(inner), cache, data, features.clone()), calls, features)
+    }
+
+    fn user(text: &str) -> Vec<ChatMessage> {
+        vec![ChatMessage { role: "user".into(), content: text.into() }]
+    }
+
+    async fn drain(p: &SanitizingProvider) -> Vec<Result<StreamEvent, AiError>> {
+        use futures::StreamExt;
+        p.agent_chat_stream("sys".into(), vec![], None, None).collect().await
+    }
+
+    #[tokio::test]
+    async fn with_ai_off_no_method_reaches_the_inner_provider() {
+        let (p, calls, _f) = gated(&[], None);
+        assert!(matches!(p.chat_completion(user("hi"), None).await, Err(AiError::Disabled)));
+        assert!(matches!(p.agent_chat("sys".into(), vec![], None, None).await, Err(AiError::Disabled)));
+        let items = drain(&p).await;
+        assert_eq!(items.len(), 1);
+        assert!(matches!(items[0], Err(AiError::Disabled)));
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(AiError::Disabled.to_string(), "AI is turned off in Settings → Features");
+    }
+
+    #[tokio::test]
+    async fn with_ai_on_calls_pass_through() {
+        let (p, calls, _f) = gated(&[crate::features::Feature::Ai], None);
+        assert_eq!(p.chat_completion(user("hi"), None).await.unwrap(), "ok");
+        assert_eq!(drain(&p).await.len(), 3);
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn switching_ai_off_stops_the_next_call_on_an_existing_provider() {
+        let (p, calls, features) = gated(&[crate::features::Feature::Ai], None);
+        p.chat_completion(user("hi"), None).await.unwrap();
+        features.replace(&[]);
+        assert!(matches!(p.chat_completion(user("again"), None).await, Err(AiError::Disabled)));
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// AI switched off while a completion is streaming: what already arrived
+    /// stands, nothing further is forwarded, and the stream ends with the
+    /// "turned off" error.
+    #[tokio::test]
+    async fn switching_ai_off_mid_stream_ends_the_stream() {
+        let features_slot: Arc<std::sync::Mutex<Option<Arc<crate::features::FeatureSet>>>> = Default::default();
+        let slot = features_slot.clone();
+        let off: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+            if let Some(f) = slot.lock().unwrap().as_ref() {
+                f.replace(&[]);
+            }
+        });
+        let (p, _calls, features) = gated(&[crate::features::Feature::Ai], Some(off));
+        *features_slot.lock().unwrap() = Some(features);
+        let items = drain(&p).await;
+        assert_eq!(items.len(), 2, "{items:?}");
+        assert!(matches!(&items[0], Ok(StreamEvent::ContentDelta { text }) if text == "one"));
+        assert!(matches!(items[1], Err(AiError::Disabled)));
     }
 
     fn redacting() -> Sanitizer {
@@ -872,7 +1021,7 @@ mod tests {
         let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
         let data: Arc<dyn DataProvider> = Arc::new(crate::providers::LocalDataProvider::new(pool));
         let cache = Arc::new(RwLock::new(Some(redacting())));
-        let provider = SanitizingProvider::new(Box::new(inner), cache, data);
+        let provider = SanitizingProvider::new(Box::new(inner), cache, data, Arc::new(crate::features::FeatureSet::all_on()));
 
         let device = |name: &str, ip: &str| DeviceContext {
             name: name.into(),

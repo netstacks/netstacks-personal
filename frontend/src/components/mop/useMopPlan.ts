@@ -18,6 +18,7 @@ import { getErrorMessage } from '../../api/errors';
 import {
   stepsForActiveDevice,
   buildStepsForSection,
+  groupPastedCommands,
   maxOrderInSection,
   applyPlanStepUpdate,
   removePlanStep,
@@ -132,7 +133,11 @@ export interface MopPlanTestTerminalState {
   handleTestRun: () => void;
   handleUseAsExpectedOutput: () => void;
   handleRunStepCommand: (stepId: string, command: string) => void;
+  /** Runs a non-CLI preview (an NSO step's dry-run or read-only check) and
+   *  shows it like a command: `label` is what the history row says was run. */
+  handleRunPreview: (stepId: string, label: string, run: () => Promise<ExecCommandResult>) => Promise<void>;
   handleOutputMouseUp: () => void;
+  handleOutputSelection: (sel: { text: string; left: number; width: number; top: number; bottom: number } | null) => void;
   handleOutputMouseDown: () => void;
   selectionPopover: SelectionPopoverState | null;
   testOutputRef: RefObject<HTMLPreElement | null>;
@@ -397,9 +402,9 @@ export function useMopPlan({ markDirty, selectedDeviceIds, selectedDeviceList }:
   // Paste config lines as steps
   const handlePasteSubmit = useCallback(() => {
     if (!pasteMode || !pasteText.trim()) return;
-    const lines = pasteText.split('\n').filter(l => l.trim());
+    const commands = groupPastedCommands(pasteText, pasteMode);
     const currentSteps = stepsForActiveDevice(hasPerDeviceSteps, activeDevicePill, perDeviceSteps, steps);
-    const newSteps = buildStepsForSection(currentSteps, pasteMode, lines.map(line => ({ command: line.trim() })));
+    const newSteps = buildStepsForSection(currentSteps, pasteMode, commands.map(command => ({ command })));
     setActiveSteps(prev => [...prev, ...newSteps]);
     setPasteMode(null);
     setPasteText('');
@@ -442,6 +447,27 @@ export function useMopPlan({ markDirty, selectedDeviceIds, selectedDeviceList }:
     }
   }, [effectiveTestDevice, testCommand, testRunning, selectedDeviceList]);
 
+  const handleRunPreview = useCallback(async (stepId: string, label: string, run: () => Promise<ExecCommandResult>) => {
+    if (testRunning) return;
+    setSelectedStepId(stepId);
+    setTestTerminalOpen(true);
+    setTestRunning(true);
+    setTestResult(null);
+    const push = (entry: Omit<TestHistoryEntry, 'device' | 'deviceName' | 'command'>) =>
+      setTestHistory(prev => [{ device: 'nso', deviceName: 'NSO', command: label, ...entry }, ...prev].slice(0, 10));
+    try {
+      const result = await run();
+      setTestResult(result);
+      push({ output: result.output, success: result.success, time: result.execution_time_ms, error: result.success ? undefined : (result.error || 'Preview failed') });
+    } catch (err) {
+      const error = getErrorMessage(err, 'Preview failed');
+      setTestResult({ success: false, output: '', error, execution_time_ms: 0 });
+      push({ output: '', success: false, time: 0, error });
+    } finally {
+      setTestRunning(false);
+    }
+  }, [testRunning]);
+
   // Test terminal: use output as expected output for selected step
   const handleUseAsExpectedOutput = useCallback(() => {
     if (!testResult || !selectedStepId) return;
@@ -467,14 +493,7 @@ export function useMopPlan({ markDirty, selectedDeviceIds, selectedDeviceList }:
   }, [testCommand, effectiveTestDevice, testRunning, handleTestRun]);
 
   // Test terminal: handle text selection in output for assertion creation
-  const handleOutputMouseUp = useCallback(() => {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || !selection.toString().trim()) {
-      return;
-    }
-    const text = selection.toString().trim();
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
+  const openSelectionPopover = useCallback((text: string, rect: { left: number; width: number; top: number; bottom: number }) => {
     // Clamp x so the popover (~340px wide, centered) doesn't overflow viewport edges
     const popoverHalf = 170;
     const rawX = rect.left + rect.width / 2;
@@ -493,6 +512,20 @@ export function useMopPlan({ markDirty, selectedDeviceIds, selectedDeviceList }:
       }
     });
   }, []);
+
+  const handleOutputMouseUp = useCallback(() => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !selection.toString().trim()) {
+      return;
+    }
+    openSelectionPopover(selection.toString().trim(), selection.getRangeAt(0).getBoundingClientRect());
+  }, [openSelectionPopover]);
+
+  // Same, for the Monaco output view, which reports its own selection.
+  const handleOutputSelection = useCallback((sel: { text: string; left: number; width: number; top: number; bottom: number } | null) => {
+    if (!sel || !sel.text.trim()) { setSelectionPopover(null); return; }
+    openSelectionPopover(sel.text.trim(), sel);
+  }, [openSelectionPopover]);
 
   const handleOutputMouseDown = useCallback(() => {
     setSelectionPopover(null);
@@ -662,7 +695,9 @@ export function useMopPlan({ markDirty, selectedDeviceIds, selectedDeviceList }:
       handleTestRun,
       handleUseAsExpectedOutput,
       handleRunStepCommand,
+      handleRunPreview,
       handleOutputMouseUp,
+      handleOutputSelection,
       handleOutputMouseDown,
       selectionPopover,
       testOutputRef,

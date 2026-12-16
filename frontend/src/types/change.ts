@@ -14,7 +14,31 @@ export type ChangeStatus =
 
 export type MopStepType = 'pre_check' | 'change' | 'post_check' | 'rollback' | 'api_action';
 
-export interface MopStep {
+/** What an NSO step does (only with `execution_source: 'nso'`). */
+export type NsoStepKind = 'service' | 'config' | 'payload' | 'check' | 'rollback';
+
+/** The RESTCONF request an NSO step sends (built in the plan editor). */
+export interface NsoStepRequest {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  body?: unknown;
+  body_xml?: string;
+  /** service steps: the instance's RESTCONF path (get-modifications after commit). */
+  instance_path?: string;
+}
+
+/** NSO fields shared by plan steps and execution steps. */
+export interface NsoStepFields {
+  nso_kind?: NsoStepKind;
+  /** service / payload / check: the request to send. Absent for config (CLI in `command`) and rollback. */
+  nso_request?: NsoStepRequest;
+  /** What the step acts on, for display ("l3vpn acme-001", "/data", …). */
+  nso_target_label?: string;
+  /** rollback: id of the NSO change step whose commit to undo. */
+  nso_rollback_of?: string;
+}
+
+export interface MopStep extends NsoStepFields {
   id: string;
   order: number;
   step_type: MopStepType;
@@ -27,7 +51,7 @@ export interface MopStep {
   ai_feedback?: string; // AI analysis of command output during execution
 
   // Execution source: how this step runs
-  execution_source?: 'cli' | 'quick_action' | 'script';  // default: 'cli'
+  execution_source?: 'cli' | 'quick_action' | 'script' | 'nso';  // default: 'cli'
 
   // Quick Action source
   quick_action_id?: string;
@@ -39,6 +63,16 @@ export interface MopStep {
 
   // Pairing: auto-create mirror step in paired phase
   paired_step_id?: string;
+
+  // NSO editor state (the request itself is in nso_request)
+  /** service: model keypath of the service list/container; payload: target path. */
+  nso_path?: string;
+  /** service: keys of an existing instance (absent = new instance). */
+  nso_keys?: string[];
+  nso_operation?: 'create' | 'replace' | 'delete' | 'merge';
+  /** service / payload / check: the JSON (or XML) text as edited. */
+  nso_body?: string;
+  nso_body_format?: 'json' | 'xml';
 
   // Output handling
   output_format?: 'text' | 'json';
@@ -94,6 +128,9 @@ export interface Change {
   // Plan-level variables + per-session overrides (older agents omit both)
   variables?: MopVariable[];
   device_variables?: MopDeviceVariables;
+  // NSO server this plan sends its NSO steps to, and session id → NSO device name
+  nso_source_id?: string | null;
+  nso_device_map?: Record<string, string>;
 }
 
 export interface NewChange {
@@ -110,6 +147,9 @@ export interface NewChange {
   session_ids?: string[];
   variables?: MopVariable[];
   device_variables?: MopDeviceVariables;
+  // NSO server this plan sends its NSO steps to, and session id → NSO device name
+  nso_source_id?: string | null;
+  nso_device_map?: Record<string, string>;
 }
 
 export interface UpdateChange {
@@ -133,6 +173,9 @@ export interface UpdateChange {
   // Whole-list / whole-map replacement (no "clear" distinct from empty)
   variables?: MopVariable[];
   device_variables?: MopDeviceVariables;
+  // NSO server this plan sends its NSO steps to, and session id → NSO device name
+  nso_source_id?: string | null;
+  nso_device_map?: Record<string, string>;
 }
 
 // Snapshots are owned by either a Change (manual pre/post) or a MOP

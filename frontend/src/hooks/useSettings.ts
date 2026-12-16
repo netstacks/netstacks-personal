@@ -33,7 +33,6 @@ export interface AppSettings {
   'clipboard.historyEnabled': boolean;
   // Cisco NSO integration (Settings → Integrations). Off hides the NSO
   // window, its menu entries and the AI's NSO tools.
-  'integrations.nsoEnabled': boolean;
   'clipboard.expiryHours': number;
   'clipboard.maxClips': number;
   // Paste hygiene: apply the flavor's transform preset on paste; user-edited
@@ -198,7 +197,6 @@ export const defaultSettings: AppSettings = {
   'terminal.copyOnSelect': false,
   'terminal.middleClickPaste': true,
   'clipboard.historyEnabled': true,
-  'integrations.nsoEnabled': false,
   'clipboard.expiryHours': 24,
   'clipboard.maxClips': 500,
   'clipboard.autoTransform': true,

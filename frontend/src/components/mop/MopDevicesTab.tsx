@@ -12,6 +12,7 @@ import { STEP_TYPE_COLORS, STEP_TYPE_LETTERS } from './constants';
 import { sortPlanSteps, stepAppliesToDevice } from './mopHelpers';
 import SearchField from '../SearchField';
 import Tooltip from '../Tooltip';
+import MopNsoTarget from './MopNsoTarget';
 
 // Shared checkbox SVG components (duplicated from MopWorkspace since they are module-private)
 function CheckboxChecked() {
@@ -72,6 +73,16 @@ export interface MopDevicesTabProps {
 
   // Plan variables — per-device overrides live in the row expansion
   variables: MopDevicesVariablesProps;
+
+  /** NSO server + session → NSO device map (shown only when NSO is enabled). */
+  nso?: MopDevicesNsoProps;
+}
+
+export interface MopDevicesNsoProps {
+  sourceId: string | null;
+  deviceMap: Record<string, string>;
+  onSourceChange: (id: string | null) => void;
+  onDeviceMapChange: (map: Record<string, string>) => void;
 }
 
 export interface MopDevicesVariablesProps {
@@ -171,6 +182,7 @@ export default function MopDevicesTab(props: MopDevicesTabProps) {
     updateStepField,
     markDirty,
     variables: variablesState,
+    nso,
   } = props;
   const { variables, deviceVariables, setDeviceVariable } = variablesState;
   const hasVariables = variables.length > 0;
@@ -356,6 +368,17 @@ export default function MopDevicesTab(props: MopDevicesTabProps) {
           ))
         )}
       </div>
+
+      {nso && !isEnterprise && (
+        <MopNsoTarget
+          sourceId={nso.sourceId}
+          sessions={sessions}
+          selectedSessionIds={Array.from(selectedDeviceIds)}
+          deviceMap={nso.deviceMap}
+          onSourceChange={nso.onSourceChange}
+          onDeviceMapChange={nso.onDeviceMapChange}
+        />
+      )}
 
       {/* Step Assignment Matrix — only when devices and steps exist */}
       {selectedDeviceIds.size > 0 && steps.length > 0 && (

@@ -84,7 +84,17 @@ export interface PhaseRunSummary {
   aborted: boolean;
   /** The execution was paused after the phase (on_failure=pause or pause_after_*). */
   paused: boolean;
+  /** An NSO step dry-ran and waits for Approve & commit; the phase stopped there. */
+  awaitingApproval: boolean;
 }
+
+export interface RunAllResult {
+  /** The phase the run stopped in, or null when every phase ran. */
+  stoppedAt: PhaseStepType | null;
+  reason: 'failed' | 'aborted' | 'approval' | 'paused' | null;
+}
+
+const RUN_ALL_ORDER: PhaseStepType[] = ['pre_check', 'change', 'post_check'];
 
 // Hook state
 export interface MopExecutionState {
@@ -107,6 +117,8 @@ export interface MopExecutionState {
 export interface AddDeviceOptions {
   /** Resolved `{{name}}` map for the device (plan defaults ∪ overrides). */
   variables?: Record<string, string>;
+  /** Makes this execution device the NSO lane (no session). */
+  nsoSourceId?: string;
 }
 
 // Hook return type
@@ -151,12 +163,19 @@ export interface UseMopExecutionReturn {
   // Step control. executeStep resolves with the updated step row (undefined when no execution is loaded).
   executeStep: (stepId: string, opts?: MopStepTimeoutOptions) => Promise<MopExecutionStep | undefined>;
   approveStep: (stepId: string) => Promise<void>;
+  /** Approve & commit an NSO step waiting on its dry-run. */
+  commitNsoStep: (stepId: string, approvedBy: string) => Promise<MopExecutionStep | undefined>;
+  /** Reject an NSO step's dry-run (the step fails). */
+  rejectNsoStep: (stepId: string, reason?: string) => Promise<MopExecutionStep | undefined>;
   skipStep: (stepId: string) => Promise<void>;
   updateStepOutput: (stepId: string, output: StepOutputUpdate) => Promise<void>;
   updateStepCommand: (stepId: string, command: string) => Promise<void>;
 
   // Phase execution — honours execution_strategy / on_failure / pause_after_*
   runPhase: (stepType: PhaseStepType, opts?: RunPhaseOptions) => Promise<PhaseRunSummary | null>;
+  /** Auto-run: every remaining phase in order, stopping on a failure
+   *  (unless on_failure=skip), an abort, an NSO approval or a user pause. */
+  runAll: () => Promise<RunAllResult | null>;
 
   // Progress
   calculateProgress: () => ExecutionProgress;
@@ -342,7 +361,7 @@ async function fetchDevicesAndSteps(execId: string): Promise<{
 }
 
 function emptySummary(stepType: MopStepType): PhaseRunSummary {
-  return { stepType, deviceIds: [], results: [], failedDeviceIds: [], errors: {}, aborted: false, paused: false };
+  return { stepType, deviceIds: [], results: [], failedDeviceIds: [], errors: {}, aborted: false, paused: false, awaitingApproval: false };
 }
 
 export function useMopExecution(executionId?: string): UseMopExecutionReturn {
@@ -489,6 +508,7 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
       role,
       device_order: order,
       variables: options?.variables,
+      nso_source_id: options?.nsoSourceId,
     });
     setState(prev => ({
       ...prev,
@@ -726,7 +746,23 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
     const timeoutOpts = opts.timeoutSecs != null ? { timeoutSecs: opts.timeoutSecs } : undefined;
 
     try {
-      if (exec.execution_strategy === 'parallel_by_phase') {
+      // NSO lanes go first and alone: a dry-run waiting for approval stops
+      // the phase before any device lane runs.
+      const lanes = targets.filter(d => !!d.nso_source_id);
+      targets = targets.filter(d => !d.nso_source_id);
+      let laneFailed = false;
+      for (const lane of lanes) {
+        const failed = await runDevicePhase(exec.id, lane, stepType, summary, timeoutOpts);
+        if (summary.results.some(r => r.device_id === lane.id && r.awaiting_approval)) summary.awaitingApproval = true;
+        if (failed) laneFailed = true;
+        if (summary.awaitingApproval || failed) break;
+      }
+      if (summary.awaitingApproval || (laneFailed && onFailure !== 'skip')) {
+        targets = [];
+      }
+      if (summary.awaitingApproval) {
+        // nothing more this run; the approval panel continues the phase
+      } else if (exec.execution_strategy === 'parallel_by_phase') {
         await Promise.all(targets.map(device => runDevicePhase(exec.id, device, stepType, summary, timeoutOpts)));
       } else {
         for (const device of targets) {
@@ -746,7 +782,7 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
         }
       } else if (summary.failedDeviceIds.length > 0 && onFailure === 'pause') {
         summary.paused = await pauseIfRunning();
-      } else {
+      } else if (!summary.awaitingApproval) {
         const pauseAfter =
           (stepType === 'pre_check' && !!exec.pause_after_pre_checks) ||
           (stepType === 'change' && !!exec.pause_after_changes) ||
@@ -764,6 +800,22 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
 
     return summary;
   }, [runDevicePhase, pauseIfRunning, refreshAll]);
+
+  const runAll = useCallback(async (): Promise<RunAllResult | null> => {
+    if (!execRef.current) return null;
+    if (execRef.current.status === 'paused') await resumeExecution();
+    for (const stepType of RUN_ALL_ORDER) {
+      const exec = execRef.current;
+      if (!exec || exec.status !== 'running') return { stoppedAt: stepType, reason: exec?.status === 'paused' ? 'paused' : 'aborted' };
+      const summary = await runPhase(stepType);
+      if (!summary) return null;
+      if (summary.aborted) return { stoppedAt: stepType, reason: 'aborted' };
+      if (summary.awaitingApproval) return { stoppedAt: stepType, reason: 'approval' };
+      if (summary.failedDeviceIds.length > 0 && (exec.on_failure || 'pause') !== 'skip') return { stoppedAt: stepType, reason: 'failed' };
+      if (summary.paused || execRef.current?.status === 'paused') return { stoppedAt: stepType, reason: 'paused' };
+    }
+    return { stoppedAt: null, reason: null };
+  }, [runPhase, resumeExecution]);
 
   // Rollback: one device or every device with rollback steps (sequential —
   // rollback is the one place we never want to race the devices).
@@ -817,16 +869,35 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
   const executeStep = useCallback(async (stepId: string, opts?: MopStepTimeoutOptions): Promise<MopExecutionStep | undefined> => {
     const exec = execRef.current;
     if (!exec) return undefined;
+    // Running (or retrying) a step on a stopped run resumes it first; the
+    // agent only executes steps on a running execution.
+    if (exec.status === 'paused') await resumeExecution();
     const step = await mopApi.executeStep(exec.id, stepId, opts);
     setState(prev => updateStepInState(prev, stepId, step));
     return step;
-  }, []);
+  }, [resumeExecution]);
 
   const approveStep = useCallback(async (stepId: string) => {
     const exec = execRef.current;
     if (!exec) return;
     const step = await mopApi.approveStep(exec.id, stepId);
     setState(prev => updateStepInState(prev, stepId, step));
+  }, []);
+
+  const commitNsoStep = useCallback(async (stepId: string, approvedBy: string) => {
+    const exec = execRef.current;
+    if (!exec) return undefined;
+    const step = await mopApi.commitNsoStep(exec.id, stepId, approvedBy);
+    setState(prev => updateStepInState(prev, stepId, step));
+    return step;
+  }, []);
+
+  const rejectNsoStep = useCallback(async (stepId: string, reason?: string) => {
+    const exec = execRef.current;
+    if (!exec) return undefined;
+    const step = await mopApi.rejectNsoStep(exec.id, stepId, reason);
+    setState(prev => updateStepInState(prev, stepId, step));
+    return step;
   }, []);
 
   const skipStep = useCallback(async (stepId: string) => {
@@ -957,10 +1028,13 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
     rollbackAllDevices,
     executeStep,
     approveStep,
+    commitNsoStep,
+    rejectNsoStep,
     skipStep,
     updateStepOutput,
     updateStepCommand,
     runPhase,
+    runAll,
     calculateProgress,
     detectPhase,
     saveCheckpoint,
@@ -972,8 +1046,8 @@ export function useMopExecution(executionId?: string): UseMopExecutionReturn {
   }), [
     stateWithProgress, loadExecution, createExecution, updateExecution, addDevice, removeDevice, reorderDevices,
     loadSteps, addSteps, updateStepMock, startExecution, pauseExecution, resumeExecution, abortExecution,
-    completeExecution, skipDevice, retryDevice, rollbackDevice, rollbackAllDevices, executeStep, approveStep,
-    skipStep, updateStepOutput, updateStepCommand, runPhase, calculateProgress, detectPhase, saveCheckpoint,
+    completeExecution, skipDevice, retryDevice, rollbackDevice, rollbackAllDevices, executeStep, approveStep, commitNsoStep, rejectNsoStep,
+    skipStep, updateStepOutput, updateStepCommand, runPhase, runAll, calculateProgress, detectPhase, saveCheckpoint,
     loadCheckpoint, refresh, setError, clearError, resetExecution,
   ]);
 }

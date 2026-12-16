@@ -1,3 +1,5 @@
+import { visibleMenuEntries } from '../commands/commandFeatures'
+import { useFeatureStore } from '../features/store'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { MENU_MODEL, type MenuEntry } from '../commands/menuModel'
 import { useCommandStore, dispatchCommand, getActiveContext } from '../commands'
@@ -23,6 +25,8 @@ function mnemonicIndexes(titles: string[]): number[] {
 }
 
 const TITLES = MENU_MODEL.map(s => s.title)
+/** A menu whose every entry belongs to an off feature is not shown at all. */
+const menuShown = (index: number) => visibleMenuEntries(MENU_MODEL[index].entries).length > 0
 const MNEMONIC_INDEX = mnemonicIndexes(TITLES)
 const MNEMONIC_KEY = TITLES.map((t, i) => (MNEMONIC_INDEX[i] >= 0 ? t[MNEMONIC_INDEX[i]].toLowerCase() : ''))
 
@@ -68,6 +72,8 @@ export default function MenuBar() {
   // Set when a menu was opened from the keyboard: focus its first item once rendered.
   const focusFirstItem = useRef(false)
   const commands = useCommandStore(s => s.commands)
+  // Re-render when a feature switch changes: its entries (and a menu left empty) go away.
+  useFeatureStore(s => s.values)
   const barRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const openRef = useRef(open)
@@ -81,9 +87,13 @@ export default function MenuBar() {
     target.focus()
   }, [open])
 
-  const openFromKeyboard = useCallback((index: number) => {
+  const openFromKeyboard = useCallback((index: number, step: 1 | -1 = 1) => {
+    // Skip menus that are not shown (all their entries belong to off features).
+    let at = (index + TITLES.length) % TITLES.length
+    for (let tries = 0; tries < TITLES.length && !menuShown(at); tries++) at = (at + step + TITLES.length) % TITLES.length
+    if (!menuShown(at)) return
     if (!openRef.current) returnFocusTo.current = document.activeElement as HTMLElement | null
-    setOpen(TITLES[(index + TITLES.length) % TITLES.length])
+    setOpen(TITLES[at])
     setKeyboardMode(true)
     focusFirstItem.current = true
   }, [])
@@ -116,7 +126,7 @@ export default function MenuBar() {
       bareAlt = false
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || menuKeysBlocked(e.target)) return
       const index = MNEMONIC_KEY.indexOf(e.key.toLowerCase())
-      if (index < 0) return
+      if (index < 0 || !menuShown(index)) return
       e.preventDefault()
       openFromKeyboard(index)
     }
@@ -152,7 +162,8 @@ export default function MenuBar() {
     const current = TITLES.indexOf(open)
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault()
-      openFromKeyboard(current + (e.key === 'ArrowRight' ? 1 : -1))
+      const step = e.key === 'ArrowRight' ? 1 : -1
+      openFromKeyboard(current + step, step)
       return
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -194,7 +205,7 @@ export default function MenuBar() {
       role="menubar"
       onKeyDown={handleMenuKeyDown}
     >
-      {MENU_MODEL.map((section, index) => (
+      {MENU_MODEL.map((section, index) => !menuShown(index) ? null : (
         <div key={section.title} className="menu-section">
           {/* Not a Tab stop: native Windows/GTK menu bars are reached with Alt. */}
           <button
@@ -213,7 +224,7 @@ export default function MenuBar() {
           </button>
           {open === section.title && (
             <div className="menu-dropdown" role="menu" ref={dropdownRef}>
-              {section.entries.map(renderEntry)}
+              {visibleMenuEntries(section.entries).map(renderEntry)}
             </div>
           )}
         </div>

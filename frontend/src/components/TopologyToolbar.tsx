@@ -4,6 +4,7 @@
  * Provides tool selection, undo/redo, layer visibility, and export controls.
  */
 
+import { useFeature } from '../features/store';
 import { useState } from 'react';
 import type { DeviceType } from '../types/topology';
 import type { DeviceFilterState } from '../types/topology';
@@ -11,7 +12,6 @@ import type { ShapeType } from '../types/annotations';
 import type { TopologyEnrichmentOptions } from '../types/tracerouteEnrichment';
 import type { LayoutType } from '../lib/topologyLayout';
 import { useMultipleDropdowns } from '../hooks/useDropdown';
-import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 import './TopologyToolbar.css';
 import Tooltip from './Tooltip';
 
@@ -419,7 +419,7 @@ export default function TopologyToolbar({
 }: TopologyToolbarProps) {
   // Consolidated dropdown state management with click-outside handling
   const dropdown = useMultipleDropdowns<DropdownKey>(DROPDOWN_KEYS);
-  const hasIntegrations = useCapabilitiesStore((s) => s.hasFeature('local_integrations'));
+  const hasIntegrations = useFeature('integrations', 'local_integrations');
 
   const handleDeviceSelect = (type: DeviceType) => {
     onDeviceTypeChange(type);

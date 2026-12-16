@@ -2,7 +2,8 @@
 // covered by src/components/mop/__tests__/mopHelpers.test.ts. Nothing here
 // touches React or the API client.
 
-import type { MopStep, MopStepType } from '../../types/change';
+import { turnOnHint, type FeatureId } from '../../features/registry';
+import type { MopStep, MopStepType, NsoStepKind } from '../../types/change';
 import { createMopStep } from '../../types/change';
 import type { MopExecution, MopExecutionDevice, MopExecutionStep, NewMopExecutionStep } from '../../types/mop';
 import type { PhaseExecutionResult, MopAiAnalysisResponse } from '../../api/mop';
@@ -59,6 +60,107 @@ export function sortPlanSteps(steps: MopStep[]): MopStep[] {
 // ============================================================================
 
 /** Device-scope predicate: `specific` steps only run on their listed devices. */
+type StepSource = 'cli' | 'quick_action' | 'script' | 'nso';
+type FeatureCheck = (id: FeatureId) => boolean;
+
+/** The feature a step source needs besides MOPs itself (NSO is asked separately). */
+const STEP_SOURCE_FEATURE: Partial<Record<StepSource, FeatureId>> = { quick_action: 'apis', script: 'scripts' };
+const STEP_SOURCE_NOUN: Partial<Record<StepSource, string>> = { quick_action: 'quick action', script: 'script' };
+
+/**
+ * Step sources the Plan tab offers: always CLI; a quick action only with the
+ * API client, a script only with Python scripts, NSO only when NSO is on.
+ */
+export function planStepSources(nsoEnabled: boolean, on: FeatureCheck = () => true): StepSource[] {
+  const sources: StepSource[] = ['cli'];
+  if (on('apis')) sources.push('quick_action');
+  if (on('scripts')) sources.push('script');
+  if (nsoEnabled) sources.push('nso');
+  return sources;
+}
+
+/** Why a saved step cannot be edited or run right now (its feature is off); null when it can. */
+export function unavailableStepNote(step: Pick<MopStep, 'execution_source'>, on: FeatureCheck): string | null {
+  const feature = STEP_SOURCE_FEATURE[(step.execution_source || 'cli') as StepSource];
+  return feature && !on(feature) ? `${turnOnHint(feature)} to edit or run this step` : null;
+}
+
+/** Why a plan cannot start: it has steps whose feature is off (empty: it can). */
+export function stepSourceIssues(steps: Pick<MopStep, 'execution_source'>[], on: FeatureCheck): string[] {
+  const issues: string[] = [];
+  for (const source of ['quick_action', 'script'] as const) {
+    const feature = STEP_SOURCE_FEATURE[source]!;
+    if (!on(feature) && steps.some(s => s.execution_source === source)) {
+      issues.push(`${turnOnHint(feature)} to run this plan (it has ${STEP_SOURCE_NOUN[source]} steps)`);
+    }
+  }
+  return issues;
+}
+
+/** The NSO kinds a step of this phase can be. */
+export function nsoKindsFor(stepType: MopStep['step_type']): NsoStepKind[] {
+  if (stepType === 'pre_check' || stepType === 'post_check') return ['check'];
+  if (stepType === 'rollback') return ['service', 'config', 'payload', 'rollback'];
+  return ['service', 'config', 'payload'];
+}
+
+/** The kind a new NSO step starts as: a Rollback-phase step is a rollback. */
+export function defaultNsoKind(stepType: MopStep['step_type']): NsoStepKind {
+  return stepType === 'rollback' ? 'rollback' : nsoKindsFor(stepType)[0];
+}
+
+/**
+ * Check steps run NSO actions directly (no dry-run, no approval), so their
+ * Action list hides anything whose name suggests a state change. NSO's schema
+ * does not mark actions read-only, so this is a deny-list of verbs matched as
+ * whole hyphen-separated words (so check-sync and compare-config stay, while
+ * sync-to, re-deploy and apply-template go). Everything is still reachable
+ * through "Show all actions".
+ */
+export const STATE_CHANGING_ACTION_VERBS = [
+  'delete', 'sync-to', 'sync-from', 'migrate', 'deploy', 're-deploy', 'un-deploy', 'apply',
+  'rollback', 'load', 'set', 'create', 'remove', 'clear', 'reset', 'purge',
+  // Touch the device or NSO's view of it, even if not its running config.
+  'rename', 'add', 'copy', 'scp', 'disconnect', 'install', 'update', 'commit', 'restart', 'reboot', 'touch',
+] as const;
+
+/** A step the agent would refuse to save: no command, unless it is an NSO
+ *  step whose request lives in nso_* (every kind but device config). */
+export function hasBlankStep(steps: MopStep[], perDevice: Record<string, MopStep[]>): boolean {
+  const blank = (s: MopStep) => {
+    const needsCommand = s.execution_source !== 'nso' || s.nso_kind === 'config';
+    return needsCommand && !(s.command ?? '').trim();
+  };
+  return steps.some(blank) || Object.values(perDevice).some(list => list.some(blank));
+}
+
+export function isReadOnlyNsoAction(name: string): boolean {
+  const padded = `-${name.toLowerCase()}-`;
+  return !STATE_CHANGING_ACTION_VERBS.some(v => padded.includes(`-${v}-`));
+}
+
+/** One clean service name (last path segment, no module prefix) plus its description. */
+export function nsoServiceLabel(p: { path: string; description?: string }): string {
+  const last = p.path.split('/').filter(Boolean).pop() ?? p.path;
+  const name = last.includes(':') ? last.slice(last.lastIndexOf(':') + 1) || last : last;
+  return p.description && p.description !== name ? `${name} — ${p.description}` : name;
+}
+
+/** Example text for a section's paste box: show commands for checks, config for changes. */
+export function pastePlaceholder(stepType: MopStep['step_type'], label: string): string {
+  const head = `Paste ${label.toLowerCase()} commands, one per line...\n\n`;
+  if (stepType === 'change') return `${head}set system ntp server 192.0.2.10\nset interfaces ge-0/0/1 description uplink\ncommit`;
+  if (stepType === 'rollback') return `${head}delete system ntp server 192.0.2.10\ndelete interfaces ge-0/0/1 description\ncommit`;
+  return `${head}show ip bgp summary\nshow ip route\nshow interfaces status`;
+}
+
+const PHASE_LABELS: Record<string, string> = {
+  pre_check: 'Pre-check', change: 'Change', post_check: 'Post-check', rollback: 'Rollback',
+};
+export function phaseLabel(stepType: MopStep['step_type']): string {
+  return PHASE_LABELS[stepType] ?? stepType;
+}
+
 export function stepAppliesToDevice(step: Pick<MopStep, 'device_scope' | 'device_ids'>, deviceId: string): boolean {
   if (step.device_scope !== 'specific') return true;
   return (step.device_ids || []).includes(deviceId);
@@ -106,6 +208,15 @@ export function buildExecutionStepsForDevice(planSteps: MopStep[], deviceId: str
     // A partner that is out of scope for this device cannot be paired here.
     paired_step_id: step.paired_step_id && inBatch.has(step.paired_step_id) ? step.paired_step_id : undefined,
     output_format: step.output_format,
+    ...(step.execution_source === 'nso' ? {
+      nso_kind: step.nso_kind,
+      nso_request: step.nso_request && vars
+        ? resolveScriptArgs(step.nso_request as unknown as Record<string, unknown>, vars) as unknown as typeof step.nso_request
+        : step.nso_request,
+      nso_target_label: text(step.nso_target_label),
+      // Still a plan id; remapped to the execution id once the lane's steps exist.
+      nso_rollback_of: step.nso_rollback_of,
+    } : {}),
   }));
   return { execSteps, planIds };
 }
@@ -187,6 +298,15 @@ export function duplicatePlanStep(steps: MopStep[], stepId: string): MopStep[] {
     output_format: step.output_format,
     device_scope: step.device_scope,
     device_ids: step.device_ids ? [...step.device_ids] : undefined,
+    nso_kind: step.nso_kind,
+    nso_request: step.nso_request ? structuredClone(step.nso_request) : undefined,
+    nso_target_label: step.nso_target_label,
+    nso_rollback_of: step.nso_rollback_of,
+    nso_path: step.nso_path,
+    nso_keys: step.nso_keys ? [...step.nso_keys] : undefined,
+    nso_operation: step.nso_operation,
+    nso_body: step.nso_body,
+    nso_body_format: step.nso_body_format,
   };
   const withNew = [...steps, copy];
   const orderMap = new Map<string, number>();
@@ -201,12 +321,6 @@ export function duplicatePlanStep(steps: MopStep[], stepId: string): MopStep[] {
 // Execution-side predicates
 // ============================================================================
 
-const DONE_STATUSES = new Set(['passed', 'skipped', 'mocked']);
-
-export function isStepDone(step: Pick<MopExecutionStep, 'status'>): boolean {
-  return DONE_STATUSES.has(step.status);
-}
-
 /** Devices that a phase still has work on: not skipped, with at least one
  *  pending step of that type. */
 export function devicesEligibleForPhase(
@@ -216,7 +330,7 @@ export function devicesEligibleForPhase(
 ): MopExecutionDevice[] {
   return devices.filter(d =>
     d.status !== 'skipped' &&
-    (stepsByDevice[d.id] || []).some(s => s.step_type === stepType && s.status === 'pending'),
+    (stepsByDevice[d.id] || []).some(s => s.step_type === stepType && (s.status === 'pending' || s.status === 'awaiting_approval')),
   );
 }
 
@@ -397,4 +511,73 @@ export function humanizeMopSaveError(message: string): string {
   const n = Number(m[1]) + 1;
   const field = m[2] === 'command' ? 'command' : m[2].replace(/_/g, ' ');
   return `Step ${n} has no ${field}`;
+}
+
+// ============================================================================
+// Review tab — which execution to show
+// ============================================================================
+
+/** The executions list carries no step counts, so "ran" means the agent moved
+ *  it past `pending` (started, finished, failed or aborted). */
+export function executionHasRun(e: Pick<MopExecution, 'status' | 'started_at'>): boolean {
+  return e.status !== 'pending' || !!e.started_at;
+}
+
+/** Execution Review should open on: the open one when it ran a step
+ *  (`openRanSteps`, from its live progress), else the newest that ran, else
+ *  the open one (null when nothing is open). */
+export function defaultReviewExecutionId(
+  executions: MopExecution[],
+  openId: string | null,
+  openRanSteps: boolean,
+): string | null {
+  if (openId && openRanSteps) return openId;
+  const newestRun = [...executions]
+    .filter(executionHasRun)
+    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
+  return newestRun?.id ?? openId;
+}
+
+// ============================================================================
+// Paste → steps
+// ============================================================================
+
+const JUNOS_SET_STYLE = /^(set|delete|deactivate|activate)\s/;
+
+/** Commands for the steps a paste creates. Checks: one per line. Everything
+ *  else: a line plus its indented continuation lines (Cisco/Arista blocks) is
+ *  one step, consecutive Junos `set`/`delete` lines are one step, and a bare
+ *  `!` separator ends a block. Blocks keep their relative indentation. */
+export function groupPastedCommands(text: string, stepType: MopStepType): string[] {
+  const raw = text.split('\n').map(l => l.trimEnd()).filter(l => l.trim());
+  if (raw.length === 0) return [];
+  if (stepType === 'pre_check' || stepType === 'post_check') return raw.map(l => l.trim());
+
+  const indentOf = (l: string) => l.length - l.trimStart().length;
+  const base = Math.min(...raw.map(indentOf));
+  const lines = raw.map(l => l.slice(base));
+
+  const groups: string[][] = [];
+  let current: string[] | null = null;
+  for (const line of lines) {
+    if (line.trim() === '!') { current = null; continue; }
+    const continuation = indentOf(line) > 0;
+    const junos = JUNOS_SET_STYLE.test(line);
+    const prevJunos = current !== null && JUNOS_SET_STYLE.test(current[0]);
+    if (current && ((continuation && !junos) || (junos && prevJunos))) {
+      current.push(line);
+    } else {
+      current = [line];
+      groups.push(current);
+    }
+  }
+  return groups.map(g => g.join('\n'));
+}
+
+/** What the Test Terminal can do with a plan step: run its CLI command,
+ *  preview an NSO step (dry-run / read-only check), or nothing. A rollback
+ *  undoes a commit made during the run, so it has nothing to preview yet. */
+export function testTerminalKind(step: MopStep): 'cli' | 'nso' | null {
+  if (step.execution_source === 'nso') return step.nso_kind === 'rollback' ? null : 'nso';
+  return step.command.trim() ? 'cli' : null;
 }

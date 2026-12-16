@@ -34,6 +34,8 @@ import { useActiveContextStore, getActiveContext } from './activeContext'
 import { getCurrentBinding, isMac, subscribeKeybindings, type KeyboardAction } from '../hooks/useKeyboard'
 import { ACTION_LINKS, toAccelerator } from './keybindingLinks'
 import { MENU_ID_TO_COMMAND } from './menuIds'
+import { commandVisible, hiddenMenuIds } from './commandFeatures'
+import { useFeatureStore } from '../features/store'
 
 /**
  * Mount the bridge. Idempotent — but only mount once near the root.
@@ -46,6 +48,12 @@ import { MENU_ID_TO_COMMAND } from './menuIds'
  * stay in whatever enabled state they were built with — which is the
  * safe pre-bridge behavior.
  */
+const menuRebuiltListeners = new Set<() => void>()
+function onMenuRebuilt(fn: () => void): () => void {
+  menuRebuiltListeners.add(fn)
+  return () => { menuRebuiltListeners.delete(fn) }
+}
+
 export function MenuBridge(): null {
   useEffect(() => {
     // Subscribe to every menu event we care about. listen() returns a
@@ -100,7 +108,7 @@ export function MenuBridge(): null {
           updates.push({ id: menuId, enabled: false })
           continue
         }
-        const ok = cmd.when ? cmd.when(ctx) : true
+        const ok = commandVisible(cmd.id, cmd.feature) && (cmd.when ? cmd.when(ctx) : true)
         updates.push({ id: menuId, enabled: ok })
       }
       // Single batched invoke per evaluation cycle. Backend can apply
@@ -119,9 +127,15 @@ export function MenuBridge(): null {
     // Initial sync (in case nothing has changed yet but commands have
     // already registered before mount).
     evaluate()
+    // A rebuilt native menu comes back with every item enabled.
+    const offRebuilt = onMenuRebuilt(evaluate)
+    // A switch changing also changes which commands may run.
+    const offFeatures = useFeatureStore.subscribe(evaluate)
     return () => {
       offCtx()
       offCmd()
+      offRebuilt()
+      offFeatures()
     }
   }, [])
 
@@ -141,7 +155,31 @@ export function MenuBridge(): null {
       })
     }
     push()
-    return subscribeKeybindings(push)
+    const offKeys = subscribeKeybindings(push)
+    // The shell rebuilds the menu when the hidden set changes, which resets
+    // every chord to its default: push the user's bindings again after it.
+    const offRebuilt = onMenuRebuilt(push)
+    return () => { offKeys(); offRebuilt() }
+  }, [])
+
+  // Menu items of features that are off are left out of the native menu
+  // (not greyed out). Sent at startup and whenever a switch changes.
+  useEffect(() => {
+    let last: string | null = null
+    const push = () => {
+      const ids = hiddenMenuIds()
+      const key = ids.join(',')
+      if (key === last) return
+      last = key
+      invoke('set_menu_hidden_commands', { ids })
+        .then(() => menuRebuiltListeners.forEach((fn) => fn()))
+        .catch(() => {
+          // Older app build without the command, or not the macOS shell:
+          // the items stay, disabled by the enable/disable push above.
+        })
+    }
+    push()
+    return useFeatureStore.subscribe(push)
   }, [])
 
   return null

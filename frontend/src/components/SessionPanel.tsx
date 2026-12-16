@@ -1,3 +1,4 @@
+import { localFeatureOn } from '../features/store';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import './SessionPanel.css';
@@ -39,8 +40,6 @@ import SearchField from './SearchField';
 import { useSessionSelection, SessionSelectionProvider } from '../hooks/useSessionSelection';
 import { downloadFile } from '../lib/formatters';
 import { showToast } from './Toast';
-import { getSettings } from '../hooks/useSettings';
-import { getCurrentMode } from '../api/client';
 import { openNso } from './nso/nsoEvents';
 import { useNsoSessionLinks } from './nso/useNsoSessionLinks';
 import { confirmDialog } from './ConfirmDialog';
@@ -1658,7 +1657,7 @@ function SessionPanelContent({
     if (isSessionConnected(sessionId) && onDisconnect) {
       items.push({ id: 'disconnect', label: 'Disconnect', action: () => handleDisconnectSession(sessionId) });
     }
-    if (ctxSession !== undefined && getSettings()['integrations.nsoEnabled'] === true && getCurrentMode() !== 'enterprise') {
+    if (ctxSession !== undefined && localFeatureOn('nso')) {
       const device = { name: ctxSession.name, host: ctxSession.host };
       const linked = nsoLinks.get(ctxSession.id)?.[0];
       items.push({

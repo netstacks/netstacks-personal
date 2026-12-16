@@ -4,6 +4,7 @@ const http = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }
 vi.mock('../client', () => ({ getClient: () => ({ http }), getCurrentMode: () => 'standalone' }))
 
 import {
+  nsoCliDryRun,
   cliFlavorForNed, listNsoDevices, listNsoServicePoints, matchNsoDevice, parseNsoDevice, renderNsoOutput,
   runNsoAction, terminalEndpoint, nsoDeviceModuleResolver, listNsoYangModules, getNsoModuleRoots, listNsoInstances, type NsoDevice, type NsoRestconfResponse,
 } from '../nso'
@@ -185,5 +186,13 @@ describe('listNsoInstances', () => {
   it('throws the NSO error', async () => {
     http.post.mockResolvedValue({ data: { results: [{ ok: false, result: null, error: 'access denied' }] } })
     await expect(listNsoInstances('src-i', '/x:y')).rejects.toThrow('access denied')
+  })
+})
+
+describe('nsoCliDryRun', () => {
+  it('posts the CLI text for a dry-run and returns the outcome', async () => {
+    http.post.mockResolvedValue({ data: { ok: true, output: '+ x', error: null } })
+    expect(await nsoCliDryRun('n1', 'devices device a config\n x')).toEqual({ ok: true, output: '+ x', error: null })
+    expect(http.post).toHaveBeenCalledWith('/nso-sources/n1/cli-dry-run', { text: 'devices device a config\n x', format: 'cli' })
   })
 })

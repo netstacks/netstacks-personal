@@ -1,3 +1,4 @@
+import { isFeatureDisabledError, notifyFeatureDisabled } from '../features/disabledSignal';
 import axios from 'axios';
 import type { AxiosInstance } from 'axios';
 import type { NetStacksClient } from '../types/api';
@@ -58,6 +59,7 @@ export function createAgentHttpClient(baseUrl: string, authToken: string): Axios
     (response) => response,
     (error) => {
       console.error('[AgentClient] API error:', error.message);
+      if (isFeatureDisabledError(error)) notifyFeatureDisabled();
       return Promise.reject(error);
     }
   );
@@ -107,6 +109,7 @@ export function createLocalClient(): NetStacksClient {
     (response) => response,
     (error) => {
       console.error('[LocalClient] API error:', error.message);
+      if (isFeatureDisabledError(error)) notifyFeatureDisabled();
       return Promise.reject(error);
     }
   );

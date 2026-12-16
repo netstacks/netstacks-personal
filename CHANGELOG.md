@@ -16,6 +16,24 @@ git log, not here.
 This section accumulates changes since the last published release. It will
 become the entry for the next tagged version.
 
+## [0.4.0] - 2026-12-15
+
+### Changed
+- Features are now opt-in. The app opens to the core only (terminal sessions, the
+  credential vault and settings); everything else is a switch on the new
+  **Settings → Features** page and is off until you turn it on: AI, MOPs,
+  topology, documents, the API client, workspaces, Python scripts, NSO,
+  integrations, SFTP, tunnels, snippets, custom actions, highlighting,
+  enrichment, recording, layouts, remote agents, clipboard history and the
+  scratchpad. After updating, turn on the features you use. A feature that is
+  off has no menus, panels or shortcuts and does nothing in the background.
+- With AI turned off, no AI call can run and no MCP server is started.
+- Enterprise mode is unchanged: the Controller decides which features you have.
+
+### Security
+- Connections between the app and its remote agents now trust only that agent's
+  own certificate instead of accepting any certificate.
+
 ## [0.3.12] - 2026-12-14
 
 ### Added

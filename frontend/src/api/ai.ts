@@ -1,6 +1,7 @@
 // API client for AI settings and configuration
 
 // Import topology types for context
+import { featureOn } from '../features/store';
 import type { DeviceType, DeviceStatus, ConnectionStatus, ProtocolSession } from '../types/topology';
 import { sharedAsync } from '../lib/inflight'
 import type { CliFlavor } from '../types/enrichment';
@@ -581,6 +582,9 @@ export async function sendChatMessage(
     context = contextOrOptions as AiContext | undefined;
   }
 
+  const off = aiOffError();
+  if (off) throw off;
+
   try {
     const body: Record<string, unknown> = { messages };
     if (context) body.context = context;
@@ -599,6 +603,19 @@ export async function sendChatMessage(
     }
     throw new Error('Failed to get AI response');
   }
+}
+
+/** What every AI call says while the AI feature is off. Matches the agent's refusal. */
+export const AI_OFF_MESSAGE = 'AI is turned off in Settings → Features';
+
+/**
+ * The error an AI call must fail with, without making a request, while the
+ * AI feature is off (Settings → Features). Null when AI may run — including
+ * enterprise mode, where the Controller decides. The agent refuses these
+ * calls as well; this stops the request and gives one message.
+ */
+export function aiOffError(): Error | null {
+  return featureOn('ai') ? null : new Error(AI_OFF_MESSAGE);
 }
 
 // Custom error class for AI not configured state
@@ -742,6 +759,8 @@ export async function analyzeHighlights(
   model?: string | null,
   signal?: AbortSignal
 ): Promise<AIHighlight[]> {
+  // AI off: terminal output never leaves the app.
+  if (aiOffError()) return [];
   try {
     const res = await getClient().http.post('/ai/analyze-highlights', {
       output,

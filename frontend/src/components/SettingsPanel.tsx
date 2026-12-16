@@ -44,7 +44,9 @@ import SettingsSection from './settings/SettingsSection'
 import SettingRow from './settings/SettingRow'
 import SettingsTunnels from './SettingsTunnels'
 import Switch from './Switch'
-import { availableSettingsTabs, settingsTabsMatching } from '../lib/settingsTabs'
+import { availableSettingsTabs, generalSettingShown, settingsTabsMatching } from '../lib/settingsTabs'
+import { useFeatures, useFeatureStore } from '../features/store'
+import FeaturesTab, { type FeaturesTabProps } from './settings/FeaturesTab'
 import { DEFAULT_STATUS_BAR_SETTINGS, saveStatusBarSettings } from '../api/statusBarSettings'
 import { resetPanelSettings } from '../api/panelSettings'
 
@@ -76,6 +78,8 @@ interface SettingsPanelProps {
   initialTab?: SettingsTab
   /** Changes on every request to show `initialTab`, even when the tab is unchanged. */
   initialTabRequest?: number
+  /** How the Features tab asks about, and closes, the open tabs of a feature. */
+  featureTabs?: Pick<FeaturesTabProps, 'unsavedTabsFor' | 'onFeatureOff' | 'activeWorkFor' | 'stopWorkFor'>
 }
 
 // Default settings configuration - only includes settings that are actually functional
@@ -302,7 +306,7 @@ function SettingsNavItem({ tab, activeTab, setActiveTab, matchingTabs, children 
   )
 }
 
-export default function SettingsPanel({ onSettingChange, initialTab, initialTabRequest }: SettingsPanelProps) {
+export default function SettingsPanel({ onSettingChange, initialTab, initialTabRequest, featureTabs }: SettingsPanelProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'general')
 
   // Respond to initialTab changes (e.g. when opened from a popover).
@@ -321,6 +325,9 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
   const user = useAuthStore(state => state.user)
   const logout = useAuthStore(state => state.logout)
   const capabilities = useCapabilitiesStore((s) => s.capabilities)
+  const featureIsOn = useFeatures()
+  // Re-render when a switch changes: the tab list below reads the switches.
+  useFeatureStore(s => s.values)
   // Tabs this mode has. A tab asked for that isn't one of them (a command,
   // the AI, a stale initialTab) shows General instead of a body whose
   // backend the mode lacks.
@@ -357,12 +364,13 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
     const searchLower = search.toLowerCase()
     return settings.filter(
       (s) =>
+        generalSettingShown(s.id, featureIsOn) && (
         s.label.toLowerCase().includes(searchLower) ||
         s.description.toLowerCase().includes(searchLower) ||
         s.category.toLowerCase().includes(searchLower) ||
-        s.id.toLowerCase().includes(searchLower)
+        s.id.toLowerCase().includes(searchLower))
     )
-  }, [settings, search])
+  }, [settings, search, featureIsOn])
 
   // Group by category
   const groupedSettings = useMemo(() => {
@@ -570,6 +578,8 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
                 </SettingsSection>
               ))
             )}
+            {/* Session import/export and Backup are core, whatever features are on. */}
+            {!isEnterprise && !search && <IntegrationsTab part="data" />}
 
             <StatusBarSettingsPanel />
             <PanelSettingsPanel />
@@ -649,6 +659,15 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
         )}
 
         {/* Keyboard settings tab */}
+        {contentTab === 'features' && (
+          <FeaturesTab
+            unsavedTabsFor={featureTabs?.unsavedTabsFor ?? (() => [])}
+            onFeatureOff={featureTabs?.onFeatureOff ?? (() => {})}
+            activeWorkFor={featureTabs?.activeWorkFor}
+            stopWorkFor={featureTabs?.stopWorkFor}
+          />
+        )}
+
         {contentTab === 'keyboard' && (
           <KeyboardSettings keyboard={keyboard} />
         )}
@@ -714,7 +733,7 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
 
         {/* Integrations settings tab */}
         {contentTab === 'integrations' && (
-          <IntegrationsTab />
+          <IntegrationsTab part="sources" />
         )}
 
         {/* Troubleshooting settings tab */}

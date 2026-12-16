@@ -19,6 +19,9 @@ vi.mock('../../api/mop', async () => {
     addExecutionSteps: vi.fn(),
     updateMopExecution: vi.fn(),
     completeMopExecution: vi.fn(),
+    commitNsoStep: vi.fn(),
+    executeStep: vi.fn(),
+    rejectNsoStep: vi.fn(),
   };
 });
 
@@ -322,5 +325,137 @@ describe('rollback / addSteps / reset', () => {
     const first = hook.result.current;
     hook.rerender();
     expect(hook.result.current).toBe(first);
+  });
+});
+
+describe('runPhase — NSO lane', () => {
+  const lane = { ...device('lane', 5), nso_source_id: 'nso1', device_name: 'NSO' } as MopExecutionDevice;
+  const devices = [device('d1', 0), lane];
+  const nsoStep = (status: MopExecutionStep['status']) => ({ ...step('n1', 'lane', 'change', status), execution_source: 'nso' as const });
+
+  it('runs the NSO lane before the device lanes', async () => {
+    const hook = await loaded(execution({ execution_strategy: 'parallel_by_phase' }), devices, { d1: [step('a', 'd1', 'change')], lane: [nsoStep('pending')] });
+    const order: string[] = [];
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => { order.push(d); return result(d); });
+    await act(async () => { await hook.result.current.runPhase('change'); });
+    expect(order).toEqual(['lane', 'd1']);
+  });
+
+  it('stops the phase when an NSO step waits for approval (no pause, no failure)', async () => {
+    const hook = await loaded(execution(), devices, { d1: [step('a', 'd1', 'change')], lane: [nsoStep('pending')] });
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => result(d, { awaiting_approval: d === 'lane', steps_executed: 0, steps_passed: 0 }));
+    let summary: Awaited<ReturnType<typeof hook.result.current.runPhase>> = null;
+    await act(async () => { summary = await hook.result.current.runPhase('change'); });
+    expect(api.executeDevicePhase).toHaveBeenCalledTimes(1);
+    expect(summary!.awaitingApproval).toBe(true);
+    expect(summary!.failedDeviceIds).toEqual([]);
+    expect(api.pauseMopExecution).not.toHaveBeenCalled();
+  });
+
+  it('does not run device lanes while an NSO step of the phase is still waiting', async () => {
+    const hook = await loaded(execution(), devices, { d1: [step('a', 'd1', 'change')], lane: [nsoStep('awaiting_approval')] });
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => result(d, { awaiting_approval: d === 'lane' }));
+    let summary: Awaited<ReturnType<typeof hook.result.current.runPhase>> = null;
+    await act(async () => { summary = await hook.result.current.runPhase('change'); });
+    expect(api.executeDevicePhase).toHaveBeenCalledWith('e1', 'lane', 'change', undefined);
+    expect(api.executeDevicePhase).not.toHaveBeenCalledWith('e1', 'd1', 'change', undefined);
+    expect(summary!.awaitingApproval).toBe(true);
+  });
+
+  it('commitNsoStep sends the approver and stores the returned step', async () => {
+    const hook = await loaded(execution(), devices, { d1: [], lane: [nsoStep('awaiting_approval')] });
+    api.commitNsoStep.mockImplementation(async () => nsoStep('passed'));
+    await act(async () => { await hook.result.current.commitNsoStep('n1', 'alice'); });
+    expect(api.commitNsoStep).toHaveBeenCalledWith('e1', 'n1', 'alice');
+    expect(hook.result.current.state.stepsByDevice.lane[0].status).toBe('passed');
+  });
+
+  it('rejectNsoStep sends the reason', async () => {
+    const hook = await loaded(execution(), devices, { d1: [], lane: [nsoStep('awaiting_approval')] });
+    api.rejectNsoStep.mockImplementation(async () => nsoStep('failed'));
+    await act(async () => { await hook.result.current.rejectNsoStep('n1', 'wrong VLAN'); });
+    expect(api.rejectNsoStep).toHaveBeenCalledWith('e1', 'n1', 'wrong VLAN');
+    expect(hook.result.current.state.stepsByDevice.lane[0].status).toBe('failed');
+  });
+});
+
+describe('runAll — auto-run drives every phase', () => {
+  const devices = [device('d1', 0)];
+  const steps = { d1: [step('a', 'd1', 'pre_check'), step('b', 'd1', 'change'), step('c', 'd1', 'post_check')] };
+  const phasesRun = () => api.executeDevicePhase.mock.calls.map(c => c[2]);
+  /** The agent keeps the status: pause/resume change what refreshes read. */
+  async function live(exec: MopExecution, devs = devices) {
+    const hook = await loaded(exec, devs, steps);
+    let status = exec.status;
+    api.getMopExecution.mockImplementation(async () => ({ ...exec, status }));
+    api.pauseMopExecution.mockImplementation(async () => { status = 'paused'; return { ...exec, status }; });
+    api.resumeMopExecution.mockImplementation(async () => { status = 'running'; return { ...exec, status }; });
+    return hook;
+  }
+
+  it('runs pre-checks, changes and post-checks in order', async () => {
+    const hook = await loaded(execution(), devices, steps);
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string, t: string) => result(d, { step_type: t as never }));
+    let out: Awaited<ReturnType<typeof hook.result.current.runAll>> = null;
+    await act(async () => { out = await hook.result.current.runAll(); });
+    expect(phasesRun()).toEqual(['pre_check', 'change', 'post_check']);
+    expect(out!.stoppedAt).toBeNull();
+  });
+
+  it('stops after a phase with failures (on_failure=pause)', async () => {
+    const hook = await loaded(execution(), devices, steps);
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => result(d, { steps_failed: 1 }));
+    let out: Awaited<ReturnType<typeof hook.result.current.runAll>> = null;
+    await act(async () => { out = await hook.result.current.runAll(); });
+    expect(phasesRun()).toEqual(['pre_check']);
+    expect(out!.stoppedAt).toBe('pre_check');
+    expect(out!.reason).toBe('failed');
+  });
+
+  it('keeps going past failures with on_failure=skip', async () => {
+    const hook = await loaded(execution({ on_failure: 'skip' }), devices, steps);
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => result(d, { steps_failed: 1 }));
+    await act(async () => { await hook.result.current.runAll(); });
+    expect(phasesRun()).toEqual(['pre_check', 'change', 'post_check']);
+  });
+
+  it('stops at an NSO approval', async () => {
+    const lane = { ...device('d1', 0), nso_source_id: 'nso-1' };
+    const hook = await live(execution(), [lane]);
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string, t: string) => result(d, { awaiting_approval: t === 'change' }));
+    let out: Awaited<ReturnType<typeof hook.result.current.runAll>> = null;
+    await act(async () => { out = await hook.result.current.runAll(); });
+    expect(phasesRun()).toEqual(['pre_check', 'change']);
+    expect(out!.reason).toBe('approval');
+  });
+
+  it('stops between phases when the user paused', async () => {
+    const hook = await live(execution());
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => {
+      await hook.result.current.pauseExecution();
+      return result(d);
+    });
+    let out: Awaited<ReturnType<typeof hook.result.current.runAll>> = null;
+    await act(async () => { out = await hook.result.current.runAll(); });
+    expect(phasesRun()).toEqual(['pre_check']);
+    expect(out!.reason).toBe('paused');
+  });
+
+  it('resumes a paused execution first (Continue)', async () => {
+    const hook = await live(execution({ status: 'paused' }));
+    api.executeDevicePhase.mockImplementation(async (_e: string, d: string) => result(d));
+    await act(async () => { await hook.result.current.runAll(); });
+    expect(api.resumeMopExecution).toHaveBeenCalled();
+    expect(phasesRun()).toEqual(['pre_check', 'change', 'post_check']);
+  });
+});
+
+describe('executeStep — paused execution', () => {
+  it('resumes a paused execution before running the step (Retry after a stop)', async () => {
+    const hook = await loaded(execution({ status: 'paused' }), [device('d1', 0)], { d1: [step('a', 'd1', 'change', 'failed')] });
+    api.executeStep.mockResolvedValue(step('a', 'd1', 'change', 'passed'));
+    await act(async () => { await hook.result.current.executeStep('a'); });
+    expect(api.resumeMopExecution).toHaveBeenCalled();
+    expect(api.resumeMopExecution.mock.invocationCallOrder[0]).toBeLessThan(api.executeStep.mock.invocationCallOrder[0]);
   });
 });

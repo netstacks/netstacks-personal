@@ -1,3 +1,5 @@
+import { featureOn, localFeatureOn, useFeature, useFeatures, useLocalFeature } from '../features/store';
+import { toolsForFeatures } from '../lib/agentToolFeatures';
 import { logger } from '../lib/logger'
 import { fetchAiTerminalMode, subscribeAiTerminalMode } from '../lib/aiTerminalMode';
 /**
@@ -77,7 +79,7 @@ import { parseApiError, getErrorMessage } from '../api/errors';
 import { featureEnabled, useCapabilitiesStore } from '../stores/capabilitiesStore';
 import { useAuthStore } from '../stores/authStore';
 import { getSystemPrompt as getSystemPromptFn, type AgentType } from '../lib/aiModes';
-import { getTopologyPrompt, DEFAULT_TOPOLOGY_PROMPT, getAllModePrompts, checkAiCommands, getServerToolSchemas, execServerTool, execWithServerApproval, getAiConfigModeStatus, aiNotConfiguredReason, aiHttpErrorMessage, type ServerApprovalPrompt } from '../api/ai';
+import { getTopologyPrompt, DEFAULT_TOPOLOGY_PROMPT, getAllModePrompts, checkAiCommands, getServerToolSchemas, execServerTool, execWithServerApproval, getAiConfigModeStatus, aiNotConfiguredReason, aiHttpErrorMessage, aiOffError, type ServerApprovalPrompt } from '../api/ai';
 import type { Document, DocumentCategory } from '../api/docs';
 import { listMcpServers, executeMcpTool, type McpServer } from '../api/mcp';
 import { createTask, getTask } from '../api/tasks';
@@ -1041,7 +1043,8 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
   const { settings } = useSettings();
   const disabledToolsKey = JSON.stringify(settings[`ai.disabledTools.${agentType}`]);
   const allowStructuralTopologyEdits = settings['ai.topology.allowStructuralEdits'];
-  const nsoEnabled = settings['integrations.nsoEnabled'] === true;
+  const nsoEnabled = useLocalFeature('nso');
+  const integrationsOn = useLocalFeature('integrations');
 
   // Build available tools based on what callbacks are provided
   const isEnterprise = getCurrentMode() === 'enterprise';
@@ -1087,7 +1090,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
 
   useEffect(() => {
     if (getCurrentMode() === 'enterprise') return;
-    if (!useCapabilitiesStore.getState().hasFeature('local_ai_tools')) return;
+    if (!featureOn('ai', 'local_ai_tools')) return;
     let cancelled = false;
 
     // Refresh whenever called. Initial mount + every `mcp-state-changed` event
@@ -1118,7 +1121,8 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
   // about them via the corresponding tool sets. Personal mode only — enterprise
   // mode does not expose these sources.
   useEffect(() => {
-    if (getCurrentMode() === 'enterprise') return;
+    // Integrations off: nothing is fetched (their tools are withheld by toolsForFeatures).
+    if (getCurrentMode() === 'enterprise' || !integrationsOn) return;
     let cancelled = false;
     listLibreNmsSources()
       .then(srcs => { if (!cancelled) setLibreNmsSources(srcs); })
@@ -1127,7 +1131,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       .then(srcs => { if (!cancelled) setNetstacksCrawlerSources(srcs); })
       .catch(() => { /* sources unavailable */ });
     return () => { cancelled = true; };
-  }, []);
+  }, [integrationsOn]);
 
   // Cisco NSO servers: only when NSO is turned on in Settings → Integrations.
   // Refetched when a server is added or removed there.
@@ -1185,8 +1189,8 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
 
   // Add topology AI tools when callbacks are provided (Phase 27-07)
   // These tools use a separate pattern with their own tool definitions.
-  // In Personal Mode the local_ai_tools feature is always enabled.
-  const aiToolsEnabled = useCapabilitiesStore((s) => s.hasFeature('local_ai_tools'));
+  const aiToolsEnabled = useFeature('ai', 'local_ai_tools');
+  const featureIsOn = useFeatures();
   const availableTools: AgentTool[] = useMemo(() => {
     if (!aiToolsEnabled) return [];
     let topoTools: AgentTool[] = [];
@@ -1199,12 +1203,14 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
     }
     // Controller server tools have AI Tools rows too; a disabled one is not offered.
     const disabledTools: string[] = JSON.parse(disabledToolsKey);
+    // A tool family is offered only while its feature is on (Settings → Features).
+    // MCP tools are the user's own servers and follow the AI switch alone.
     return [
-      ...(topologyCallbacks ? [...baseTools, ...topoTools] : baseTools),
+      ...toolsForFeatures(topologyCallbacks ? [...baseTools, ...topoTools] : baseTools, featureIsOn),
       ...mcpTools,
-      ...serverTools.filter(t => !disabledTools.includes(t.name)),
+      ...toolsForFeatures(serverTools.filter(t => !disabledTools.includes(t.name)), featureIsOn),
     ];
-  }, [aiToolsEnabled, baseTools, mcpTools, serverTools, topologyCallbacks, allowStructuralTopologyEdits, disabledToolsKey]);
+  }, [aiToolsEnabled, baseTools, mcpTools, serverTools, topologyCallbacks, allowStructuralTopologyEdits, disabledToolsKey, featureIsOn]);
 
   // Names of the tools actually offered to the model this turn. `executeTool`
   // refuses anything else so a disabled tool (filtered from the schema only)
@@ -1428,7 +1434,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
             const [allSavedSessions, allFolders, nsoLinks] = await Promise.all([
               apiListSessions(),
               apiListFolders(),
-              getSettings()['integrations.nsoEnabled'] === true ? listNsoLinks().catch(() => []) : Promise.resolve([]),
+              localFeatureOn('nso') ? listNsoLinks().catch(() => []) : Promise.resolve([]),
             ]);
             const nsoLinksBySession = new Map<string, { source_id: string; device: string }[]>();
             for (const l of nsoLinks) {
@@ -2925,7 +2931,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
           };
           try { sources.netbox = (await listNetBoxSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
           try { sources.librenms = (await listLibreNmsSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
-          if (getSettings()['integrations.nsoEnabled'] === true) {
+          if (localFeatureOn('nso')) {
             try { sources.nso = (await listNsoSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
           }
           try { sources.netstacks_crawler = (await listNetStacksCrawlerSources()).map(s => ({ id: s.id, name: s.name })); } catch { /* no sources */ }
@@ -3722,6 +3728,8 @@ Guidelines:
       requestBody.show_thinking = true;
     }
 
+    const off = aiOffError();
+    if (off) throw off;
     try {
       const response = await getClient().http.post('/ai/agent-chat', requestBody, { signal });
       return response.data;
@@ -3869,6 +3877,8 @@ Guidelines:
       }
     }
 
+    const off = aiOffError();
+    if (off) throw off;
     const response = await fetch(`${baseUrl}/ai/agent-chat-stream`, {
       method: 'POST',
       headers,

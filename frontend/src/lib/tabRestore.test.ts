@@ -241,6 +241,26 @@ describe('resolveTabSnapshot', () => {
     expect(getTopology).not.toHaveBeenCalled()
   })
 
+  it('drops saved script tabs while Python scripts is off, and chat popouts while AI is off', async () => {
+    vi.mocked(listSessions).mockResolvedValue([])
+    vi.mocked(listProfiles).mockResolvedValue([])
+    vi.mocked(getScript).mockResolvedValue({ id: 'sc1', name: 'audit.py' } as never)
+    const snapshot: TabSnapshot = {
+      tabs: [{ type: 'script', id: 'tab-s', scriptId: 'sc1' }, { type: 'settings', id: 'tab-set' }],
+      activeTabId: 'tab-s',
+      popouts: [{ kind: 'chat', label: 'chat-1', title: 'Chat' }],
+    }
+    const off = await resolveTabSnapshot(snapshot, { ...STANDALONE, canScripts: false, canAi: false })
+    expect(off.tabs.map(t => t.id)).toEqual(['tab-set'])
+    expect(off.activeTabId).toBe('tab-set')
+    expect(off.popouts).toEqual([])
+    expect(getScript).not.toHaveBeenCalled()
+
+    const onAgain = await resolveTabSnapshot(snapshot, STANDALONE)
+    expect(onAgain.tabs.map(t => t.id)).toEqual(['tab-s', 'tab-set'])
+    expect(onAgain.popouts).toHaveLength(1)
+  })
+
   it('resolves enterprise terminals by fetching each session definition / device by id, never local sessions', async () => {
     vi.mocked(getSessionDefinition).mockImplementation(async (id) => {
       if (id === 'def-1') return { id: 'def-1', name: 'core-sw1', host: '10.0.0.1', port: 22, cli_flavor: 'cisco-ios' } as never

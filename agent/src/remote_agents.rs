@@ -181,7 +181,7 @@ impl RemoteAgentManager {
                     Err(e) => tracing::info!(host = %host, error = %e.error, "Could not reopen tunnel to tracked remote agent"),
                 }
             }
-            match tunnel_health(&existing.tunnel, &existing.auth_token, 1).await {
+            match tunnel_health(&existing.tunnel, &existing.auth_token, &existing.tls_cert_b64, 1).await {
                 Some(remote_ver) if remote_ver == LOCAL_VERSION => {
                     tracing::info!(host = %host, local_port = existing.tunnel.local_port, "Reusing healthy remote agent (in-memory, version match)");
                     let response = existing.response();
@@ -203,7 +203,7 @@ impl RemoteAgentManager {
         ).await;
         if let Some((token, cert, remote_port)) = parse_launch_protocol(&probe_result.output) {
             if let Ok(tunnel) = open_tunnel(ssh_config, remote_port).await {
-                match tunnel_health(&tunnel, &token, 1).await {
+                match tunnel_health(&tunnel, &token, &cert, 1).await {
                     Some(remote_ver) if remote_ver == LOCAL_VERSION => {
                         tracing::info!(host = %host, remote_port, "Reusing remote agent (discovered via SSH, version match)");
                         let info = RemoteAgentInfo {
@@ -419,7 +419,7 @@ impl RemoteAgentManager {
         })?;
 
         let tunnel = open_tunnel(ssh_config, remote_port).await?;
-        if tunnel_health(&tunnel, &auth_token, 5).await.is_none() {
+        if tunnel_health(&tunnel, &auth_token, &tls_cert_b64, 5).await.is_none() {
             return Err(ApiError {
                 error: format!(
                     "Remote agent started on {host} (port {remote_port}) but isn't answering through the SSH tunnel. Output: {}",
@@ -444,6 +444,29 @@ impl RemoteAgentManager {
         Ok(response)
     }
 
+    /// Ids of the agents this app has deployed and not stopped.
+    pub async fn agent_ids(&self) -> Vec<String> {
+        self.agents.read().await.keys().cloned().collect()
+    }
+
+    /// Send the app's feature switches to every deployed agent, which mirrors
+    /// them. A failed push is logged and never fatal: an agent that did not
+    /// get the set keeps refusing every optional route.
+    pub async fn push_features(&self, enabled: &[crate::features::Feature]) {
+        let targets: Vec<(String, u16, String, String)> = self
+            .agents
+            .read()
+            .await
+            .values()
+            .map(|a| (a.id.clone(), a.tunnel.local_port, a.auth_token.clone(), a.tls_cert_b64.clone()))
+            .collect();
+        for (id, port, token, cert) in targets {
+            if let Err(e) = push_feature_set(port, &token, &cert, enabled).await {
+                tracing::warn!(agent_id = %id, error = %e, "Could not send feature switches to remote agent");
+            }
+        }
+    }
+
     pub async fn status(&self, agent_id: &str) -> Result<AgentStatusResponse, ApiError> {
         let agents = self.agents.read().await;
         let info = agents.get(agent_id).ok_or_else(|| ApiError {
@@ -451,7 +474,7 @@ impl RemoteAgentManager {
             code: "NOT_FOUND".to_string(),
         })?;
         let alive = info.tunnel.is_open().await
-            && tunnel_health(&info.tunnel, &info.auth_token, 1).await.is_some();
+            && tunnel_health(&info.tunnel, &info.auth_token, &info.tls_cert_b64, 1).await.is_some();
         Ok(AgentStatusResponse { alive, host: Ipv4Addr::LOCALHOST.to_string(), port: info.tunnel.local_port })
     }
 
@@ -553,10 +576,10 @@ async fn open_tunnel(config: &ssh::SshConfig, remote_port: u16) -> Result<AgentT
 
 /// The remote agent's version via its tunnel, retrying `attempts` times a
 /// second apart; None if it never answers.
-async fn tunnel_health(tunnel: &AgentTunnel, token: &str, attempts: u32) -> Option<String> {
+async fn tunnel_health(tunnel: &AgentTunnel, token: &str, tls_cert_b64: &str, attempts: u32) -> Option<String> {
     for attempt in 0..attempts {
         if let Some(version) =
-            health_check_version(&Ipv4Addr::LOCALHOST.to_string(), tunnel.local_port, token).await
+            health_check_version(&Ipv4Addr::LOCALHOST.to_string(), tunnel.local_port, token, tls_cert_b64).await
         {
             return Some(version);
         }
@@ -565,6 +588,44 @@ async fn tunnel_health(tunnel: &AgentTunnel, token: &str, attempts: u32) -> Opti
         }
     }
     None
+}
+
+/// The body of the switch push: `{"enabled": ["ai", …]}`.
+fn feature_set_body(enabled: &[crate::features::Feature]) -> serde_json::Value {
+    serde_json::json!({ "enabled": enabled.iter().map(|f| f.id()).collect::<Vec<_>>() })
+}
+
+async fn push_feature_set(
+    local_port: u16,
+    token: &str,
+    tls_cert_b64: &str,
+    enabled: &[crate::features::Feature],
+) -> Result<(), String> {
+    let client = agent_client(tls_cert_b64, Duration::from_secs(5))?;
+    let resp = client
+        .put(format!("https://{}:{}/api/features", Ipv4Addr::LOCALHOST, local_port))
+        .header("Authorization", format!("Bearer {}", token))
+        .json(&feature_set_body(enabled))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if resp.status().is_success() {
+        Ok(())
+    } else {
+        Err(format!("HTTP {}", resp.status()))
+    }
+}
+
+/// A client that trusts only the certificate the remote agent printed at
+/// launch (base64 of its PEM).
+fn agent_client(tls_cert_b64: &str, timeout: Duration) -> Result<reqwest::Client, String> {
+    use base64::Engine;
+    let pem = base64::engine::general_purpose::STANDARD
+        .decode(tls_cert_b64.trim())
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+        .ok_or_else(|| "The remote agent's certificate is not valid base64".to_string())?;
+    crate::tls::pinned_client(&pem, timeout).map_err(|e| e.to_string())
 }
 
 /// (auth token, TLS cert, port) from the agent's launch output, if complete.
@@ -788,12 +849,8 @@ fn truncate(s: &str, max: usize) -> &str {
 
 /// Health check that also returns the remote agent's version.
 /// Returns Some(version) if alive, None if unreachable.
-async fn health_check_version(host: &str, port: u16, token: &str) -> Option<String> {
-    let client = reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        .timeout(Duration::from_secs(5))
-        .build()
-        .ok()?;
+async fn health_check_version(host: &str, port: u16, token: &str, tls_cert_b64: &str) -> Option<String> {
+    let client = agent_client(tls_cert_b64, Duration::from_secs(5)).ok()?;
 
     // Try /api/info first (returns version), fall back to /api/health
     let info_url = format!("https://{}:{}/api/info", host, port);

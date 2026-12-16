@@ -37,3 +37,19 @@ describe('MenuBar', () => {
     expect(dispatchCommand).toHaveBeenCalledWith('file.new-session', expect.anything())
   })
 })
+
+describe('MenuBar follows the feature switches', () => {
+  it('a menu whose every entry belongs to an off feature is not shown', async () => {
+    const { setFeaturesForTests } = await import('../../features/store')
+    setFeaturesForTests('none')
+    const { unmount } = render(<MenuBar />)
+    expect(screen.queryByRole('button', { name: 'MOP' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'AI' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Tools' })).toBeInTheDocument()
+    unmount()
+    setFeaturesForTests('all')
+    render(<MenuBar />)
+    expect(screen.getByRole('button', { name: 'MOP' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'AI' })).toBeInTheDocument()
+  })
+})

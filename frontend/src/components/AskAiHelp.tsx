@@ -9,6 +9,7 @@
  *
  * Hidden when the user turns off contextual help (Settings → AI).
  */
+import { useFeature } from '../features/store'
 import { useSettings } from '../hooks/useSettings'
 import './AskAiHelp.css'
 import { SparkleIcon } from './icons/SparkleIcon'
@@ -30,7 +31,8 @@ interface AskAiHelpProps {
 
 export default function AskAiHelp({ topic, prompt }: AskAiHelpProps) {
   const { settings } = useSettings()
-  if (!settings['ai.contextualHelp.enabled']) return null
+  const aiOn = useFeature('ai')
+  if (!aiOn || !settings['ai.contextualHelp.enabled']) return null
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault()

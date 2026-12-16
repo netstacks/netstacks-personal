@@ -1,3 +1,5 @@
+import { commandVisible } from '../commands/commandFeatures'
+import { useFeatureStore } from '../features/store'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   dispatchCommand,
@@ -121,19 +123,23 @@ export default function CommandPalette({ isOpen, onClose, commands, onNavigate }
   // refreshes the filtered list while the palette is open.
   const registryCommands = useCommandStore((s) => s.commands)
   useActiveContextStore((s) => s)
+  const featureValues = useFeatureStore((s) => s.values)
 
   // Merge registry-sourced rows with legacy prop-sourced rows. Legacy
   // entries with a matching label get dropped to avoid duplicates
   // while App.tsx still hands a partial list through the prop.
   const allRows = useMemo<Row[]>(() => {
     const fromRegistry = Array.from(registryCommands.values())
+      .filter((c) => commandVisible(c.id, c.feature))
       .map((c) => rowFromRegistry(c, onClose))
     const registryLabels = new Set(fromRegistry.map((r) => r.label.toLowerCase()))
     const fromLegacy = commands
-      .filter((c) => !registryLabels.has(c.label.toLowerCase()))
+      .filter((c) => commandVisible(c.id) && !registryLabels.has(c.label.toLowerCase()))
       .map((c) => rowFromLegacy(c, onClose))
     return [...fromRegistry, ...fromLegacy]
-  }, [registryCommands, commands, onClose])
+    // featureValues: a switch changing while the palette is open refreshes the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registryCommands, commands, onClose, featureValues])
 
   // Filter + sort. Enabled rows first, then by relevance (label prefix,
   // label word prefix, label substring, category/description match), then

@@ -173,6 +173,21 @@ impl McpClientManager {
         Ok(())
     }
 
+    /// Names of all connected servers.
+    pub async fn connected_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.servers.read().await.values().map(|c| c.config.name.clone()).collect();
+        names.sort();
+        names
+    }
+
+    /// Disconnect every server (dropping a connection ends its child process).
+    pub async fn disconnect_all(&self) {
+        let mut servers = self.servers.write().await;
+        for (_, conn) in servers.drain() {
+            tracing::info!("Disconnected from MCP server '{}'", conn.config.name);
+        }
+    }
+
     /// List IDs of all connected servers
     pub async fn _list_connected(&self) -> Vec<String> {
         self.servers.read().await.keys().cloned().collect()

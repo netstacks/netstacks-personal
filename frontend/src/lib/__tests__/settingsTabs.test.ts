@@ -52,3 +52,75 @@ describe('whenSettingsTab (commands that open a Settings tab)', () => {
     expect(whenSettingsTab('mappedKeys')(ctx(true))).toBe(true)
   })
 })
+
+import { integrationsTabSections, generalSettingShown } from '../settingsTabs'
+import { setFeaturesForTests } from '../../features/store'
+import { FEATURES, type FeatureId } from '../../features/registry'
+
+describe('settings tabs follow the feature switches', () => {
+  const CORE = ['general', 'features', 'keyboard', 'mappedKeys', 'profiles', 'jumpHosts', 'security', 'hostKeys', 'enterprise']
+  const OWN_TABS: Record<FeatureId, string[]> = {
+    ai: ['ai', 'aiEngineer', 'prompts'],
+    enrichment: ['enrichment'],
+    integrations: ['integrations'],
+    nso: ['integrations'],
+    custom_actions: ['customCommands'],
+    apis: [],
+    workspaces: ['workspaces'],
+    scripts: [],
+    topology: [],
+    mops: [],
+    docs: ['documents'],
+    recording: ['recordings', 'sessionLogs', 'troubleshooting'],
+    sftp: [],
+    tunnels: ['tunnels'],
+    snippets: ['snippets'],
+    scratchpad: [],
+    highlighting: ['highlighting'],
+    clipboard_history: ['clipboard'],
+    layouts: ['layouts'],
+    remote_agents: [],
+  }
+
+  it('with every feature off, local mode lists only the core tabs', () => {
+    setFeaturesForTests('none')
+    expect(tabs(standalone)).toEqual(CORE)
+  })
+
+  it.each(FEATURES.map(f => f.id))('%s brings back exactly its own tabs', (id) => {
+    setFeaturesForTests({ [id]: true })
+    expect(tabs(standalone).filter(t => !CORE.includes(t)).sort()).toEqual([...OWN_TABS[id]].sort())
+  })
+
+  it('every tab is core or belongs to a feature', () => {
+    const owned = new Set([...CORE, 'account', ...Object.values(OWN_TABS).flat()])
+    expect(SETTINGS_TABS.map(t => t.tab).filter(t => !owned.has(t))).toEqual([])
+  })
+
+  it('enterprise tab availability is unchanged by the switches', () => {
+    setFeaturesForTests('none')
+    expect(tabs(enterprise)).toEqual(['general', 'ai', 'aiEngineer', 'prompts', 'keyboard', 'mappedKeys', 'highlighting', 'enrichment', 'documents', 'clipboard', 'enterprise', 'account'])
+  })
+
+  it('search and the AI cannot reach the tab of a feature that is off', () => {
+    setFeaturesForTests('none')
+    expect(settingsTabsMatching('tunnel', standalone)).toEqual(new Set())
+    expect(aiNavigableSettingsTabs(standalone)).toEqual(['general', 'features', 'keyboard', 'mappedKeys', 'profiles', 'jumpHosts', 'security', 'hostKeys'])
+  })
+
+  it('the Integrations tab shows only the sections whose feature is on', () => {
+    const on = (...ids: FeatureId[]) => (id: FeatureId) => ids.includes(id)
+    expect(integrationsTabSections('sources', on('nso'))).toEqual({ sources: false, nso: true, data: false })
+    expect(integrationsTabSections('sources', on('integrations'))).toEqual({ sources: true, nso: false, data: false })
+    expect(integrationsTabSections('sources', on('integrations', 'nso'))).toEqual({ sources: true, nso: true, data: false })
+    // Session import/export and Backup are core: shown on General whatever is on.
+    expect(integrationsTabSections('data', on())).toEqual({ sources: false, nso: false, data: true })
+  })
+
+  it('General hides Hover Lookups without the hover-lookups feature and keeps everything else', () => {
+    const on = (...ids: FeatureId[]) => (id: FeatureId) => ids.includes(id)
+    expect(generalSettingShown('terminal.hoverLookups', on())).toBe(false)
+    expect(generalSettingShown('terminal.hoverLookups', on('enrichment'))).toBe(true)
+    expect(generalSettingShown('fontSize', on())).toBe(true)
+  })
+})
