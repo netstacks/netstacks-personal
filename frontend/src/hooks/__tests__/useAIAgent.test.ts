@@ -8,6 +8,8 @@ import {
   completeToolResults,
   skippedToolResults,
   cutOffError,
+  toSavedSessionId,
+  type AgentSession,
   type ToolNameMap, consolePromptBlockReason } from '../useAIAgent';
 import { resolveCommandList } from '../../lib/aiPermissions';
 
@@ -172,5 +174,25 @@ describe('cutOffError — truncated / declined replies never end a turn silently
     for (const r of ['end_turn', 'tool_use', 'stop_sequence', null, undefined]) {
       expect(cutOffError(r, true)).toBeNull();
     }
+  });
+});
+
+describe('toSavedSessionId — backend tools get the saved id, not the tab id', () => {
+  const sessions: AgentSession[] = [
+    { id: 'ssh-abc-123', name: 'core-rtr', connected: true, savedSessionId: 'abc' },
+    { id: 'local-1', name: 'local', connected: true },
+  ];
+
+  it('maps a runtime tab id to the saved session id', () => {
+    expect(toSavedSessionId(sessions, 'ssh-abc-123')).toBe('abc');
+  });
+
+  it('passes a saved session id through unchanged', () => {
+    expect(toSavedSessionId(sessions, 'abc')).toBe('abc');
+  });
+
+  it('passes unknown ids and tabs without a saved session through unchanged', () => {
+    expect(toSavedSessionId(sessions, 'not-open')).toBe('not-open');
+    expect(toSavedSessionId(sessions, 'local-1')).toBe('local-1');
   });
 });

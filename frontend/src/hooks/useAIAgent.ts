@@ -223,6 +223,15 @@ function sessionMatches(s: AgentSession, sessionId: string): boolean {
   return s.id === sessionId || s.savedSessionId === sessionId;
 }
 
+/**
+ * The AI is handed runtime tab ids (`ssh-<uuid>-<ts>`) for open terminals, but
+ * the agent / Controller only know the saved session id. Resolve before any
+ * session id leaves the frontend; ids that aren't a known tab pass through.
+ */
+export function toSavedSessionId(sessions: ReadonlyArray<AgentSession>, sessionId: string): string {
+  return sessions.find(s => s.id === sessionId)?.savedSessionId ?? sessionId;
+}
+
 /** The terminal text inside a `getTerminalContext` JSON payload. */
 function terminalTextFromContext(contextJson: string): string {
   try {
@@ -1649,7 +1658,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         // Supports BATCH MODE: pass `commands: string[]` (max 10) instead of `command`
         // to run several commands over a single SSH connection (~10x faster than calling
         // this tool N times because it avoids per-command SSH handshake/auth overhead).
-        const sessionId = input.session_id as string;
+        const sessionId = toSavedSessionId(sessions, input.session_id as string);
         const command = input.command as string | undefined;
         const commands = input.commands as string[] | undefined;
         const stopOnError = input.stop_on_error as boolean | undefined;
@@ -1872,7 +1881,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         const configSnippet = input.config_snippet as string;
         const explanation = input.explanation as string;
 
-        const session = sessions.find(s => s.id === sessionId);
+        const session = sessions.find(s => sessionMatches(s, sessionId));
         const recommendation: ConfigRecommendation = {
           sessionId,
           sessionName: session?.name || sessionId,
@@ -1979,7 +1988,8 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         // When the AI omits a category, fall back to the user-configured default.
         const category = (input.category as DocumentCategory) || resolveDocSaveTarget('aiAgentDefault').category;
         const mode = (input.mode as 'overwrite' | 'append') || 'overwrite';
-        const sessionId = input.session_id as string | undefined;
+        const rawSessionId = input.session_id as string | undefined;
+        const sessionId = rawSessionId ? toSavedSessionId(sessions, rawSessionId) : undefined;
 
         if (!onSaveDocument) {
           return { content: 'Document save not available', is_error: true };
@@ -2199,7 +2209,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         if (!onAddSessionContext) {
           return { content: 'Session context not available in this context', is_error: true };
         }
-        const session_id = input.session_id as string;
+        const session_id = toSavedSessionId(sessions, input.session_id as string);
         const issue = input.issue as string;
         const root_cause = input.root_cause as string | undefined;
         const resolution = input.resolution as string | undefined;
@@ -2234,7 +2244,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         if (!onListSessionContext) {
           return { content: 'Session context not available in this context', is_error: true };
         }
-        const session_id = input.session_id as string;
+        const session_id = toSavedSessionId(sessions, input.session_id as string);
 
         try {
           const contexts = await onListSessionContext(session_id);
@@ -3032,7 +3042,8 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
         const variablesStr = typeof input.variables === 'string' ? input.variables : undefined;
 
         // Parse session IDs
-        const sessionIds = sessionIdsStr.split(',').map(s => s.trim()).filter(s => s.length > 0);
+        const sessionIds = sessionIdsStr.split(',').map(s => s.trim()).filter(s => s.length > 0)
+          .map(id => toSavedSessionId(sessions, id));
         if (sessionIds.length === 0) {
           return { content: 'At least one session ID is required', is_error: true };
         }
@@ -3360,7 +3371,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       case 'write_file': {
         try {
           const response = await getClient().http.post('/ai/write-file', {
-            session_id: input.session_id as string,
+            session_id: toSavedSessionId(sessions, input.session_id as string),
             filepath: input.filepath as string,
             content: input.content as string,
           });
@@ -3374,7 +3385,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       case 'edit_file': {
         try {
           const response = await getClient().http.post('/ai/edit-file', {
-            session_id: input.session_id as string,
+            session_id: toSavedSessionId(sessions, input.session_id as string),
             filepath: input.filepath as string,
             old_text: input.old_text as string,
             new_text: input.new_text as string,
@@ -3389,7 +3400,7 @@ export function useAIAgent(options: UseAIAgentOptions = {}): UseAIAgentReturn {
       case 'patch_file': {
         try {
           const response = await getClient().http.post('/ai/patch-file', {
-            session_id: input.session_id as string,
+            session_id: toSavedSessionId(sessions, input.session_id as string),
             filepath: input.filepath as string,
             sed_expression: input.sed_expression as string,
           });
