@@ -18,6 +18,8 @@ become the entry for the next tagged version.
 
 ## [0.4.0] - 2026-12-15
 
+## [0.4.1] - 2026-12-29
+
 ### Changed
 - Features are now opt-in. The app opens to the core only (terminal sessions, the
   credential vault and settings); everything else is a switch on the new
