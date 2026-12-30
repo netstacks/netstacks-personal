@@ -1,0 +1,414 @@
+/* Modern look: the NetStacks v2 web interface's colours, font and corners
+ * (see docs/mockups/v2-theme). Active while <html data-look="modern">
+ * (Settings → Appearance → Look, lib/look.ts). The Classic look is untouched.
+ *
+ * Colours, font, corners and surfaces only. No size token is changed: header,
+ * activity bar, sidebar, tab bar, status bar, rows and controls keep the app's
+ * current dimensions on every platform. The status bar colour comes from its
+ * own preset ('NetStacks v2', api/statusBarSettings.ts) and the code editors
+ * from lib/monacoThemes.ts.
+ *
+ * Selectors start with html:root[data-look='modern'] so they outrank the
+ * platform, macOS AccentColor, native-material and glass rules in
+ * index.css/App.css/primitives.css whatever order the stylesheets load in. */
+
+/* ── Shared: font, corners, v2 chrome colours ─────────────────── */
+html:root[data-look='modern'] {
+  --font-family: 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif;
+
+  --radius-control: 3px;
+  --radius-panel: 4px;
+
+  /* v2 chrome: dark top bar, darker rail. Same in light and dark. */
+  --modern-topbar: #2d3138;
+  --modern-chrome-text: #e8ecf1;
+  --modern-chrome-muted: #c9d1db;
+  --modern-chrome-hover: #3a3f48;
+  --modern-chrome-border: #555c67;
+  --modern-rail: #16191e;
+  --modern-rail-text: #c9d1db;
+  --modern-rail-hover: #22262d;
+  --modern-rail-selected: #2b313b;
+  --modern-tile-blue: #2a6fdb;
+  --modern-tile-green: #1aa36f;
+  --modern-tile-orange: #e0861a;
+  --modern-tile-indigo: #3d6fe0;
+  --modern-tile-purple: #7a5bd6;
+  --modern-tile-teal: #138a8a;
+  --modern-tile-slate: #3b4250;
+
+  /* Flat surfaces: v2 has no translucency or blur. */
+  --glass-blur: none;
+  --glass-highlight: transparent;
+}
+
+/* ── Light ────────────────────────────────────────────────────── */
+html:root[data-look='modern'][data-theme='light'] {
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f5f7f9;
+  --color-bg-tertiary: #eceff3;
+  --color-bg-hover: #e9edf2;
+  --color-bg-active: #e3eefc;
+
+  --color-border: #d5dbe2;
+  --color-border-hover: #c3ccd6;
+  --color-border-active: #1f6fd1;
+
+  --color-text-primary: #1f2a37;
+  --color-text-secondary: #5b6675;
+  --color-text-tertiary: #646f7e;
+  --color-text-muted: #646f7e;
+  --color-text-accent: #1a63bd;
+
+  --color-accent: #1f6fd1;
+  --color-accent-hover: #174f99;
+
+  --color-success: #1f7a44;
+  --color-warning: #8a5000;
+  --color-error: #b42318;
+
+  --color-accent-rgb: 31, 111, 209;
+  --color-error-rgb: 180, 35, 24;
+  --color-warning-rgb: 138, 80, 0;
+  --color-success-rgb: 31, 122, 68;
+  --color-error-bg: #fbe6e4;
+  --vg-error-bg: #fbe6e4;
+
+  --color-fill-subtle: rgba(16, 24, 40, 0.03);
+  --color-fill: rgba(16, 24, 40, 0.05);
+  --color-fill-strong: rgba(16, 24, 40, 0.08);
+
+  --menu-shadow: 0 4px 16px rgba(16, 24, 40, 0.12);
+  --shadow-xl: 0 8px 32px rgba(16, 24, 40, 0.16);
+
+  --glass-bg: #ffffff;
+  --glass-bg-strong: #ffffff;
+  --glass-border: #d5dbe2;
+
+  --modern-tab-band: #f1f4f7;
+  --modern-search-bg: #ffffff;
+  --modern-search-border: transparent;
+  --modern-search-text: #5b6675;
+}
+
+/* ── Dark ─────────────────────────────────────────────────────── */
+html:root[data-look='modern'][data-theme='dark'] {
+  --color-bg-primary: #161b22;
+  --color-bg-secondary: #1c222b;
+  --color-bg-tertiary: #232a33;
+  --color-bg-hover: #262d36;
+  --color-bg-active: #1b2a3f;
+
+  --color-border: #2f3742;
+  --color-border-hover: #3a4350;
+  --color-border-active: #6cb0ff;
+
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #9aa6b5;
+  --color-text-tertiary: #8b97a7;
+  --color-text-muted: #8b97a7;
+  --color-text-accent: #6cb0ff;
+
+  --color-accent: #1f6fd1;
+  --color-accent-hover: #2f7fe0;
+
+  --color-success: #5cc98a;
+  --color-warning: #e3b341;
+  --color-error: #ff7a70;
+
+  --color-accent-rgb: 31, 111, 209;
+  --color-error-rgb: 255, 122, 112;
+  --color-warning-rgb: 227, 179, 65;
+  --color-success-rgb: 92, 201, 138;
+  --color-error-bg: #3a1714;
+  --vg-error-bg: #3a1714;
+
+  --glass-bg: #161b22;
+  --glass-bg-strong: #161b22;
+  --glass-border: #2f3742;
+
+  --modern-tab-band: #1c222b;
+  /* Search box darkened in dark, like the Classic dark field. */
+  --modern-search-bg: #161b22;
+  --modern-search-border: #3a4350;
+  --modern-search-text: #9aa6b5;
+}
+
+/* ── Native window material off: v2 chrome is opaque ──────────── */
+html:root[data-look='modern'][data-material] body,
+html:root[data-look='modern'][data-material] .app {
+  background: var(--color-bg-primary);
+}
+
+html:root[data-look='modern'][data-material] .sidebar:not(.overlay) {
+  background: var(--glass-bg);
+}
+
+/* ── Top bar ──────────────────────────────────────────────────── */
+html:root[data-look='modern'] .topbar,
+html:root[data-look='modern'][data-material] .topbar {
+  background: var(--modern-topbar);
+  border-bottom-color: var(--modern-topbar);
+  color: var(--modern-chrome-text);
+}
+
+html:root[data-look='modern'] .topbar .menu-top {
+  color: var(--modern-chrome-text);
+}
+
+html:root[data-look='modern'] .topbar .menu-top:hover,
+html:root[data-look='modern'] .topbar .menu-top.active {
+  background: var(--modern-chrome-hover);
+}
+
+html:root[data-look='modern'] .topbar .command-center {
+  background: var(--modern-search-bg);
+  border-color: var(--modern-search-border);
+  color: var(--modern-search-text);
+}
+
+html:root[data-look='modern'] .topbar .command-center:hover {
+  background: var(--modern-search-bg);
+  border-color: #4aa3ff;
+}
+
+html:root[data-look='modern'] .topbar .topbar-icon-btn {
+  color: var(--modern-chrome-muted);
+}
+
+html:root[data-look='modern'] .topbar .topbar-icon-btn:hover {
+  background: var(--modern-chrome-hover);
+  color: var(--modern-chrome-text);
+}
+
+html:root[data-look='modern'] .topbar .topbar-icon-btn[aria-pressed='true'] {
+  color: #ffffff;
+}
+
+/* ── Activity bar: dark rail with coloured tiles (same 48px size) ── */
+html:root[data-look='modern'] .activity-bar,
+html:root[data-look='modern'][data-material] .activity-bar {
+  background: var(--modern-rail);
+  border-right-color: var(--modern-rail);
+  box-shadow: none;
+}
+
+html:root[data-look='modern'] .activity-bar-item {
+  --modern-tile: var(--modern-tile-slate);
+  color: var(--modern-rail-text);
+  border-left-color: transparent;
+  border-radius: var(--radius-panel);
+}
+
+html:root[data-look='modern'] .activity-bar-item:hover {
+  background: var(--modern-rail-hover);
+  color: #ffffff;
+}
+
+html:root[data-look='modern'] .activity-bar-item.active {
+  background: var(--modern-rail-selected);
+  border-left-color: transparent;
+  color: #ffffff;
+}
+
+/* The 24px icon becomes a 26px tile inside the unchanged 48px item. */
+html:root[data-look='modern'] .activity-bar-item svg {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 6px;
+  background: var(--modern-tile);
+  color: #ffffff;
+}
+
+html:root[data-look='modern'] .activity-bar-item[data-testid='nav-sessions'] { --modern-tile: var(--modern-tile-blue); }
+html:root[data-look='modern'] .activity-bar-item[data-testid='nav-topology'] { --modern-tile: var(--modern-tile-green); }
+html:root[data-look='modern'] .activity-bar-item[data-testid='nav-docs'] { --modern-tile: var(--modern-tile-orange); }
+html:root[data-look='modern'] .activity-bar-item[data-testid='nav-changes'] { --modern-tile: var(--modern-tile-purple); }
+html:root[data-look='modern'] .activity-bar-item[data-testid='nav-agents'] { --modern-tile: var(--modern-tile-indigo); }
+html:root[data-look='modern'] .activity-bar-item[data-testid='nav-nso-services'] { --modern-tile: var(--modern-tile-teal); }
+
+/* ── macOS source list / panel tab rail ───────────────────────── */
+html:root[data-look='modern'] .sidebar-sections-bar {
+  border-radius: var(--radius-control);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+}
+
+html:root[data-look='modern'] .sidebar-section {
+  border-radius: var(--radius-control);
+}
+
+html:root[data-look='modern'] .panel-tab-rail:not(.panel-tab-rail--floating),
+html:root[data-look='modern'][data-material] .panel-tab-rail:not(.panel-tab-rail--floating) {
+  background: var(--modern-rail);
+  border-right-color: var(--modern-rail);
+}
+
+html:root[data-look='modern'] .panel-tab-rail:not(.panel-tab-rail--floating) .panel-tab:not([aria-selected='true']):not([aria-expanded='true']) {
+  --panel-tab-fill: var(--modern-rail-selected);
+  color: var(--modern-rail-text);
+}
+
+/* ── Sidebar ──────────────────────────────────────────────────── */
+html:root[data-look='modern'] .sidebar {
+  box-shadow: none;
+}
+
+html:root[data-look='modern'] .sidebar-header {
+  color: var(--color-text-primary);
+  font-weight: 700;
+  border-bottom-color: var(--color-border);
+}
+
+/* ── Tab bar: v2 table-head band, white selected tab ──────────── */
+html:root[data-look='modern'] .tab-bar {
+  background: var(--modern-tab-band);
+  border-bottom-color: var(--color-border);
+  box-shadow: none;
+}
+
+html:root[data-look='modern'] .tab {
+  color: var(--color-text-secondary);
+}
+
+html:root[data-look='modern'] .tab.active {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+/* ── Dropdowns: v2 bordered field with a down chevron ─────────────
+ * Replaces the macOS/Linux filled pop-up and the Windows underline field.
+ * [data-theme] lifts these over the platform rules in primitives.css. */
+html:root[data-look='modern'][data-theme] .ns-select {
+  border-color: var(--color-border);
+  border-bottom-color: var(--color-border);
+  background-color: var(--color-bg-primary);
+  background-position: right 9px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%239aa6b5' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+}
+
+html:root[data-look='modern'][data-theme='light'] .ns-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%235b6675' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+}
+
+html:root[data-look='modern'][data-theme] .ns-select:hover:not(:disabled) {
+  border-color: var(--color-border-hover);
+}
+
+html:root[data-look='modern'][data-theme] .ns-select:focus {
+  border-color: var(--color-accent);
+  box-shadow: none;
+}
+
+html:root[data-look='modern'][data-theme] .ns-select[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+/* ── Components with hard-coded dark colours ──────────────────────
+ * These keep their fixed VS Code greys in Classic; Modern maps them to the
+ * theme tokens so they follow light and dark. */
+
+/* API request JSON/header editors (components/api/RequestEditors.css). */
+html:root[data-look='modern'][data-theme='dark'] {
+  --modern-json-text: #e6edf3;
+  --modern-json-key: #6cb0ff;
+  --modern-json-string: #5cc98a;
+  --modern-json-number: #e3b341;
+  --modern-json-keyword: #c49bff;
+  --modern-json-punct: #8b97a7;
+}
+
+html:root[data-look='modern'][data-theme='light'] {
+  --modern-json-text: #1f2a37;
+  --modern-json-key: #1a63bd;
+  --modern-json-string: #1f7a44;
+  --modern-json-number: #8a5000;
+  --modern-json-keyword: #7a3fbf;
+  --modern-json-punct: #646f7e;
+}
+
+html:root[data-look='modern'] .req-json-editor { background: var(--color-bg-primary); }
+html:root[data-look='modern'] .req-json-highlight { color: var(--modern-json-text); }
+html:root[data-look='modern'] .req-json-textarea { caret-color: var(--modern-json-text); }
+html:root[data-look='modern'] .jh-key { color: var(--modern-json-key); }
+html:root[data-look='modern'] .jh-string { color: var(--modern-json-string); }
+html:root[data-look='modern'] .jh-number { color: var(--modern-json-number); }
+html:root[data-look='modern'] .jh-keyword { color: var(--modern-json-keyword); }
+html:root[data-look='modern'] .jh-punct { color: var(--modern-json-punct); }
+
+/* Topology annotation properties (components/topology/AnnotationPropertiesPanel.css). */
+html:root[data-look='modern'] .annotation-properties-panel {
+  background: var(--color-bg-secondary);
+  border-left-color: var(--color-border);
+}
+
+html:root[data-look='modern'] .annotation-properties-header {
+  background: var(--color-bg-tertiary);
+  border-bottom-color: var(--color-border);
+}
+
+html:root[data-look='modern'] :is(.annotation-properties-title, .properties-checkbox) {
+  color: var(--color-text-primary);
+}
+
+html:root[data-look='modern'] :is(.annotation-properties-title svg, .properties-section-title,
+  .number-input-label, .opacity-slider-label, .opacity-slider-value, .color-picker-label,
+  .font-selector-label, .text-align-label, .stroke-style-label) {
+  color: var(--color-text-secondary);
+}
+
+html:root[data-look='modern'] .number-input-unit { color: var(--color-text-muted); }
+html:root[data-look='modern'] .properties-checkbox input[type='checkbox'] { accent-color: var(--color-accent); }
+html:root[data-look='modern'] .color-picker-input { border-color: var(--color-border); }
+
+html:root[data-look='modern'] :is(.number-input-btn, .number-input-field) {
+  background: var(--color-bg-primary);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+html:root[data-look='modern'] .number-input-btn:hover:not(:disabled) { background: var(--color-bg-hover); }
+html:root[data-look='modern'] .number-input-field:focus { border-color: var(--color-accent); }
+
+html:root[data-look='modern'] :is(.font-toggle-btn, .text-align-btn, .stroke-style-btn) {
+  background: var(--color-bg-primary);
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+html:root[data-look='modern'] :is(.font-toggle-btn, .text-align-btn, .stroke-style-btn):hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+html:root[data-look='modern'] :is(.font-toggle-btn, .text-align-btn).active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+html:root[data-look='modern'] .stroke-style-btn.active {
+  background: var(--color-bg-active);
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+
+/* Workspace session picker (components/workspace/WorkspaceSessionPicker.css). */
+html:root[data-look='modern'] .wsp-picker {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+html:root[data-look='modern'] .wsp-picker-name { color: var(--color-text-primary); }
+html:root[data-look='modern'] :is(.wsp-picker-host, .wsp-picker-empty) { color: var(--color-text-muted); }
+html:root[data-look='modern'] .wsp-picker-error { color: var(--color-error); }
+html:root[data-look='modern'] .wsp-picker-row:hover { background: var(--color-bg-hover); }
+html:root[data-look='modern'] .wsp-picker-row.active { border-left-color: var(--color-accent); }
+
+html:root[data-look='modern'] .wsp-picker-footer {
+  background: var(--color-bg-tertiary);
+  border-top-color: var(--color-border);
+  color: var(--color-text-muted);
+}

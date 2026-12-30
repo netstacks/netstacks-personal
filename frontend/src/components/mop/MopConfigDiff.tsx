@@ -5,8 +5,10 @@
 import { DiffEditor } from '@monaco-editor/react';
 import type { SnapshotDiff } from '../../api/mop';
 import { useEditorFontSettings } from '../../hooks/useEditorFontSettings';
+import { useMonacoTheme } from '../../lib/monacoThemes'
 
 export default function MopConfigDiff({ diff }: { diff: SnapshotDiff }) {
+  const monacoTheme = useMonacoTheme()
   const font = useEditorFontSettings();
   if (diff.pre_text != null && diff.post_text != null) {
     const lines = Math.max(diff.pre_text.split('\n').length, diff.post_text.split('\n').length);
@@ -17,7 +19,7 @@ export default function MopConfigDiff({ diff }: { diff: SnapshotDiff }) {
           language="netcli"
           original={diff.pre_text}
           modified={diff.post_text}
-          theme="vs-dark"
+          theme={monacoTheme}
           options={{
             readOnly: true,
             originalEditable: false,

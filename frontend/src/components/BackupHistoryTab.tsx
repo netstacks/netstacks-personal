@@ -21,6 +21,7 @@ import { useHostnameFormatter } from '../hooks/useHostnameFormatter'
 
 import { getErrorMessage } from '../api/errors'
 import Tooltip from './Tooltip'
+import { useMonacoTheme } from '../lib/monacoThemes'
 interface BackupHistoryTabProps {
   deviceId: string
   deviceName: string
@@ -85,6 +86,7 @@ function toBackupEntryFull(dc: DeviceConfigFull): BackupEntry {
 }
 
 export default function BackupHistoryTab({ deviceId, deviceName, onAskAI }: BackupHistoryTabProps) {
+  const monacoTheme = useMonacoTheme()
   const formatName = useHostnameFormatter()
   const [backups, setBackups] = useState<BackupEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -724,7 +726,7 @@ export default function BackupHistoryTab({ deviceId, deviceName, onAskAI }: Back
                   value={configDraft}
                   onChange={(v) => { setConfigDraft(v ?? ''); setDraftDirty((v ?? '') !== baselineRef.current) }}
                   onMount={handleEditorMount}
-                  theme="vs-dark"
+                  theme={monacoTheme}
                   options={{
                     minimap: { enabled: true },
                     lineNumbers: 'on',

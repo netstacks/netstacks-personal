@@ -552,6 +552,13 @@
     },
     {
         "type": "file",
+        "url": "https://registry.npmjs.org/@fontsource/open-sans/-/open-sans-6.0.1.tgz",
+        "sha512": "f717b80b51b7926034a0cf26a4383de014d35ca38b4ed143752deb2eddf0d260d3b50e1cf5b9edd5aa98d66a926887fb499159740787fe0e9aee736731145b4a",
+        "dest-filename": "b80b51b7926034a0cf26a4383de014d35ca38b4ed143752deb2eddf0d260d3b50e1cf5b9edd5aa98d66a926887fb499159740787fe0e9aee736731145b4a",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/f7/17"
+    },
+    {
+        "type": "file",
         "url": "https://registry.npmjs.org/@humanfs/core/-/core-0.19.2.tgz",
         "sha512": "5215cd9be08531671b0a15f2c05c249a1aa3b373d10a67126bf85f0602c86fba10e4735bd704b489c5ac1ad48050d81e7c7788f9e06b03c2357f199b1ec19dbc",
         "dest-filename": "cd9be08531671b0a15f2c05c249a1aa3b373d10a67126bf85f0602c86fba10e4735bd704b489c5ac1ad48050d81e7c7788f9e06b03c2357f199b1ec19dbc",
@@ -8683,6 +8690,12 @@
         "contents": "df494e0c7697c3599dc3823233bcc1679aaace81\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.6.tgz\", \"integrity\": \"sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==\", \"time\": 0, \"size\": 8998, \"metadata\": {\"url\": \"https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.6.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "4fb51f0d6958df4998537c738c83e14af659c6a2ac678defad66458c5358",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/6b/0c"
+    },
+    {
+        "type": "inline",
+        "contents": "df59169669f54b43666900ce60f2ebf05a2582a5\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@fontsource/open-sans/-/open-sans-6.0.1.tgz\", \"integrity\": \"sha512-9xe4C1G3kmA0oM8mpDg94BTTXKOLTtFDdS3rLt3w0mDTtQ4c9bnt1aqY1mqSaIf7SZFZdAeH/g6a7nNnMRRbSg==\", \"time\": 0, \"size\": 1575224, \"metadata\": {\"url\": \"https://registry.npmjs.org/@fontsource/open-sans/-/open-sans-6.0.1.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "d8d0c08e59dd7ff5f6ae5e830d0ef5bfc25984a4fe1462c5a37dda8700c8",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/e9/5e"
     },
     {
         "type": "inline",

@@ -10,6 +10,7 @@ import MonacoOverlordWidget from '../MonacoOverlordWidget'
 import { LspBridge } from '../../lsp/LspBridge'
 
 import { getErrorMessage } from '../../api/errors'
+import { useMonacoTheme } from '../../lib/monacoThemes'
 interface WorkspaceCodeEditorProps {
   filePath: string
   workspaceRoot: string
@@ -55,6 +56,7 @@ export default function WorkspaceCodeEditor({
   onRunFile,
   isActive,
 }: WorkspaceCodeEditorProps) {
+  const monacoTheme = useMonacoTheme()
   const [initialContent, setInitialContent] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -185,7 +187,7 @@ export default function WorkspaceCodeEditor({
         <Editor
           defaultValue={initialContent || ''}
           language={language}
-          theme="vs-dark"
+          theme={monacoTheme}
           onMount={handleEditorMount}
           options={{
             minimap: { enabled: false },

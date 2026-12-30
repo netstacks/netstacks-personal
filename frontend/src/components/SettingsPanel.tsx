@@ -32,6 +32,7 @@ import { useSettings, type AppSettings } from '../hooks/useSettings'
 import { confirmDialog } from './ConfirmDialog'
 import { TERMINAL_THEMES } from '../lib/terminalThemes'
 import { getAppTheme, setAppTheme, type AppTheme } from '../lib/appTheme'
+import { DEFAULT_APP_LOOK, getAppLook, setAppLook, type AppLook } from '../lib/look'
 import { getPlatform, type Platform } from '../utils/platform'
 import { desktopChrome } from '../lib/nativeWindow'
 import { useMode } from '../hooks/useMode'
@@ -47,7 +48,7 @@ import Switch from './Switch'
 import { availableSettingsTabs, generalSettingShown, settingsTabsMatching } from '../lib/settingsTabs'
 import { useFeatures, useFeatureStore } from '../features/store'
 import FeaturesTab, { type FeaturesTabProps } from './settings/FeaturesTab'
-import { DEFAULT_STATUS_BAR_SETTINGS, saveStatusBarSettings } from '../api/statusBarSettings'
+import { DEFAULT_STATUS_BAR_SETTINGS, applyStatusBarTheme, defaultStatusBarTheme, loadStatusBarSettings, saveStatusBarSettings } from '../api/statusBarSettings'
 import { resetPanelSettings } from '../api/panelSettings'
 
 interface Setting {
@@ -85,6 +86,20 @@ interface SettingsPanelProps {
 // Default settings configuration - only includes settings that are actually functional
 const defaultSettings: Setting[] = [
   // Appearance
+  {
+    // Like the theme: own localStorage key (`netstacks.look`, lib/look.ts),
+    // applied pre-paint in main.tsx.
+    id: 'ui.appLook',
+    category: 'Appearance',
+    label: 'Look',
+    description: 'Modern uses the NetStacks platform colours, font and corners. Classic keeps the original look.',
+    type: 'segmented',
+    value: 'modern',
+    options: [
+      { label: 'Modern', value: 'modern' },
+      { label: 'Classic', value: 'classic' },
+    ],
+  },
   {
     // Not part of useSettings/AppSettings: persisted separately under the
     // `netstacks.appTheme` localStorage key (lib/appTheme.ts) because it
@@ -341,6 +356,7 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
   // The app theme lives outside useSettings (own localStorage key, read
   // pre-paint in main.tsx) so it is mirrored in local state here.
   const [appTheme, setAppThemeState] = useState<AppTheme>(getAppTheme)
+  const [appLook, setAppLookState] = useState<AppLook>(getAppLook)
 
   // Rendered values are derived from the persisted settings rather than a
   // second copy in local state — a copy went stale the moment anything else
@@ -350,9 +366,11 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
       ...s,
       value: s.id === 'ui.appTheme'
         ? appTheme
-        : (appSettings as unknown as Record<string, unknown>)[s.id] ?? s.value
+        : s.id === 'ui.appLook'
+          ? appLook
+          : (appSettings as unknown as Record<string, unknown>)[s.id] ?? s.value
     })),
-  [appSettings, appTheme])
+  [appSettings, appTheme, appLook])
 
   // In-progress text of number inputs, keyed by setting id. Lets the user
   // clear the field while typing without persisting NaN (NS-SET-4); the
@@ -408,6 +426,17 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
     if (id === 'ui.appTheme') {
       setAppTheme(value as AppTheme)
       setAppThemeState(value as AppTheme)
+    }
+    // Look: applied live. The status bar follows it unless the user picked
+    // a status bar colour of their own.
+    if (id === 'ui.appLook') {
+      const look = value as AppLook
+      const statusBar = loadStatusBarSettings()
+      if (statusBar.theme === defaultStatusBarTheme(appLook)) {
+        saveStatusBarSettings(applyStatusBarTheme(statusBar, defaultStatusBarTheme(look)))
+      }
+      setAppLook(look)
+      setAppLookState(look)
     }
     // AUDIT FIX (REMOTE-002): backend sync of `ssh.hostKeyChecking` removed
     // (the setting itself is gone — strict host-key checking is always on).
@@ -613,7 +642,7 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
                   onClick={async () => {
                     const ok = await confirmDialog({
                       title: 'Reset all general settings?',
-                      body: 'This restores every General-tab setting (theme, font, terminal copy/select, status bar, panel auto-hide) to defaults. AI keys, sessions, profiles, and other tabs are untouched.',
+                      body: 'This restores every General-tab setting (look, theme, font, terminal copy/select, status bar, panel auto-hide) to defaults. AI keys, sessions, profiles, and other tabs are untouched.',
                       confirmLabel: 'Reset',
                       destructive: true,
                     })
@@ -623,7 +652,9 @@ export default function SettingsPanel({ onSettingChange, initialTab, initialTabR
                     resetSettings()
                     setAppTheme('system')
                     setAppThemeState('system')
-                    saveStatusBarSettings(DEFAULT_STATUS_BAR_SETTINGS)
+                    setAppLook(DEFAULT_APP_LOOK)
+                    setAppLookState(DEFAULT_APP_LOOK)
+                    saveStatusBarSettings(applyStatusBarTheme(DEFAULT_STATUS_BAR_SETTINGS, defaultStatusBarTheme(DEFAULT_APP_LOOK)))
                     resetPanelSettings()
                   }}
                 >

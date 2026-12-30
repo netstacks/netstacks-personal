@@ -8,6 +8,7 @@ import Editor from '@monaco-editor/react';
 import { useEditorFontSettings } from '../../hooks/useEditorFontSettings';
 import { formatXml } from '../../languages/xmlFormat';
 import type { NsoCodeLanguage } from '../nso/NsoCodeView';
+import { useMonacoTheme } from '../../lib/monacoThemes';
 
 export interface MopCodeEditorProps {
   value: string;
@@ -33,6 +34,7 @@ function formatCode(text: string, language: NsoCodeLanguage): string {
 export default function MopCodeEditor({
   value, onChange, language, minLines = 3, maxLines = 20, readOnly = false, ariaLabel, placeholder,
 }: MopCodeEditorProps) {
+  const monacoTheme = useMonacoTheme();
   const font = useEditorFontSettings();
   const [error, setError] = useState<string | null>(null);
   const canFormat = !readOnly && (language === 'json' || language === 'xml');
@@ -56,7 +58,7 @@ export default function MopCodeEditor({
           height="100%"
           language={language}
           value={value}
-          theme="vs-dark"
+          theme={monacoTheme}
           onChange={v => { setError(null); onChange(v ?? ''); }}
           options={{
             readOnly,

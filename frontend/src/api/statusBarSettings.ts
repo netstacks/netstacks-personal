@@ -4,9 +4,10 @@
  */
 
 import { getPlatform } from '../utils/platform';
+import { getAppLook, type AppLook } from '../lib/look';
 
 // Theme presets for quick selection
-export type StatusBarTheme = 'vscode-blue' | 'dark' | 'minimal' | 'accent' | 'custom';
+export type StatusBarTheme = 'netstacks-v2' | 'vscode-blue' | 'dark' | 'minimal' | 'accent' | 'custom';
 
 export interface StatusBarSettings {
   // Visibility
@@ -41,6 +42,15 @@ export interface StatusBarSettings {
   compactMode: boolean;
 }
 
+/**
+ * The status bar preset that goes with an app look. Modern: the v2 top-bar
+ * grey. Classic: neutral on macOS (no colored fill), the accent elsewhere.
+ */
+export function defaultStatusBarTheme(look: AppLook): StatusBarTheme {
+  if (look === 'modern') return 'netstacks-v2';
+  return getPlatform() === 'macos' ? 'minimal' : 'accent';
+}
+
 // Default settings
 export const DEFAULT_STATUS_BAR_SETTINGS: StatusBarSettings = {
   enabled: true,
@@ -55,8 +65,7 @@ export const DEFAULT_STATUS_BAR_SETTINGS: StatusBarSettings = {
   showSettings: true,
   showScratchpad: true,
   showNso: true,
-  // macOS status bars are neutral (no colored fill); elsewhere the bar follows the accent.
-  theme: getPlatform() === 'macos' ? 'minimal' : 'accent',
+  theme: defaultStatusBarTheme(getAppLook()),
   customColors: {
     background: '#007acc',
     text: '#ffffff',
@@ -72,6 +81,15 @@ export const STATUS_BAR_THEMES: Record<StatusBarTheme, {
   label: string;
   colors: StatusBarSettings['customColors'];
 }> = {
+  'netstacks-v2': {
+    label: 'NetStacks v2',
+    colors: {
+      background: '#2d3138',
+      text: '#c9d1db',
+      hoverBackground: '#3a3f48',
+      accentBackground: 'rgba(255, 255, 255, 0.06)',
+    },
+  },
   'vscode-blue': {
     label: 'VS Code Blue',
     colors: {

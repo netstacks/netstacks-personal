@@ -21,6 +21,10 @@ import './index.css';
 import './components/dialog.css';
 import './components/primitives.css';
 import './components/popoverCard.css';
+import '@fontsource/open-sans/latin-400.css';
+import '@fontsource/open-sans/latin-600.css';
+import '@fontsource/open-sans/latin-700.css';
+import './styles/modern-look.css';
 import AppShell from './AppShell';
 import { startClient, usesLocalAgent } from './lib/clientBootstrap';
 import { useCapabilitiesStore } from './stores/capabilitiesStore';
@@ -35,10 +39,16 @@ import { logger } from './lib/logger'
 import { applyAppTheme, getAppTheme, isAppTheme, setAppTheme } from './lib/appTheme';
 import { applyWindowMaterial, followNativeTheme, followWindowFocus, isTauri, revealMainWindow, syncNativeWindow } from './lib/nativeWindow';
 import { getPlatform } from './utils/platform';
+import { applyAppLook, getAppLook } from './lib/look';
+import { registerMonacoThemes } from './lib/monacoThemes';
 import RevealMainWindow from './components/RevealMainWindow';
 loader.config({ monaco });
+registerMonacoThemes(monaco);
 
 document.documentElement.dataset.platform = getPlatform();
+
+// App look (Modern / Classic), applied before first paint like the theme.
+applyAppLook(getAppLook());
 
 // ── App theme ──────────────────────────────────────────────────────────────
 // Applied before first paint so there is no flash, for every entry path

@@ -30,6 +30,7 @@ import ScriptParamsForm from './ScriptParamsForm';
 
 import { getErrorMessage } from '../api/errors'
 import Tooltip from './Tooltip';
+import { useMonacoTheme } from '../lib/monacoThemes';
 export interface ScriptEditorHandle {
   /** Get current script content */
   getContent: () => string;
@@ -105,6 +106,7 @@ function isMultiDeviceOutput(output: ScriptOutput | MultiDeviceOutput): output i
 }
 
 const ScriptEditor = forwardRef<ScriptEditorHandle, ScriptEditorProps>(function ScriptEditor({ script, onSave, tabId }, ref) {
+  const monacoTheme = useMonacoTheme();
   const [name, setName] = useState(script.name);
   const [content, setContent] = useState(script.content);
   const [saving, setSaving] = useState(false);
@@ -909,7 +911,7 @@ const ScriptEditor = forwardRef<ScriptEditorHandle, ScriptEditorProps>(function 
                   run: () => { handleSaveRef.current(); },
                 });
               }}
-              theme="vs-dark"
+              theme={monacoTheme}
               options={{
                 minimap: { enabled: false },
                 lineNumbers: 'on',

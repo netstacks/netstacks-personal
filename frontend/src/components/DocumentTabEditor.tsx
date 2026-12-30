@@ -19,6 +19,7 @@ import { getErrorMessage } from '../api/errors'
 import Tooltip from './Tooltip';
 import { confirmDialog } from './ConfirmDialog';
 import { showToast } from './Toast';
+import { useMonacoTheme } from '../lib/monacoThemes';
 interface DocumentTabEditorProps {
   document: Document;
   tabId?: string; // Tab ID for matching save events
@@ -123,6 +124,7 @@ function countLines(content: string): number {
 }
 
 function DocumentTabEditor({ document, tabId, onSave, onModified }: DocumentTabEditorProps) {
+  const monacoTheme = useMonacoTheme();
   const saveBinding = useBinding('saveDocument')
   const overlord = useMonacoOverlord();
   const editorFont = useEditorFontSettings();
@@ -327,7 +329,7 @@ ${editContent}`;
                 run: () => { handleSaveRef.current(); },
               });
             }}
-            theme="vs-dark"
+            theme={monacoTheme}
             options={{
               minimap: { enabled: false },
               lineNumbers: 'on',

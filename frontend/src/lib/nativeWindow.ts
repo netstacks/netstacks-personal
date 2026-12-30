@@ -59,7 +59,7 @@ export function syncNativeWindow(): void {
   apply()
   new MutationObserver(apply).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'data-theme-variant', 'data-material'],
+    attributeFilter: ['data-theme', 'data-theme-variant', 'data-material', 'data-look'],
   })
 }
 

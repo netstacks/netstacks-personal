@@ -334,6 +334,35 @@ export const TERMINAL_THEMES: TerminalTheme[] = [
       brightWhite: '#ffeb99',
     },
   },
+  {
+    id: 'netstacks-v2',
+    name: 'NetStacks v2',
+    // Companion to the v2 look (styles/v2-look.css): the v2 code-block slate,
+    // with the v2 status colours for green/yellow/blue.
+    theme: {
+      background: '#1e232a',
+      foreground: '#d6dde6',
+      cursor: '#d6dde6',
+      cursorAccent: '#1e232a',
+      selectionBackground: '#2b4a73',
+      black: '#16191e',
+      red: '#ff7a70',
+      green: '#5cc98a',
+      yellow: '#e3b341',
+      blue: '#6cb0ff',
+      magenta: '#c49bff',
+      cyan: '#5fc8d6',
+      white: '#c9d1db',
+      brightBlack: '#8a94a3',
+      brightRed: '#ff9b93',
+      brightGreen: '#7fdca6',
+      brightYellow: '#f0c869',
+      brightBlue: '#94c6ff',
+      brightMagenta: '#d8bbff',
+      brightCyan: '#86dae4',
+      brightWhite: '#ffffff',
+    },
+  },
 ];
 
 // Get theme by ID, fallback to default

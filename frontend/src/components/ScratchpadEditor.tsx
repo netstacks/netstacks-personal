@@ -29,6 +29,7 @@ import { sendChatMessage } from '../api/ai'
 import { resolveProvider } from '../lib/aiProviderResolver'
 import type { WorkspaceConfig } from '../types/workspace'
 import Tooltip from './Tooltip'
+import { useMonacoTheme } from '../lib/monacoThemes'
 
 interface ScratchpadEditorProps {
   /**
@@ -143,6 +144,7 @@ const TRANSFORMS: ReadonlyArray<TransformDef> = [
 ]
 
 export default function ScratchpadEditor({ initialValue, onChange, activeWorkspace, onSaved }: ScratchpadEditorProps) {
+  const monacoTheme = useMonacoTheme()
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
   const editorFont = useEditorFontSettings()
   const activeWorkspaceRef = useRef(activeWorkspace)
@@ -350,7 +352,7 @@ Rules:
       <div className="scratchpad-editor-monaco">
         <Editor
           height="100%"
-          theme="vs-dark"
+          theme={monacoTheme}
           language="plaintext"
           defaultValue={initialValue}
           onChange={(v) => {

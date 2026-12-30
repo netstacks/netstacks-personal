@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Editor, { type OnMount } from '@monaco-editor/react'
 import { useEditorFontSettings } from '../../hooks/useEditorFontSettings'
+import { useMonacoTheme } from '../../lib/monacoThemes'
 
 export type NsoCodeLanguage = 'netcli' | 'json' | 'xml' | 'plaintext'
 
@@ -44,6 +45,7 @@ type Monaco = Parameters<OnMount>[1]
  * and it fills whatever box it is given.
  */
 export default function NsoCodeView({ value, language, path, wrap = false, lines, decorations, onSelectLines, onSelectText, ariaLabel }: Props) {
+  const monacoTheme = useMonacoTheme()
   const font = useEditorFontSettings()
   const editorRef = useRef<{ ed: Ed; monaco: Monaco } | null>(null)
   const collection = useRef<ReturnType<Ed['createDecorationsCollection']> | null>(null)
@@ -99,7 +101,7 @@ export default function NsoCodeView({ value, language, path, wrap = false, lines
         language={language}
         path={path}
         value={value}
-        theme="vs-dark"
+        theme={monacoTheme}
         onMount={onMount}
         options={{
           readOnly: true,

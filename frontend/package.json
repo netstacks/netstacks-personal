@@ -45,6 +45,7 @@
     "build:linux:rpm": "npm run build:sidecar:linux && npm run stage:sidecar && npm run tauri:build -- --bundles rpm"
   },
   "dependencies": {
+    "@fontsource/open-sans": "^6.0.1",
     "@iconify-json/vscode-icons": "^1.2.49",
     "@iconify/react": "^6.0.2",
     "@monaco-editor/react": "^4.7.0",
